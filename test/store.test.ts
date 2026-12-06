@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { DISCOVERY_RULES, type LaneRules } from "../src/lib/net/policy.ts";
+import type { TransportDeps } from "../src/lib/net/transport.ts";
+import { LimitError } from "../src/lib/net/governor.ts";
+import { SourceStore, extractLinks } from "../src/lib/sources/store.ts";
+
+const rules: LaneRules = { ...DISCOVERY_RULES, schemes: ["http:"], ports: "any" };
+const deps: TransportDeps = { resolve: async () => ["127.0.0.1"], addressAllowed: (ip) => ip === "127.0.0.1" };
+
+async function fixture(handler: (q: http.IncomingMessage, r: http.ServerResponse) => void) {
+  let hits = 0;
+  const s = http.createServer((q, r) => { hits++; handler(q, r); });
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  return { port: (s.address() as AddressInfo).port, hits: () => hits, close: () => new Promise<void>((r) => { s.closeAllConnections(); s.close(() => r()); }) };
+}
+const html = (body: string) => (_q: http.IncomingMessage, r: http.ServerResponse) => { r.setHeader("content-type", "text/html"); r.end(`<html><head><title>T</title></head><body>${body}</body></html>`); };
+
+test("classification comes from the verified identity scope, not from the hostname", async () => {
+  const f = await fixture(html("hello"));
+  try {
+    const store = new SourceStore({ rules, deps, scope: { officialHosts: [], officialApexes: ["provider.test"], officialPathPrefixes: [] } });
+    const a = await store.fetch(`http://docs.provider.test:${f.port}/x`);
+    const b = await store.fetch(`http://other.test:${f.port}/x`);
+    assert.deepEqual([a.classification.class, a.classification.basis], ["official", "verified_apex"]);
+    assert.deepEqual([b.classification.class, b.classification.basis], ["unverified", "host_not_verified"]);
+    const noScope = new SourceStore({ rules, deps });
+    assert.equal((await noScope.fetch(`http://docs.provider.test:${f.port}/y`)).classification.basis, "no_verified_identity");
+  } finally { await f.close(); }
+});
+
+test("a redirect alias resolves to ONE retained record and is not fetched again", async () => {
+  const f = await fixture((q, r) => { if (q.url === "/a") { r.statusCode = 302; r.setHeader("location", "/b"); r.end(); } else html("content B")(q, r); });
+  try {
+    const store = new SourceStore({ rules, deps });
+    const a = await store.fetch(`http://p.test:${f.port}/a`);
+    const b = await store.fetch(`http://p.test:${f.port}/b`);
+    assert.equal(a.id, b.id);
+    assert.equal(f.hits(), 2, "one request for /a plus its redirect hop; /b itself was not fetched again");
+    assert.equal(store.stats.networkCalls, 1);
+    assert.equal(store.stats.dedupHits, 1);
+    assert.ok(a.aliases.some((x) => x.endsWith("/b")));
+    assert.equal(store.get(a.id)?.text.includes("content B"), true);
+    assert.equal(store.all().length, 1);
+  } finally { await f.close(); }
+});
+
+test("failures are cached for the run so a broken source is not hammered", async () => {
+  const f = await fixture((_q, r) => { r.destroy(); });
+  try {
+    const store = new SourceStore({ rules, deps });
+    await assert.rejects(store.fetch(`http://p.test:${f.port}/x`));
+    const hits = f.hits();
+    await assert.rejects(store.fetch(`http://p.test:${f.port}/x`));
+    assert.equal(f.hits(), hits);
+    assert.equal(store.stats.dedupHits, 1);
+  } finally { await f.close(); }
+});
+
+test("links are extracted, resolved, de-duplicated and restricted to http(s)", () => {
+  const base = new URL("https://docs.example.com/guide/start");
+  const links = extractLinks(`<a href="/docs/oauth">a</a><a href='https://x.test/a#frag'>b</a><a href="mailto:a@b.c">m</a><a href="javascript:alert(1)">j</a><a href="#top">t</a><a href="/docs/oauth">dup</a><a href="../ref">r</a>`, base, "html");
+  assert.deepEqual(links, ["https://docs.example.com/docs/oauth", "https://x.test/a", "https://docs.example.com/ref"]);
+  const md = extractLinks("See [OAuth](https://a.test/oauth) and https://b.test/x, then (https://c.test/y).", base, "markdown");
+  assert.deepEqual(md, ["https://a.test/oauth", "https://b.test/x", "https://c.test/y"]);
+});
+
+test("records carry links and retention metadata; restricted hosts are flagged", async () => {
+  const f = await fixture(html(`<a href="/oauth/docs">o</a>`));
+  try {
+    const store = new SourceStore({ rules, deps, restrictedHosts: ["restricted.test"] });
+    const a = await store.fetch(`http://docs.test:${f.port}/`);
+    const b = await store.fetch(`http://api.restricted.test:${f.port}/`);
+    assert.ok(a.links.some((l) => l.endsWith("/oauth/docs")));
+    assert.deepEqual(a.retention, { purpose: "verification", republish: "review-required", restricted: false });
+    assert.equal(b.retention.restricted, true);
+  } finally { await f.close(); }
+});
+
+test("source-count and retained-text caps are enforced", async () => {
+  const f = await fixture(html("x".repeat(5000)));
+  try {
+    const s1 = new SourceStore({ rules, deps, maxSources: 2 });
+    await s1.fetch(`http://a.test:${f.port}/1`);
+    await s1.fetch(`http://a.test:${f.port}/2`);
+    await assert.rejects(s1.fetch(`http://a.test:${f.port}/3`), (e: unknown) => e instanceof LimitError && e.code === "sources");
+    await s1.fetch(`http://a.test:${f.port}/1`); // a deduplicated request never counts again
+    const s2 = new SourceStore({ rules, deps, maxTotalChars: 7000 });
+    const one = await s2.fetch(`http://a.test:${f.port}/1`);
+    const two = await s2.fetch(`http://a.test:${f.port}/2`);
+    assert.equal(one.truncated, false);
+    assert.equal(two.truncated, true);
+    assert.ok(one.text.length + two.text.length <= 7000);
+  } finally { await f.close(); }
+});
+
+test("an injected fetcher (governor) is the only network path and receives the content-negotiation header", async () => {
+  const calls: Array<{ url: string; accept?: string }> = [];
+  const store = new SourceStore({
+    fetcher: async (url, o) => {
+      calls.push({ url, accept: o.headers?.["accept"] });
+      return { status: 200, headers: { "content-type": "text/markdown" }, body: Buffer.from("# Title\n[x](https://q.test/z)"), truncated: false, finalUrl: url, redirectChain: [], elapsedMs: 3, remoteAddress: "93.184.216.34" };
+    },
+  });
+  const r = await Promise.all([store.fetch("https://docs.example.com/a"), store.fetch("https://docs.example.com/a#x")]);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.accept ?? "", /text\/markdown/);
+  assert.equal(r[0].id, r[1].id);
+  assert.deepEqual(r[0].links, ["https://q.test/z"]);
+});

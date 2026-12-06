@@ -1,6 +1,7 @@
 // Deterministic validators for normalized claims. The model is never trusted for
 // numbers, source existence, quote location or label eligibility.
 import { z } from "zod";
+import { normalizeQuoteText } from "../../../../src/lib/evidence/text.ts";
 
 export interface SourceInfo { id: string; text: string; sourceClass: "official" | "third-party" | "unknown" }
 export interface ObservationInfo { id: string; numberKeys: string[] }
@@ -26,15 +27,7 @@ export interface ValidationResult { accepted: Claim[]; rejections: Rejection[] }
 
 const MIN_QUOTE_CHARS = 12;
 
-export function normalizeQuoteText(s: string): string {
-  return s
-    .normalize("NFKC")
-    .replace(/[‘’‛]/g, "'")
-    .replace(/[“”‟]/g, '"')
-    .replace(/[‐-―−]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { normalizeQuoteText };
 
 const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
 const MONTH_RE = "(January|February|March|April|May|June|July|August|September|October|November|December)";

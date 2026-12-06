@@ -160,3 +160,8 @@ vite.config.ts.timestamp-*
 experiments/phase1/evidence/composio/
 experiments/phase1/evidence/packet/
 experiments/phase1/vercel-stream/next-env.d.ts
+
+# Phase 2A: local research packets and the local write-ahead cost ledger (third-party page text; never committed)
+.research-runs/
+.research-data/
+next-env.d.ts

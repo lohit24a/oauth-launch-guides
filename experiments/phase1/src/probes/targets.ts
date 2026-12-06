@@ -16,24 +16,8 @@ export interface ProbeTarget {
   skipReason?: string;
 }
 
-export const DUMMY_CLIENT_ID = "oauth-launch-guides-dummy-client";
-export const DUMMY_REDIRECT = "https://example.invalid/callback";
-
-export function wellKnownFor(base: string, kind: "rfc8414" | "oidc" | "rfc9728"): string {
-  const u = new URL(base);
-  const path = u.pathname.replace(/\/+$/, "");
-  if (kind === "oidc") return `${u.origin}${path}/.well-known/openid-configuration`;
-  if (kind === "rfc8414") return `${u.origin}/.well-known/oauth-authorization-server${path}`;
-  return `${u.origin}/.well-known/oauth-protected-resource${path}`;
-}
-
-export function buildDummyAuthorizeUrl(endpoint: string): string {
-  const u = new URL(endpoint);
-  u.searchParams.set("client_id", DUMMY_CLIENT_ID);
-  u.searchParams.set("redirect_uri", DUMMY_REDIRECT);
-  u.searchParams.set("response_type", "code");
-  return u.toString();
-}
+import { DUMMY_CLIENT_ID, DUMMY_REDIRECT, wellKnownFor, buildDummyAuthorizeUrl } from "../../../../src/lib/probes/urls.ts";
+export { DUMMY_CLIENT_ID, DUMMY_REDIRECT, wellKnownFor, buildDummyAuthorizeUrl };
 
 const G_OIDC = "https://developers.google.com/identity/openid-connect/openid-connect";
 const G_WEB = "https://developers.google.com/identity/protocols/oauth2/web-server";

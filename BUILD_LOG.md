@@ -91,3 +91,33 @@ Experimental code, tests and sanitized evidence live under `experiments/phase1/`
 - Raw Composio responses under `experiments/phase1/evidence/composio/` are third-party metadata whose reuse is Unknown; do not commit them without a decision.
 - Human Gmail, Slack and GitHub setup observations not yet supplied (template provided).
 - Not tested: hnd1 function region against the Supabase region, Composio-managed approval status, GitHub Composio scope mapping, Vercel production behavior beyond the synthetic route.
+
+---
+
+## 2026-12-06 — Phase 2A: application discovery and research engine
+
+Recorded 2026-12-06 20:50 IST. Nothing was committed or pushed. Master document, Supabase and Vercel untouched. Composio stayed disabled.
+
+### Implemented
+- Root Next.js/TypeScript app foundation (`app/` placeholder only; no endpoint or UI). Reusable Phase 1 code promoted to `src/lib/{net,claude,evidence,sources,probes,composio,research}` with re-export shims at the old `experiments/phase1/src` paths for `net`, `claude` and `evidence`; Phase 1 tests were not edited.
+- `RunGovernor`: one funnel for every research-run request (global and per-host caps, bounded concurrency, GET-only retry, shared deadline, external cancellation). `CostLedger`: reservation fsynced before dispatch, dangling reservations become unknown billing, failed writes refuse the call; per-run and task caps. `LlmPort`: no client tools, model output parsed with Zod, `requireSearch` forces web search for identity.
+- Identity-scoped source classification (shared platforms scoped to the application path; user-content paths unverified), RFC 8414/OIDC standards discovery with documented-issuer versus candidate-origin labelling, typed probe catalog with model selection and deterministic fallback, ten-field assessment with component-level completion conditions, one targeted pass plus at most two gap rounds, typed sanitized `ActivityEvent`s and `ResearchPacketSchema`.
+- Limits in force: 85 s intended target, 110 s hard cutoff, $0.50 per run, $2.50 task total, Haiku 5.5 only, 12 Claude calls, 8 web searches and 1 native fetch per run in the CLI configuration.
+
+### Verification
+- Root: 91 tests pass, typecheck exit 0, `next build` succeeds. Phase 1: 125 tests pass; both Phase 1 typechecks exit 0. Extended audit: 9/9 checks, 324 files scanned, 0 secret matches, only `.env.example` tracked, `.env.local` ignored.
+
+### Live runs (Lichess, Composio disabled; ledger `.research-data`, 24 lines, 0 unknown-billing entries)
+- Run 1: the model answered identity from memory with 0 searches (1 call, 3,057 in / 580 out tokens, $0.0006). The candidate was not found in search results, so identity stayed unresolved and nothing was fabricated. Correction: identity now forces a web-search tool choice.
+- Run 2: 5 Claude calls, 8 searches, 155,275 in / 8,862 out tokens, estimated $0.1000. Exposed shell pages, crawl of non-documentation assets and forum/blog pages, and misattributed dedup events (fixes below).
+- Run 3 (after fixes): status `partial`, 67,895 ms, 6 Claude calls (1 refused by the search cap), 7 searches, 168,560 in / 12,263 out tokens, estimated $0.0930; 15 HTTP requests, all lichess.org, max 4 in flight, 4 dedup hits, 0 retries. Stage-1 branches started at 5,560/5,562/5,563 ms (concurrent). Rounds 0–2 completed; round 3 skipped (`projected_past_intended_target`). Sources: 10 retained (9 official, 1 unverified redirect target on apps.apple.com), 8 leads, 2 observations (standards URLs returned 404, unconfirmed). No `llms.txt` or `auth.md` found.
+- Field status (provisional): application identity supported 3/3, authentication 1/1, registration 2/2, capabilities 1/1, human handover 2/2; testing partial 1/2, production partial 2/5, cost partial 1/2; time unresolved 0/2; managed OAuth unresolved 0/3 (`composio_disabled`). Task total across the three runs: estimated $0.1935 of $2.50.
+
+### Corrections during implementation
+- Concurrent dedup events were attributed using a global counter; now decided by `store.has(url)` before fetching. 404 optional files were reported as retrieved; now `source_failed` with nothing retained. JavaScript shell pages (large HTML, under 300 text bytes) are no longer retained as evidence and may produce a native-fetch lead. Crawl followed assets/forum/blog pages; added a documentation filter and user-content path rule. Cancellation during identity was reported as `identity_unresolved`; abort status now takes precedence. A relative shim path (5 `../` instead of 4) failed one Phase 1 test file at load; fixed.
+
+### Open items and observed limitations
+- Per-host cap (15) was reached on a single-host provider, which cut crawl and gap research (4 `limit_http_per_host` failures); the search cap (8) allows only one full gap round after identity and discovery (one `llm_searches` refusal). Both limits were as approved; raising them is a decision.
+- `lichess.org/api` is a JavaScript shell directly, so no documented OAuth endpoint was extracted; nothing was guessed. Time and Managed OAuth remain unresolved; Production covered 2 of 5 components.
+- `BudgetGuard` is an estimate, not a billing cap; compare the ledger with the Anthropic Console. The ledger is single-process (no cross-process lock).
+- Not done (outside Phase 2A): evidence ledger and five-layer validation, verdicts, curated guides, UI, Supabase schema, deployment. The Vercel spike project from Phase 1 still exists.

@@ -1,0 +1,235 @@
+// Per-run source store: stable source IDs, retained text, provenance, de-duplication (including redirect aliases
+// and cached failures), identity-scoped classification, link extraction and retention metadata.
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { DISCOVERY_RULES, type LaneRules } from "../net/policy.ts";
+import { defaultDeps, transportFetch, type TransportDeps, type TransportResult } from "../net/transport.ts";
+import { LimitError } from "../net/governor.ts";
+import { istTimestamp } from "../evidence/sanitize.ts";
+import { classifySource, normalizeHost, type Classification, type IdentityScope } from "./classify.ts";
+
+export type SourceType = "html" | "json" | "markdown" | "text" | "other";
+
+export interface SourceRecord {
+  id: string;
+  url: string;
+  finalUrl: string;
+  /** Other normalized URLs that resolve to this same retained text (e.g. the redirect target). */
+  aliases: string[];
+  classification: Classification;
+  sourceType: SourceType;
+  httpStatus: number;
+  contentType: string;
+  retrievedAt: string;
+  retrievedAtIst: string;
+  publishedAt?: string;
+  text: string;
+  textSha256: string;
+  textBytes: number;
+  bodyBytes: number;
+  textToBodyRatio: number;
+  truncated: boolean;
+  links: string[];
+  pageMeta: PageMeta;
+  retention: { purpose: "verification"; republish: "review-required"; restricted: boolean };
+  provenance: { method: "direct-fetch"; requestedBy: string; elapsedMs: number; redirectChain: string[] };
+}
+
+export function normalizeUrl(u: string): string {
+  const x = new URL(u);
+  x.hash = "";
+  return x.toString();
+}
+export function sourceIdFor(u: string): string {
+  return "src_" + createHash("sha256").update(normalizeUrl(u)).digest("hex").slice(0, 12);
+}
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&#0*39;|&#x27;|&apos;/gi, "'")
+    .replace(/&bull;/gi, "•").replace(/&middot;/gi, "·").replace(/&mdash;/gi, "—").replace(/&ndash;/gi, "–")
+    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, n: string) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+export function htmlToText(html: string): string {
+  let t = html
+    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|header|footer|br|ul|ol|table|pre)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ");
+  t = decodeEntities(t);
+  return t.replace(/[ \t\f\v ]+/g, " ").replace(/\s*\n\s*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export interface PageMeta { title?: string; siteName?: string; h1?: string; canonical?: string }
+
+/** Brand-identifying metadata from raw HTML (used by identity verification). */
+export function extractPageMeta(raw: string, type: SourceType): PageMeta {
+  if (type !== "html") return {};
+  const clean = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  const meta: PageMeta = {};
+  const title = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (title) meta.title = clean(title[1]!);
+  for (const tag of raw.match(/<meta\b[^>]*>/gi) ?? []) {
+    if (/property\s*=\s*["']og:site_name["']/i.test(tag)) { const c = tag.match(/content\s*=\s*["']([^"']*)["']/i); if (c) meta.siteName = clean(c[1]!); }
+  }
+  for (const tag of raw.match(/<link\b[^>]*>/gi) ?? []) {
+    if (/rel\s*=\s*["']canonical["']/i.test(tag)) { const h = tag.match(/href\s*=\s*["']([^"']*)["']/i); if (h) meta.canonical = h[1]!; }
+  }
+  const h1 = raw.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  if (h1) meta.h1 = clean(h1[1]!);
+  return meta;
+}
+
+/** Absolute http(s) links, fragment-free, de-duplicated, capped. */
+export function extractLinks(raw: string, base: URL, type: SourceType, cap = 200): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (candidate: string) => {
+    if (out.length >= cap) return;
+    let u: URL;
+    try { u = new URL(candidate.trim(), base); } catch { return; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return;
+    u.hash = "";
+    const s = u.toString();
+    if (!seen.has(s)) { seen.add(s); out.push(s); }
+  };
+  if (type === "html") {
+    for (const m of raw.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) { const h = m[1] ?? m[2] ?? ""; if (h && !h.startsWith("#")) push(h); }
+  } else {
+    for (const m of raw.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) push(m[1]!);
+    for (const m of raw.matchAll(/https?:\/\/[^\s<>"'()\]]+/g)) push(m[0].replace(/[.,;:!?]+$/, ""));
+  }
+  return out;
+}
+
+function typeOf(contentType: string, url: string): SourceType {
+  const ct = contentType.toLowerCase();
+  if (ct.includes("json")) return "json";
+  if (ct.includes("html")) return "html";
+  if (ct.includes("markdown") || /\.md($|\?)/i.test(url)) return "markdown";
+  if (ct.startsWith("text/")) return "text";
+  return "other";
+}
+
+export interface FetcherOpts { timeoutMs?: number; maxBytes?: number; headers?: Record<string, string> }
+export type Fetcher = (url: string, opts: FetcherOpts) => Promise<TransportResult>;
+
+export interface StoreOptions {
+  /** Transport for stand-alone use (Phase 1 style). Ignored when `fetcher` is given. */
+  rules?: LaneRules;
+  deps?: TransportDeps;
+  /** Governed network path for research runs (RunGovernor.fetch). */
+  fetcher?: Fetcher;
+  scope?: IdentityScope | null;
+  classify?: (finalUrl: URL, requestedUrl: URL) => Classification;
+  restrictedHosts?: string[];
+  maxTextBytes?: number;
+  maxSources?: number;
+  maxTotalChars?: number;
+}
+export interface FetchOpts { requestedBy?: string; timeoutMs?: number; maxBytes?: number }
+
+const ACCEPT = "text/markdown, text/html;q=0.9, application/json;q=0.9, */*;q=0.5";
+
+export class SourceStore {
+  readonly stats = { networkCalls: 0, dedupHits: 0 };
+  private readonly byUrl = new Map<string, Promise<SourceRecord>>();
+  private readonly records = new Map<string, SourceRecord>();
+  private readonly fetcher: Fetcher;
+  private scope: IdentityScope | null;
+  private readonly classifyFn?: (finalUrl: URL, requestedUrl: URL) => Classification;
+  private readonly restricted: string[];
+  private readonly maxText: number;
+  private readonly maxSources: number;
+  private readonly maxTotalChars: number;
+  private totalChars = 0;
+
+  constructor(o: StoreOptions = {}) {
+    const rules = o.rules ?? DISCOVERY_RULES;
+    const deps = o.deps ?? defaultDeps;
+    this.fetcher = o.fetcher ?? ((url, f) => transportFetch(url, { timeoutMs: f.timeoutMs ?? 20_000, maxBytes: f.maxBytes ?? 3_145_728, headers: f.headers }, rules, deps));
+    this.scope = o.scope ?? null;
+    this.classifyFn = o.classify;
+    this.restricted = (o.restrictedHosts ?? []).map(normalizeHost);
+    this.maxText = o.maxTextBytes ?? 400_000;
+    this.maxSources = o.maxSources ?? Number.POSITIVE_INFINITY;
+    this.maxTotalChars = o.maxTotalChars ?? Number.POSITIVE_INFINITY;
+  }
+
+  /** Set the verified identity scope and re-classify everything retained so far (e.g. the homepage fetched before verification). */
+  setScope(scope: IdentityScope | null) {
+    this.scope = scope;
+    for (const r of this.records.values()) r.classification = this.classifyFn ? this.classifyFn(new URL(r.finalUrl), new URL(r.url)) : classifySource(new URL(r.finalUrl), scope);
+  }
+  get(id: string): SourceRecord | undefined { return this.records.get(id); }
+  /** True when this URL (or a redirect alias of it) was already requested in this run. */
+  has(url: string): boolean { try { return this.byUrl.has(normalizeUrl(url)); } catch { return false; } }
+  all(): SourceRecord[] { return [...this.records.values()]; }
+
+  fetch(url: string, opts: FetchOpts = {}): Promise<SourceRecord> {
+    const key = normalizeUrl(url);
+    const existing = this.byUrl.get(key);
+    if (existing) { this.stats.dedupHits++; return existing; }
+    const p = this.doFetch(url, opts);
+    this.byUrl.set(key, p);
+    p.then((rec) => { const fk = normalizeUrl(rec.finalUrl); if (!this.byUrl.has(fk)) this.byUrl.set(fk, p); }, () => { /* failure stays cached under its own key */ });
+    return p;
+  }
+
+  private async doFetch(url: string, opts: FetchOpts): Promise<SourceRecord> {
+    if (this.stats.networkCalls >= this.maxSources) throw new LimitError("sources", `${this.maxSources}`);
+    this.stats.networkCalls++;
+    const requested = normalizeUrl(url);
+    const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, headers: { accept: ACCEPT } });
+    const finalUrl = new URL(res.finalUrl);
+    const contentType = res.headers["content-type"] ?? "";
+    const sourceType = typeOf(contentType, res.finalUrl);
+    const raw = res.body.toString("utf8");
+    let text = sourceType === "html" ? htmlToText(raw) : raw;
+    let truncated = res.truncated;
+    if (Buffer.byteLength(text) > this.maxText) { text = Buffer.from(text).subarray(0, this.maxText).toString("utf8"); truncated = true; }
+    const remaining = this.maxTotalChars - this.totalChars;
+    if (remaining < 1000) throw new LimitError("retained_chars", `${this.maxTotalChars}`);
+    if (text.length > remaining) { text = text.slice(0, remaining); truncated = true; }
+    this.totalChars += text.length;
+    const now = new Date();
+    const host = normalizeHost(finalUrl.hostname);
+    const final = normalizeUrl(res.finalUrl);
+    const rec: SourceRecord = {
+      id: sourceIdFor(requested),
+      url: requested,
+      finalUrl: res.finalUrl,
+      aliases: final !== requested ? [final] : [],
+      classification: this.classifyFn ? this.classifyFn(finalUrl, new URL(requested)) : classifySource(finalUrl, this.scope),
+      sourceType,
+      httpStatus: res.status,
+      contentType,
+      retrievedAt: now.toISOString(),
+      retrievedAtIst: istTimestamp(now),
+      publishedAt: res.headers["last-modified"],
+      text,
+      textSha256: createHash("sha256").update(text).digest("hex"),
+      textBytes: Buffer.byteLength(text),
+      bodyBytes: res.body.length,
+      textToBodyRatio: res.body.length === 0 ? 0 : Math.round((Buffer.byteLength(text) / res.body.length) * 1000) / 1000,
+      truncated,
+      links: extractLinks(raw, finalUrl, sourceType),
+      pageMeta: extractPageMeta(raw, sourceType),
+      retention: { purpose: "verification", republish: "review-required", restricted: this.restricted.some((r) => host === r || host.endsWith("." + r)) },
+      provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain },
+    };
+    this.records.set(rec.id, rec);
+    return rec;
+  }
+}
+
+export function saveSource(rec: SourceRecord, dir: string): string {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${rec.id}.json`);
+  fs.writeFileSync(file, JSON.stringify(rec, null, 2) + "\n", "utf8");
+  return file;
+}

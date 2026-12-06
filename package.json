@@ -1,0 +1,28 @@
+{
+  "name": "oauth-launch-guides",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "AI-powered, evidence-backed OAuth launch guides. Research engine foundation (Phase 2A).",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "research": "node --env-file=.env.local scripts/research.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}
