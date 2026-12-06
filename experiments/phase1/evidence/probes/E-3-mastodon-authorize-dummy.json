@@ -1,0 +1,34 @@
+{
+  "id": "E-3-mastodon-authorize-dummy",
+  "provider": "mastodon",
+  "kind": "authorize-dummy",
+  "target": "https://mastodon.social/oauth/authorize?client_id=oauth-launch-guides-dummy-client&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&response_type=code",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.511Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {
+    "client_id": "oauth-launch-guides-dummy-client",
+    "redirect_uri": "https://example.invalid/callback",
+    "response_type": "code"
+  },
+  "elapsedMs": 605,
+  "status": 200,
+  "responseExcerpt": "Log in - Mastodon.social Mastodon Login to mastodon.social Login with your mastodon.social credentials. If your account is hosted on a different server, you will not be able to log in here. E-mail address * Password * Log in Sign up Forgot your password? Didn&#39;t receive a confirmation link?",
+  "outcome": "observed: HTTP 200 final=https://mastodon.social/auth/sign_in; visible text is a sign-in page (no client validation message shown before sign-in). This proves only this response with a dummy client id; it does not prove registration, approval or a working flow.",
+  "stoppingPoint": "dummy client rejected or routed to sign-in; real client registration is required",
+  "nextHumanAction": "Register an application in the provider console (human), then repeat only with that client's public client_id if approved.",
+  "evidenceRef": "src_de76ffb60135 https://docs.joinmastodon.org/spec/oauth/",
+  "finalUrl": "https://mastodon.social/auth/sign_in",
+  "redirectChain": [
+    "https://mastodon.social/auth/sign_in"
+  ],
+  "headers": {
+    "cache-control": "private, no-store",
+    "content-type": "text/html; charset=utf-8",
+    "etag": "W/\"4729c99c9b5209e135ed822b4a683085\"",
+    "server": "Mastodon",
+    "x-request-id": "af556aee-cea3-4f2e-bf5f-a1d972e87c47",
+    "content-encoding": "gzip",
+    "date": "Sun, 06 Dec 2026 13:41:35 GMT"
+  }
+}

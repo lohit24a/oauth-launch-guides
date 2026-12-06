@@ -1,0 +1,60 @@
+{
+  "id": "E-3-slack-oidc",
+  "provider": "slack",
+  "kind": "oidc",
+  "target": "https://slack.com/.well-known/openid-configuration",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:34.856Z",
+  "timestampIst": "2026-12-06 19:11:34 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 311,
+  "status": 200,
+  "responseExcerpt": "{\"issuer\":\"https://slack.com\",\"authorization_endpoint\":\"https://slack.com/openid/connect/authorize\",\"token_endpoint\":\"https://slack.com/api/openid.connect.token\",\"jwks_uri\":\"https://slack.com/openid/connect/keys\",\"userinfo_endpoint\":\"https://slack.com/api/openid.connect.userInfo\",\"scopes_supported_count\":3,\"response_types_supported_count\":1,\"grant_types_supported_count\":1,\"token_endpoint_auth_methods_supported_count\":2,\"scopes_supported_sample\":[\"openid\",\"profile\",\"email\"],\"keys\":[\"issuer\",\"auth…[truncated]",
+  "outcome": "observed: metadata document returned (11 summarized fields). issuer=https://slack.com no registration_endpoint advertised.",
+  "stoppingPoint": "none for discovery; registration/approval not established by this probe",
+  "nextHumanAction": "Use the advertised endpoints for human setup planning; verify scope and approval requirements in official docs.",
+  "evidenceRef": "src_4d059b6a013d https://docs.slack.dev/authentication/sign-in-with-slack/",
+  "finalUrl": "https://slack.com/.well-known/openid-configuration",
+  "redirectChain": [],
+  "headers": {
+    "date": "Sun, 06 Dec 2026 13:41:34 GMT",
+    "server": "Apache",
+    "content-type": "application/json; charset=utf-8",
+    "content-encoding": "br",
+    "content-length": "261"
+  },
+  "metadata": {
+    "issuer": "https://slack.com",
+    "authorization_endpoint": "https://slack.com/openid/connect/authorize",
+    "token_endpoint": "https://slack.com/api/openid.connect.token",
+    "jwks_uri": "https://slack.com/openid/connect/keys",
+    "userinfo_endpoint": "https://slack.com/api/openid.connect.userInfo",
+    "scopes_supported_count": 3,
+    "response_types_supported_count": 1,
+    "grant_types_supported_count": 1,
+    "token_endpoint_auth_methods_supported_count": 2,
+    "scopes_supported_sample": [
+      "openid",
+      "profile",
+      "email"
+    ],
+    "keys": [
+      "issuer",
+      "authorization_endpoint",
+      "token_endpoint",
+      "userinfo_endpoint",
+      "jwks_uri",
+      "scopes_supported",
+      "response_types_supported",
+      "response_modes_supported",
+      "grant_types_supported",
+      "subject_types_supported",
+      "id_token_signing_alg_values_supported",
+      "claims_supported",
+      "claims_parameter_supported",
+      "request_parameter_supported",
+      "request_uri_parameter_supported",
+      "token_endpoint_auth_methods_supported"
+    ]
+  }
+}

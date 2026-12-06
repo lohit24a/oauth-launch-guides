@@ -1,0 +1,25 @@
+{
+  "id": "E-1-7-mastodon-search",
+  "experiment": "composio-unfamiliar-search",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits?search=mastodon&limit=10",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 377,
+  "status": 200,
+  "responseExcerpt": "{\"items\":[{\"name\":\"Postpone\",\"slug\":\"postpone\",\"type\":\"native\",\"app\":\"Postpone\",\"toolkit_type\":\"api\",\"auth_schemes\":[\"API_KEY\"],\"composio_managed_auth_schemes\":[],\"is_local_toolkit\":false,\"meta\":{\"triggers_count\":0,\"tools_count\":7,\"description\":\"Postpone is a social media management platform for scheduling, publishing, and analyzing content across Reddit, X, Instagram, Facebook, TikTok, YouTube, LinkedIn, Pinterest, Mastodon, Bluesky, Threads, and Tumblr.\",\"logo\":\"https://logos.composio.dev/api/…[truncated]",
+  "outcome": "request #36 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1980",
+      "x-ratelimit-reset": "48",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:29:12.687Z",
+  "timestampIst": "2026-12-06 18:59:12 IST"
+}

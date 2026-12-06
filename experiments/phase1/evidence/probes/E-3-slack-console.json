@@ -1,0 +1,26 @@
+{
+  "id": "E-3-slack-console",
+  "provider": "slack",
+  "kind": "console",
+  "target": "https://api.slack.com/apps",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.169Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 340,
+  "status": 200,
+  "responseExcerpt": "Slack API: Applications | Slack Go to Slack Changelog Documentation Tutorials Success! Changelog Documentation Tutorials Go to Slack Your Apps You'll need to sign in to your Slack account to create an application. Don't see an app you're looking for? Sign in to another workspace . Using Slack Product Enterprise Pricing Support Slack Guides Slack Marketplace API Slack Jobs Customers Developers Events Blog Legal Privacy Security Terms of Service Policies Handy Links Download desktop app Download m…[truncated]",
+  "outcome": "observed: HTTP 200 final=https://api.slack.com/apps; stops at a sign-in page.",
+  "stoppingPoint": "sign-in required before the developer console is usable",
+  "nextHumanAction": "Sign in with the provider test account and create/configure the OAuth application (human).",
+  "evidenceRef": "src_80451d01e2ab https://docs.slack.dev/authentication/installing-with-oauth/",
+  "finalUrl": "https://api.slack.com/apps",
+  "redirectChain": [],
+  "headers": {
+    "date": "Sun, 06 Dec 2026 13:41:35 GMT",
+    "server": "Apache",
+    "content-type": "text/html; charset=utf-8",
+    "content-encoding": "br",
+    "content-length": "14633"
+  }
+}

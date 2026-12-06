@@ -1,0 +1,137 @@
+// Estimated spend guard for paid Claude calls. This is a conservative ESTIMATE,
+// not a guaranteed billing cap: the real cap is the Anthropic Console spend limit.
+
+type ModelKey = "haiku" | "sonnet";
+const MODELS: Record<string, ModelKey> = { "claude-haiku-5-5": "haiku", "claude-sonnet-5-5": "sonnet" };
+
+// USD per token. Haiku 5.5 has a higher tier for prompts over 100K tokens.
+const PRICE = {
+  haiku: { in: 0.1e-6, out: 0.5e-6, bigIn: 0.5e-6, bigOut: 2.5e-6 },
+  sonnet: { in: 2e-6, out: 10e-6, bigIn: 2e-6, bigOut: 10e-6 },
+} as const;
+const SEARCH_USD = 0.01;
+const SEARCH_RESULT_TOKENS_ALLOWANCE = 20_000;
+const TOKENIZER_MARGIN = 1.3;
+
+export interface ReservationRequest {
+  model: string;
+  promptTokens: number;
+  maxTokens: number;
+  searchUses: number;
+  fetchUses: number;
+  maxContentTokens: number;
+}
+
+export function reservationUsd(r: ReservationRequest): number {
+  const key = MODELS[r.model] ?? "sonnet";
+  const effInput = r.promptTokens + r.fetchUses * r.maxContentTokens + r.searchUses * SEARCH_RESULT_TOKENS_ALLOWANCE;
+  const p = PRICE[key];
+  const big = effInput > 100_000;
+  return TOKENIZER_MARGIN * (big ? p.bigIn : p.in) * effInput + (big ? p.bigOut : p.out) * r.maxTokens + r.searchUses * SEARCH_USD;
+}
+
+export interface Limits {
+  maxRequests: number;
+  maxSearchUses: number;
+  maxFetchUses: number;
+  maxSonnet: number;
+  maxPerRequestSearch: number;
+  maxPerRequestFetch: number;
+  maxTokensPerRequest: number;
+  maxPromptTokens: number;
+}
+const DEFAULT_LIMITS: Limits = {
+  maxRequests: 25, maxSearchUses: 20, maxFetchUses: 20, maxSonnet: 6,
+  maxPerRequestSearch: 4, maxPerRequestFetch: 4, maxTokensPerRequest: 6000, maxPromptTokens: 100_000,
+};
+
+export interface Usage { inputTokens: number; outputTokens: number; cacheTokens: number; searches: number; fetches?: number }
+export type ReserveResult = { ok: true; id: string; reservationUsd: number } | { ok: false; reason: string };
+
+interface Entry { id: string; model: string; reservation: number; state: "outstanding" | "unknown" | "reconciled"; actual?: number; searchUses: number; fetchUses: number }
+
+export class BudgetGuard {
+  private entries: Entry[] = [];
+  private spentUsd = 0;
+  private requests = 0;
+  private searches = 0;
+  private fetches = 0;
+  private sonnet = 0;
+  private seq = 0;
+  private baseUnknown = 0;
+  private readonly limits: Limits;
+
+  readonly capUsd: number;
+  constructor(capUsd: number, limits: Partial<Limits> = {}) {
+    this.capUsd = capUsd;
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
+  }
+
+  snapshot() {
+    const outstanding = this.sum("outstanding");
+    const unknown = this.sum("unknown") + this.baseUnknown;
+    return { spent: this.spentUsd, outstanding, unknown, total: this.spentUsd + outstanding + unknown, requests: this.requests, searches: this.searches, fetches: this.fetches, sonnet: this.sonnet };
+  }
+  private sum(state: Entry["state"]) { return this.entries.filter((e) => e.state === state).reduce((a, e) => a + e.reservation, 0); }
+
+  /** Record spend known from outside (e.g. Console reconciliation). */
+  injectSpend(usd: number) { this.spentUsd += usd; }
+
+  /** Reload counters from a previously saved snapshot (separate processes share one ledger file). */
+  restore(s: { spent: number; unknown: number; requests: number; searches: number; fetches: number; sonnet: number }) {
+    this.spentUsd = s.spent; this.baseUnknown = s.unknown; this.requests = s.requests;
+    this.searches = s.searches; this.fetches = s.fetches; this.sonnet = s.sonnet;
+  }
+
+  reserve(req: ReservationRequest, opts: { plannedComparison?: boolean } = {}): ReserveResult {
+    const key = MODELS[req.model];
+    if (!key) return { ok: false, reason: `model_not_allowed:${req.model}` };
+    const L = this.limits;
+    if (req.maxTokens > L.maxTokensPerRequest) return { ok: false, reason: "max_tokens_over_cap" };
+    if (req.promptTokens > L.maxPromptTokens) return { ok: false, reason: "prompt_over_cap" };
+    if (req.searchUses > L.maxPerRequestSearch) return { ok: false, reason: "per_request_search_cap" };
+    if (req.fetchUses > L.maxPerRequestFetch) return { ok: false, reason: "per_request_fetch_cap" };
+    if (this.requests + 1 > L.maxRequests) return { ok: false, reason: "request_count_cap" };
+    if (this.searches + req.searchUses > L.maxSearchUses) return { ok: false, reason: "search_total_cap" };
+    if (this.fetches + req.fetchUses > L.maxFetchUses) return { ok: false, reason: "fetch_total_cap" };
+    if (key === "sonnet" && this.sonnet + 1 > L.maxSonnet) return { ok: false, reason: "sonnet_total_cap" };
+
+    const reservation = reservationUsd(req);
+    const snap = this.snapshot();
+    if (snap.total + reservation > this.capUsd) return { ok: false, reason: "would_exceed_cap" };
+
+    const used = snap.total / this.capUsd;
+    if (used >= 1) return { ok: false, reason: "cap_reached" };
+    if (used >= 0.75 && reservation > 0.1) return { ok: false, reason: "tightened_75pct_reservation_over_0.10" };
+    if (used >= 0.5 && !opts.plannedComparison && (key === "sonnet" || req.searchUses > 0)) return { ok: false, reason: "tightened_50pct_no_sonnet_or_search" };
+
+    const id = `res_${++this.seq}`;
+    this.entries.push({ id, model: req.model, reservation, state: "outstanding", searchUses: req.searchUses, fetchUses: req.fetchUses });
+    this.requests++; this.searches += req.searchUses; this.fetches += req.fetchUses;
+    if (key === "sonnet") this.sonnet++;
+    return { ok: true, id, reservationUsd: reservation };
+  }
+
+  reconcile(id: string, u: Usage): number {
+    const e = this.entries.find((x) => x.id === id);
+    if (!e) throw new Error(`unknown reservation ${id}`);
+    const key = MODELS[e.model] ?? "sonnet";
+    const p = PRICE[key];
+    const big = u.inputTokens > 100_000;
+    const actual = u.inputTokens * (big ? p.bigIn : p.in) + u.outputTokens * (big ? p.bigOut : p.out) + u.cacheTokens * p.in * 1.25 + u.searches * SEARCH_USD;
+    e.state = "reconciled"; e.actual = actual;
+    this.spentUsd += actual;
+    // release unused tool-use allowance (billing is known, so the reservation is no longer needed)
+    this.searches += u.searches - e.searchUses;
+    if (u.fetches !== undefined) this.fetches += u.fetches - e.fetchUses;
+    return actual;
+  }
+
+  /** Timeout / abort / unparsable body: billing unknown, keep the whole reservation charged. */
+  markUnknown(id: string) {
+    const e = this.entries.find((x) => x.id === id);
+    if (e && e.state === "outstanding") e.state = "unknown";
+  }
+
+  toJSON() { return { capUsd: this.capUsd, snapshot: this.snapshot(), entries: this.entries }; }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "E-1-2-github",
+  "experiment": "composio-toolkit-detail",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 325,
+  "status": 200,
+  "responseExcerpt": "{\"name\":\"GitHub\",\"slug\":\"github\",\"type\":\"native\",\"toolkit_type\":\"api\",\"enabled\":true,\"composio_managed_auth_schemes\":[\"OAUTH2\"],\"composio_managed_auth\":[{\"managed_app_id\":\"ma_-ZW-azT13zAd\",\"is_default\":true,\"mode\":\"OAUTH2\",\"scopes\":{\"available\":[\"repo\",\"user\",\"gist\",\"notifications\",\"project\",\"workflow\",\"codespace\"]}}],\"auth_config_details\":[{\"name\":\"github_oauth\",\"mode\":\"OAUTH2\",\"required_scopes\":[],\"fields\":{\"auth_config_creation\":{\"required\":[{\"name\":\"client_id\",\"displayName\":\"Client id\",\"type…[truncated]",
+  "outcome": "request #4 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1996",
+      "x-ratelimit-reset": "55",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:05.461Z",
+  "timestampIst": "2026-12-06 18:57:05 IST"
+}

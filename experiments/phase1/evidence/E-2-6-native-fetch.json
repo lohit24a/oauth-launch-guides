@@ -1,0 +1,21 @@
+{
+  "id": "E-2-6-native-fetch",
+  "experiment": "native-web-fetch-js-rendered-page",
+  "provider": "anthropic",
+  "target": "https://help.salesforce.com/s/articleView?id=sf.connected_app_create_basics.htm&type=5",
+  "method": "POST",
+  "sanitizedInput": {
+    "model": "claude-haiku-5-5",
+    "tool": "web_fetch_20250910"
+  },
+  "elapsedMs": 6037,
+  "status": 200,
+  "responseExcerpt": "The page returned readable article text. The first sentence of the article body, directly under the title \"Configure Basic Connected App Settings,\" is: For all connected apps, define the basics, which include the app’s name, logo, and contact information.\n\nThe page also includes a note that Connected apps creation is restricted as of Spring ‘26. However, we recommend using external client apps instead.\n\nMy second fetch call was malformed (it had no URL) and returned an error,",
+  "outcome": "usd=0.0042 fetchResult={\"type\":\"web_fetch_result\",\"url\":\"https://help.salesforce.com/s/articleView?id=sf.connected_app_create_basics.htm&type=5\",\"retrieved_at\":\"2026-12-06T13:35:08+00:00\",\"content\":{\"type\":\"document\",\"sourc",
+  "data": {
+    "fetchResultExcerpt": "{\"type\":\"web_fetch_result\",\"url\":\"https://help.salesforce.com/s/articleView?id=sf.connected_app_create_basics.htm&type=5\",\"retrieved_at\":\"2026-12-06T13:35:08+00:00\",\"content\":{\"type\":\"document\",\"source\":{\"type\":\"text\",\"media_type\":\"text/plain\",\"data\":\"---\\ncanonical: https://help.salesforce.com/s/articleView?id=xcloud.connected_app_create_basics.htm&language=en&type=5\\nmeta-DC.Format: XHTML\\nmeta-DC.Identifier: connected_app_create_basics\\nmeta-DC.Language: en-us\\nmeta-DC.Relation: connected_app_create.htm\\nmeta-DC.Title: Configure Basic Connected App Settings\\nmeta-DC.Type: task\\nmeta-DC.rights.owner: © Copyright 2026 Salesforce, Inc. All rights reserved. Various trademarks held by their re"
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:35:12.300Z",
+  "timestampIst": "2026-12-06 19:05:12 IST"
+}

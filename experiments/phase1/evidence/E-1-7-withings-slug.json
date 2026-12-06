@@ -1,0 +1,25 @@
+{
+  "id": "E-1-7-withings-slug",
+  "experiment": "composio-unfamiliar-slug-probe",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/withings",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 367,
+  "status": 404,
+  "responseExcerpt": "{\"error\":{\"message\":\"Toolkit withings not found\",\"code\":401,\"slug\":\"Toolkit_ToolkitNotFound\",\"status\":404,\"request_id\":\"3ff82e2b-138c-4af4-829b-32d22196eced\",\"suggested_fix\":\"Check if the toolkit exists.\"}}",
+  "outcome": "request #41 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1976",
+      "x-ratelimit-reset": "46",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:29:14.586Z",
+  "timestampIst": "2026-12-06 18:59:14 IST"
+}

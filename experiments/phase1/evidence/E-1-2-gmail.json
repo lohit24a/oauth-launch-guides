@@ -1,0 +1,25 @@
+{
+  "id": "E-1-2-gmail",
+  "experiment": "composio-toolkit-detail",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/gmail",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 327,
+  "status": 200,
+  "responseExcerpt": "{\"name\":\"Gmail\",\"slug\":\"gmail\",\"type\":\"native\",\"toolkit_type\":\"api\",\"enabled\":true,\"composio_managed_auth_schemes\":[\"OAUTH2\"],\"composio_managed_auth\":[{\"managed_app_id\":\"ma_PMdmLgAYuw_v\",\"is_default\":true,\"mode\":\"OAUTH2\",\"scopes\":{\"available\":[\"https://www.googleapis.com/auth/userinfo.profile\",\"https://www.googleapis.com/auth/userinfo.email\",\"https://www.googleapis.com/auth/contacts.readonly\",\"https://www.googleapis.com/auth/contacts.other.readonly\",\"https://www.googleapis.com/auth/profile.langu…[truncated]",
+  "outcome": "request #2 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1998",
+      "x-ratelimit-reset": "56",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:04.795Z",
+  "timestampIst": "2026-12-06 18:57:04 IST"
+}

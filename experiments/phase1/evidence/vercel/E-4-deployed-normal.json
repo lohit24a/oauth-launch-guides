@@ -1,0 +1,154 @@
+{
+ "summary": {
+  "label": "deployed-normal",
+  "url": "https://oauth-launch-guides-stream-spike-162ov7x82-oauth-launch-guides.vercel.app/api/stream",
+  "query": "",
+  "redirectsFollowed": 1,
+  "shareLinkUsed": true,
+  "status": 200,
+  "contentType": "application/x-ndjson; charset=utf-8",
+  "platformHeaders": {
+   "server": "Vercel",
+   "x-vercel-id": "bom1::iad1::zqw2v-1796564872483-c7617e8653c0",
+   "x-vercel-cache": "MISS",
+   "cache-control": "no-store, no-transform"
+  },
+  "ttfbMs": 913,
+  "firstEventArrivalMs": 922,
+  "events": 14,
+  "networkChunks": 8,
+  "firstEventBeforeFirstTaskFinishesMs": 2971,
+  "taskFinishArrivals": [
+   {
+    "task": "T1",
+    "serverT": 3001,
+    "arrivalMs": 3893
+   },
+   {
+    "task": "T2",
+    "serverT": 6001,
+    "arrivalMs": 6892
+   },
+   {
+    "task": "T5-depends-on-T2",
+    "serverT": 8002,
+    "arrivalMs": 8899
+   },
+   {
+    "task": "T3",
+    "serverT": 9001,
+    "arrivalMs": 9897
+   },
+   {
+    "task": "T4",
+    "serverT": 12001,
+    "arrivalMs": 12907
+   }
+  ],
+  "lastTaskFinishServerMs": 12001,
+  "sumOfTaskDurationsMs": 32000,
+  "concurrencyRatio": 2.67,
+  "maxLagMs": 0,
+  "p50LagMs": -16,
+  "bufferedUntilEnd": false,
+  "totalMs": 12909,
+  "completeEventSeen": true,
+  "heartbeats": 2
+ },
+ "events": [
+  {
+   "type": "start",
+   "serverT": 0,
+   "arrivalMs": 922,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T2",
+   "serverT": 1,
+   "arrivalMs": 922,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T1",
+   "serverT": 1,
+   "arrivalMs": 922,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T3",
+   "serverT": 1,
+   "arrivalMs": 922,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T4",
+   "serverT": 1,
+   "arrivalMs": 922,
+   "lagMs": -1
+  },
+  {
+   "type": "task_finished",
+   "task": "T1",
+   "serverT": 3001,
+   "arrivalMs": 3893,
+   "lagMs": -31
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 5001,
+   "arrivalMs": 5892,
+   "lagMs": -32
+  },
+  {
+   "type": "task_finished",
+   "task": "T2",
+   "serverT": 6001,
+   "arrivalMs": 6892,
+   "lagMs": -31
+  },
+  {
+   "type": "task_started",
+   "task": "T5-depends-on-T2",
+   "serverT": 6001,
+   "arrivalMs": 6892,
+   "lagMs": -31
+  },
+  {
+   "type": "task_finished",
+   "task": "T5-depends-on-T2",
+   "serverT": 8002,
+   "arrivalMs": 8899,
+   "lagMs": -25
+  },
+  {
+   "type": "task_finished",
+   "task": "T3",
+   "serverT": 9001,
+   "arrivalMs": 9897,
+   "lagMs": -27
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 10001,
+   "arrivalMs": 10892,
+   "lagMs": -32
+  },
+  {
+   "type": "task_finished",
+   "task": "T4",
+   "serverT": 12001,
+   "arrivalMs": 12907,
+   "lagMs": -16
+  },
+  {
+   "type": "complete",
+   "serverT": 12001,
+   "arrivalMs": 12907,
+   "lagMs": -16
+  }
+ ]
+}

@@ -1,0 +1,238 @@
+{
+ "summary": {
+  "label": "deployed-long170",
+  "url": "https://oauth-launch-guides-stream-spike-162ov7x82-oauth-launch-guides.vercel.app/api/stream",
+  "query": "mode=long&hold=170",
+  "redirectsFollowed": 1,
+  "shareLinkUsed": true,
+  "status": 200,
+  "contentType": "application/x-ndjson; charset=utf-8",
+  "platformHeaders": {
+   "server": "Vercel",
+   "x-vercel-id": "bom1::iad1::lsj5h-1796564890961-bcc19b544016",
+   "x-vercel-cache": "MISS",
+   "cache-control": "no-store, no-transform"
+  },
+  "ttfbMs": 1515,
+  "firstEventArrivalMs": 1521,
+  "events": 28,
+  "networkChunks": 23,
+  "firstEventBeforeFirstTaskFinishesMs": 2995,
+  "taskFinishArrivals": [
+   {
+    "task": "T1",
+    "serverT": 3001,
+    "arrivalMs": 4516
+   },
+   {
+    "task": "T2",
+    "serverT": 6001,
+    "arrivalMs": 7505
+   },
+   {
+    "task": "T5-depends-on-T2",
+    "serverT": 8001,
+    "arrivalMs": 9507
+   },
+   {
+    "task": "T3",
+    "serverT": 9000,
+    "arrivalMs": 10582
+   },
+   {
+    "task": "T4",
+    "serverT": 12000,
+    "arrivalMs": 13511
+   }
+  ],
+  "lastTaskFinishServerMs": 12000,
+  "sumOfTaskDurationsMs": 32000,
+  "concurrencyRatio": 2.67,
+  "maxLagMs": 254,
+  "p50LagMs": -8,
+  "bufferedUntilEnd": false,
+  "totalMs": 171517,
+  "completeEventSeen": true,
+  "heartbeats": 16
+ },
+ "events": [
+  {
+   "type": "start",
+   "serverT": 0,
+   "arrivalMs": 1521,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T2",
+   "serverT": 1,
+   "arrivalMs": 1521,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T1",
+   "serverT": 1,
+   "arrivalMs": 1521,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T3",
+   "serverT": 1,
+   "arrivalMs": 1521,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T4",
+   "serverT": 1,
+   "arrivalMs": 1521,
+   "lagMs": -1
+  },
+  {
+   "type": "task_finished",
+   "task": "T1",
+   "serverT": 3001,
+   "arrivalMs": 4516,
+   "lagMs": -5
+  },
+  {
+   "type": "task_finished",
+   "task": "T2",
+   "serverT": 6001,
+   "arrivalMs": 7505,
+   "lagMs": -16
+  },
+  {
+   "type": "task_started",
+   "task": "T5-depends-on-T2",
+   "serverT": 6001,
+   "arrivalMs": 7505,
+   "lagMs": -16
+  },
+  {
+   "type": "task_finished",
+   "task": "T5-depends-on-T2",
+   "serverT": 8001,
+   "arrivalMs": 9507,
+   "lagMs": -14
+  },
+  {
+   "type": "task_finished",
+   "task": "T3",
+   "serverT": 9000,
+   "arrivalMs": 10582,
+   "lagMs": 61
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 10001,
+   "arrivalMs": 11775,
+   "lagMs": 254
+  },
+  {
+   "type": "task_finished",
+   "task": "T4",
+   "serverT": 12000,
+   "arrivalMs": 13511,
+   "lagMs": -10
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 20001,
+   "arrivalMs": 21507,
+   "lagMs": -14
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 30001,
+   "arrivalMs": 31515,
+   "lagMs": -7
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 40000,
+   "arrivalMs": 41513,
+   "lagMs": -8
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 50001,
+   "arrivalMs": 51514,
+   "lagMs": -8
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 60001,
+   "arrivalMs": 61517,
+   "lagMs": -5
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 70002,
+   "arrivalMs": 71507,
+   "lagMs": -16
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 80002,
+   "arrivalMs": 81519,
+   "lagMs": -4
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 90002,
+   "arrivalMs": 91517,
+   "lagMs": -5
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 100002,
+   "arrivalMs": 101506,
+   "lagMs": -17
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 110001,
+   "arrivalMs": 111511,
+   "lagMs": -10
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 120002,
+   "arrivalMs": 121511,
+   "lagMs": -11
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 130002,
+   "arrivalMs": 131508,
+   "lagMs": -14
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 140001,
+   "arrivalMs": 141535,
+   "lagMs": 13
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 150002,
+   "arrivalMs": 151508,
+   "lagMs": -14
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 160002,
+   "arrivalMs": 161511,
+   "lagMs": -12
+  },
+  {
+   "type": "complete",
+   "serverT": 170000,
+   "arrivalMs": 171510,
+   "lagMs": -11
+  }
+ ]
+}

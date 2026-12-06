@@ -1,0 +1,25 @@
+{
+  "id": "E-1-1",
+  "experiment": "composio-access",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits?limit=1",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 448,
+  "status": 200,
+  "responseExcerpt": "{\"items\":[{\"name\":\"Gmail\",\"slug\":\"gmail\",\"type\":\"native\",\"app\":\"Gmail\",\"toolkit_type\":\"api\",\"auth_schemes\":[\"OAUTH2\",\"S2S_OAUTH2\"],\"composio_managed_auth_schemes\":[\"OAUTH2\"],\"is_local_toolkit\":false,\"meta\":{\"triggers_count\":2,\"tools_count\":61,\"description\":\"Gmail is Google’s email service, featuring spam protection, search functions, and seamless integration with other G Suite apps for productivity\",\"logo\":\"https://logos.composio.dev/api/gmail\",\"app_url\":\"https://mail.google.com\",\"categories\":[{…[truncated]",
+  "outcome": "request #1 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1999",
+      "x-ratelimit-reset": "57",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:04.449Z",
+  "timestampIst": "2026-12-06 18:57:04 IST"
+}

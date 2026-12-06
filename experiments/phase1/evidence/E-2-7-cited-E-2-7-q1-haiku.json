@@ -1,0 +1,96 @@
+{
+  "id": "E-2-7-cited-E-2-7-q1-haiku",
+  "experiment": "claude-answer-cited-url-retrieval",
+  "provider": "anthropic+official-docs",
+  "target": "8 URLs named in answer",
+  "method": "GET",
+  "sanitizedInput": {
+    "urls": [
+      "https://support.google.com/cloud/answer/9110914?hl=en-GB",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "https://developers.google.com/terms/api-services-user-data-policy",
+      "https://developers.google.com/workspace/workspace-api-user-data-developer-policy",
+      "https://support.google.com/cloud/answer/13463817?hl=en",
+      "https://support.google.com/cloud/answer/15549945?hl=en",
+      "https://developers.google.com/data-manager/api/devguides/concepts/oauth-verification",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/overview"
+    ]
+  },
+  "elapsedMs": 0,
+  "status": "batch",
+  "responseExcerpt": "retrievedOk=8/8; unsupported=[]",
+  "outcome": "numbers/dates in the answer compared with retained text of the URLs the answer names",
+  "data": {
+    "rows": [
+      {
+        "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/overview",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_cf61451036c2"
+      },
+      {
+        "url": "https://developers.google.com/terms/api-services-user-data-policy",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_34522a403347"
+      },
+      {
+        "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_981e44c02cb6"
+      },
+      {
+        "url": "https://developers.google.com/data-manager/api/devguides/concepts/oauth-verification",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_f6c803f373a5"
+      },
+      {
+        "url": "https://support.google.com/cloud/answer/13463817?hl=en",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_39ae6303d933"
+      },
+      {
+        "url": "https://support.google.com/cloud/answer/9110914?hl=en-GB",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_8bcbf4b47719"
+      },
+      {
+        "url": "https://developers.google.com/workspace/workspace-api-user-data-developer-policy",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_3ed0e9a65ab5"
+      },
+      {
+        "url": "https://support.google.com/cloud/answer/15549945?hl=en",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_447a7ed2d8d7"
+      }
+    ],
+    "unsupported": []
+  },
+  "evidenceRefs": [
+    "src_cf61451036c2",
+    "src_34522a403347",
+    "src_981e44c02cb6",
+    "src_f6c803f373a5",
+    "src_39ae6303d933",
+    "src_8bcbf4b47719",
+    "src_3ed0e9a65ab5",
+    "src_447a7ed2d8d7"
+  ],
+  "timestampUtc": "2026-12-06T13:34:04.465Z",
+  "timestampIst": "2026-12-06 19:04:04 IST"
+}

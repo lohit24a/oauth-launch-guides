@@ -1,0 +1,95 @@
+{
+  "id": "E-2-10-policy-status",
+  "experiment": "policy-applicability-check",
+  "provider": "local",
+  "target": "saved normalization outputs",
+  "method": "LOCAL",
+  "sanitizedInput": {},
+  "elapsedMs": 0,
+  "status": "local",
+  "responseExcerpt": "{\"haiku\":[{\"name\":\"github-expiring-tokens (effective 2027-01-05)\",\"expected\":\"upcoming\",\"acceptedStatuses\":[\"upcoming\"],\"rawStatuses\":[\"upcoming\"]},{\"name\":\"github-redirect-fragments (effective 2027-02-01)\",\"expected\":\"upcoming\",\"acceptedStatuses\":[\"upcoming\"],\"rawStatuses\":[\"upcoming\"]},{\"name\":\"slack-low-usage-criteria (2026-11-02)\",\"expected\":\"current\",\"acceptedStatuses\":[\"current\"],\"rawStatuses\":[\"current\"]},{\"name\":\"slack-2025-threshold-5 (superseded by July 2026)\",\"expe",
+  "outcome": "hand-written expectations vs model status labels, current validators",
+  "data": {
+    "haiku": [
+      {
+        "name": "github-expiring-tokens (effective 2027-01-05)",
+        "expected": "upcoming",
+        "acceptedStatuses": [
+          "upcoming"
+        ],
+        "rawStatuses": [
+          "upcoming"
+        ]
+      },
+      {
+        "name": "github-redirect-fragments (effective 2027-02-01)",
+        "expected": "upcoming",
+        "acceptedStatuses": [
+          "upcoming"
+        ],
+        "rawStatuses": [
+          "upcoming"
+        ]
+      },
+      {
+        "name": "slack-low-usage-criteria (2026-11-02)",
+        "expected": "current",
+        "acceptedStatuses": [
+          "current"
+        ],
+        "rawStatuses": [
+          "current"
+        ]
+      },
+      {
+        "name": "slack-2025-threshold-5 (superseded by July 2026)",
+        "expected": "superseded",
+        "acceptedStatuses": [],
+        "rawStatuses": [
+          "superseded"
+        ]
+      }
+    ],
+    "sonnet": [
+      {
+        "name": "github-expiring-tokens (effective 2027-01-05)",
+        "expected": "upcoming",
+        "acceptedStatuses": [
+          "upcoming"
+        ],
+        "rawStatuses": [
+          "upcoming"
+        ]
+      },
+      {
+        "name": "github-redirect-fragments (effective 2027-02-01)",
+        "expected": "upcoming",
+        "acceptedStatuses": [
+          "upcoming"
+        ],
+        "rawStatuses": [
+          "upcoming"
+        ]
+      },
+      {
+        "name": "slack-low-usage-criteria (2026-11-02)",
+        "expected": "current",
+        "acceptedStatuses": [],
+        "rawStatuses": [
+          "current"
+        ]
+      },
+      {
+        "name": "slack-2025-threshold-5 (superseded by July 2026)",
+        "expected": "superseded",
+        "acceptedStatuses": [],
+        "rawStatuses": [
+          "current"
+        ]
+      }
+    ]
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:53:04.328Z",
+  "timestampIst": "2026-12-06 19:23:04 IST"
+}

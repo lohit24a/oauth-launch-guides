@@ -1,0 +1,64 @@
+{
+  "id": "E-2-8-haiku",
+  "experiment": "strict-json-normalization",
+  "provider": "anthropic",
+  "target": "POST /v1/messages (claude-haiku-5-5) output_config.format",
+  "method": "POST",
+  "sanitizedInput": {
+    "model": "claude-haiku-5-5",
+    "sourceIds": [
+      "src_93b01e2e9186",
+      "src_343589468226",
+      "src_e608b60349f7",
+      "src_2ec16d68dcce",
+      "src_98a4915b5edd",
+      "src_981e44c02cb6",
+      "src_d9ce8254a846"
+    ],
+    "observationIds": [
+      "E-1-2-gmail",
+      "E-1-4-gmail-rec-send_only",
+      "E-1-7-mastodon-slug",
+      "E-2-6-native-fetch"
+    ]
+  },
+  "elapsedMs": 18525,
+  "status": 200,
+  "responseExcerpt": "claims=9 accepted=5 rejected=4",
+  "outcome": "{\"L5:number_not_supported\":4}",
+  "data": {
+    "total": 9,
+    "accepted": 5,
+    "byLayer": {
+      "L5:number_not_supported": 4
+    },
+    "usd": 0.0039212,
+    "usage": {
+      "input_tokens": 16337,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 4575,
+      "output_tokens_details": {
+        "thinking_tokens": 2739
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "evidenceRefs": [
+    "src_93b01e2e9186",
+    "src_343589468226",
+    "src_e608b60349f7",
+    "src_2ec16d68dcce",
+    "src_98a4915b5edd",
+    "src_981e44c02cb6",
+    "src_d9ce8254a846"
+  ],
+  "timestampUtc": "2026-12-06T13:37:54.813Z",
+  "timestampIst": "2026-12-06 19:07:54 IST"
+}

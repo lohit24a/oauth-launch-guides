@@ -1,0 +1,267 @@
+{
+  "id": "E-2-3-4-6",
+  "experiment": "llms-authmd-spa-probes",
+  "provider": "multiple",
+  "target": "well-known doc files + SPA candidates",
+  "method": "GET",
+  "sanitizedInput": {
+    "hosts": {
+      "google": [
+        "https://developers.google.com",
+        "https://accounts.google.com"
+      ],
+      "slack": [
+        "https://docs.slack.dev",
+        "https://slack.com"
+      ],
+      "github": [
+        "https://docs.github.com",
+        "https://github.com"
+      ],
+      "mastodon": [
+        "https://docs.joinmastodon.org",
+        "https://mastodon.social"
+      ]
+    }
+  },
+  "elapsedMs": 0,
+  "status": "batch",
+  "responseExcerpt": "llms.txt 4/8; auth.md 0/8",
+  "outcome": "see data",
+  "data": [
+    {
+      "kind": "llms.txt",
+      "provider": "google",
+      "url": "https://developers.google.com/llms.txt",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 47622,
+      "looksReal": false
+    },
+    {
+      "kind": "auth.md",
+      "provider": "google",
+      "url": "https://developers.google.com/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 47622,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "google",
+      "url": "https://accounts.google.com/llms.txt",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 1655,
+      "looksReal": false
+    },
+    {
+      "kind": "auth.md",
+      "provider": "google",
+      "url": "https://accounts.google.com/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 1655,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "slack",
+      "url": "https://docs.slack.dev/llms.txt",
+      "status": 200,
+      "type": "text",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 4712,
+      "looksReal": true,
+      "head": "# Slack Developer Docs > The official documentation for building on the Slack p",
+      "id": "src_67736978d324"
+    },
+    {
+      "kind": "auth.md",
+      "provider": "slack",
+      "url": "https://docs.slack.dev/auth.md",
+      "status": 404,
+      "type": "markdown",
+      "contentType": "text/markdown; charset=utf-8",
+      "bytes": 102,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "slack",
+      "url": "https://slack.com/llms.txt",
+      "status": 200,
+      "type": "text",
+      "contentType": "text/plain;charset=utf-8",
+      "bytes": 40672,
+      "looksReal": true,
+      "head": "# Slack > Welcome, humans and bots alike, to Slack's official LLMs.txt file! Of",
+      "id": "src_0cf680342913"
+    },
+    {
+      "kind": "auth.md",
+      "provider": "slack",
+      "url": "https://slack.com/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 1736,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "github",
+      "url": "https://docs.github.com/llms.txt",
+      "status": 200,
+      "type": "markdown",
+      "contentType": "text/markdown; charset=utf-8",
+      "bytes": 28642,
+      "looksReal": true,
+      "head": "# GitHub Docs > GitHub is a developer platform for building, shipping, and main",
+      "id": "src_1beca8b2b282"
+    },
+    {
+      "kind": "auth.md",
+      "provider": "github",
+      "url": "https://docs.github.com/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 502,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "github",
+      "url": "https://github.com/llms.txt",
+      "status": 200,
+      "type": "text",
+      "contentType": "text/plain",
+      "bytes": 28658,
+      "looksReal": true,
+      "head": "# GitHub > GitHub is a developer platform for building, shipping, and maintaini",
+      "id": "src_0e03f2a21dc9"
+    },
+    {
+      "kind": "auth.md",
+      "provider": "github",
+      "url": "https://github.com/auth.md",
+      "status": 404,
+      "type": "markdown",
+      "contentType": "text/plain; charset=utf-8",
+      "bytes": 9,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "mastodon",
+      "url": "https://docs.joinmastodon.org/llms.txt",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 9379,
+      "looksReal": false
+    },
+    {
+      "kind": "auth.md",
+      "provider": "mastodon",
+      "url": "https://docs.joinmastodon.org/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 9379,
+      "looksReal": false
+    },
+    {
+      "kind": "llms.txt",
+      "provider": "mastodon",
+      "url": "https://mastodon.social/llms.txt",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 1539,
+      "looksReal": false
+    },
+    {
+      "kind": "auth.md",
+      "provider": "mastodon",
+      "url": "https://mastodon.social/auth.md",
+      "status": 404,
+      "type": "html",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 1539,
+      "looksReal": false
+    },
+    {
+      "kind": "spa-candidate",
+      "name": "meta-facebook-login-docs",
+      "url": "https://developers.facebook.com/docs/facebook-login/guides/access-tokens/",
+      "status": 200,
+      "type": "markdown",
+      "bodyBytes": 14845,
+      "textBytes": 14845,
+      "ratio": 1,
+      "finalUrl": "https://developers.facebook.com/documentation/facebook-login/guides/access-tokens",
+      "head": "# Access Tokens for Meta Technologies An access token is an opaque string that identifies a user, app, or Facebook Page and can be used by the app to make Gr",
+      "id": "src_ac4b49603a70"
+    },
+    {
+      "kind": "spa-candidate",
+      "name": "google-oauth-playground",
+      "url": "https://developers.google.com/oauthplayground/",
+      "status": 200,
+      "type": "html",
+      "bodyBytes": 40193,
+      "textBytes": 4066,
+      "ratio": 0.101,
+      "head": "OAuth 2.0 Playground For better experience using the Drive API, make sure you have installed the OAuth 2.0 Playground Drive app on the Chrome Webstore. Dismiss ",
+      "id": "src_314e77fdf7ce"
+    },
+    {
+      "kind": "spa-candidate",
+      "name": "slack-api-apps-console",
+      "url": "https://api.slack.com/apps",
+      "status": 200,
+      "type": "html",
+      "bodyBytes": 72653,
+      "textBytes": 558,
+      "ratio": 0.008,
+      "head": "Slack API: Applications | Slack Go to Slack Changelog Documentation Tutorials Success! Changelog Documentation Tutorials Go to Slack Your Apps You'll need to si",
+      "id": "src_d851b51beaeb"
+    },
+    {
+      "kind": "spa-candidate",
+      "name": "github-new-oauth-app-console",
+      "url": "https://github.com/settings/applications/new",
+      "status": 200,
+      "type": "html",
+      "bodyBytes": 45383,
+      "textBytes": 617,
+      "ratio": 0.014,
+      "finalUrl": "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fsettings%2Fapplications%2Fnew",
+      "head": "Sign in to GitHub · GitHub Skip to content You signed in with another tab or window. Reload to refresh your session. You signed out in another tab or window. Re",
+      "id": "src_dbd3ed28d341"
+    },
+    {
+      "kind": "spa-candidate",
+      "name": "google-cloud-consent-console",
+      "url": "https://console.cloud.google.com/apis/credentials/consent",
+      "status": 200,
+      "type": "html",
+      "bodyBytes": 951328,
+      "textBytes": 1415,
+      "ratio": 0.001,
+      "finalUrl": "https://accounts.google.com/v3/signin/identifier?continue=https://console.cloud.google.com/apis/credentials/consent&followup=https://console.cloud.google.com/apis/credentials/consent&osid=1&passive=1209600&service=cloudconsole&flowName=WebLiteSignIn&flowEntry=ServiceLogin&dsh=S1848889074:1796563824886979",
+      "head": "Google Cloud Platform Sign in to continue to Google Cloud Platform Email or phone Forgot email? Not your computer? Use a private browsing window to sign in. Lea",
+      "id": "src_ef0ffc770c80"
+    }
+  ],
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:30:25.631Z",
+  "timestampIst": "2026-12-06 19:00:25 IST"
+}

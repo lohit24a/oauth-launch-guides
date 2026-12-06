@@ -1,0 +1,32 @@
+{
+  "id": "E-2-8-sonnet-revalidated",
+  "experiment": "strict-json-normalization-revalidation",
+  "provider": "local",
+  "target": "saved output E-2-8-sonnet",
+  "method": "LOCAL",
+  "sanitizedInput": {},
+  "elapsedMs": 0,
+  "status": "local",
+  "responseExcerpt": "accepted=7/9",
+  "outcome": "{\"L5:number_not_supported:30\":1,\"L5:number_not_supported:date:2025-07,11\":1}",
+  "data": {
+    "accepted": 7,
+    "rejections": [
+      {
+        "claimId": "c3",
+        "layer": 5,
+        "code": "number_not_supported",
+        "detail": "30"
+      },
+      {
+        "claimId": "c4",
+        "layer": 5,
+        "code": "number_not_supported",
+        "detail": "date:2025-07,11"
+      }
+    ]
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:39:03.900Z",
+  "timestampIst": "2026-12-06 19:09:03 IST"
+}

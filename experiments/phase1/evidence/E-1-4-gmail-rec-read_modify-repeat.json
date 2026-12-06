@@ -1,0 +1,31 @@
+{
+  "id": "E-1-4-gmail-rec-read_modify-repeat",
+  "experiment": "composio-scopes-recommended-repeat",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/gmail/scopes/recommended",
+  "method": "POST",
+  "sanitizedInput": {
+    "tools": [
+      "GMAIL_FETCH_EMAILS",
+      "GMAIL_ADD_LABEL_TO_EMAIL",
+      "GMAIL_MOVE_TO_TRASH"
+    ]
+  },
+  "elapsedMs": 581,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261125_00\",\"grant_context\":{},\"scopes\":{\"least_privilege\":[\"https://www.googleapis.com/auth/gmail.modify\"],\"fewest\":[\"https://www.googleapis.com/auth/gmail.modify\"],\"conditional\":[]}}",
+  "outcome": "request #34 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1972",
+      "x-ratelimit-reset": "29",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:32.531Z",
+  "timestampIst": "2026-12-06 18:58:32 IST"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "E-1-4-github-grant-context",
+  "experiment": "composio-grant-context",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github/scopes/grant_context",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 423,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261203_01\",\"grant_context_dimensions\":[],\"default_grant_context\":{}}",
+  "outcome": "request #28 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1977",
+      "x-ratelimit-reset": "31",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:29.651Z",
+  "timestampIst": "2026-12-06 18:58:29 IST"
+}

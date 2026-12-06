@@ -1,0 +1,146 @@
+{
+ "summary": {
+  "label": "local-normal",
+  "url": "http://127.0.0.1:3101/api/stream",
+  "query": "",
+  "status": 200,
+  "contentType": "application/x-ndjson; charset=utf-8",
+  "ttfbMs": 49,
+  "firstEventArrivalMs": 50,
+  "events": 14,
+  "networkChunks": 8,
+  "firstEventBeforeFirstTaskFinishesMs": 3000,
+  "taskFinishArrivals": [
+   {
+    "task": "T1",
+    "serverT": 3008,
+    "arrivalMs": 3050
+   },
+   {
+    "task": "T2",
+    "serverT": 6002,
+    "arrivalMs": 6043
+   },
+   {
+    "task": "T5-depends-on-T2",
+    "serverT": 8013,
+    "arrivalMs": 8055
+   },
+   {
+    "task": "T3",
+    "serverT": 9006,
+    "arrivalMs": 9047
+   },
+   {
+    "task": "T4",
+    "serverT": 12005,
+    "arrivalMs": 12047
+   }
+  ],
+  "lastTaskFinishServerMs": 12005,
+  "sumOfTaskDurationsMs": 32000,
+  "concurrencyRatio": 2.67,
+  "maxLagMs": 0,
+  "p50LagMs": -7,
+  "bufferedUntilEnd": false,
+  "totalMs": 12048,
+  "completeEventSeen": true,
+  "heartbeats": 2
+ },
+ "events": [
+  {
+   "type": "start",
+   "serverT": 0,
+   "arrivalMs": 50,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T2",
+   "serverT": 1,
+   "arrivalMs": 50,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T1",
+   "serverT": 1,
+   "arrivalMs": 50,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T3",
+   "serverT": 1,
+   "arrivalMs": 50,
+   "lagMs": -1
+  },
+  {
+   "type": "task_started",
+   "task": "T4",
+   "serverT": 1,
+   "arrivalMs": 50,
+   "lagMs": -1
+  },
+  {
+   "type": "task_finished",
+   "task": "T1",
+   "serverT": 3008,
+   "arrivalMs": 3050,
+   "lagMs": -8
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 5005,
+   "arrivalMs": 5047,
+   "lagMs": -8
+  },
+  {
+   "type": "task_finished",
+   "task": "T2",
+   "serverT": 6002,
+   "arrivalMs": 6043,
+   "lagMs": -8
+  },
+  {
+   "type": "task_started",
+   "task": "T5-depends-on-T2",
+   "serverT": 6002,
+   "arrivalMs": 6043,
+   "lagMs": -8
+  },
+  {
+   "type": "task_finished",
+   "task": "T5-depends-on-T2",
+   "serverT": 8013,
+   "arrivalMs": 8055,
+   "lagMs": -8
+  },
+  {
+   "type": "task_finished",
+   "task": "T3",
+   "serverT": 9006,
+   "arrivalMs": 9047,
+   "lagMs": -9
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 10026,
+   "arrivalMs": 10067,
+   "lagMs": -9
+  },
+  {
+   "type": "task_finished",
+   "task": "T4",
+   "serverT": 12005,
+   "arrivalMs": 12047,
+   "lagMs": -7
+  },
+  {
+   "type": "complete",
+   "serverT": 12005,
+   "arrivalMs": 12047,
+   "lagMs": -7
+  }
+ ]
+}

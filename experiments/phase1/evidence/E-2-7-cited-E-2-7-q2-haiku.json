@@ -1,0 +1,89 @@
+{
+  "id": "E-2-7-cited-E-2-7-q2-haiku",
+  "experiment": "claude-answer-cited-url-retrieval",
+  "provider": "anthropic+official-docs",
+  "target": "7 URLs named in answer",
+  "method": "GET",
+  "sanitizedInput": {
+    "urls": [
+      "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+      "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria",
+      "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement",
+      "https://docs.slack.dev/changelog/",
+      "https://api.slack.com/slack-marketplace/using",
+      "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+      "https://api.slack.com/directory/guidelines"
+    ]
+  },
+  "elapsedMs": 0,
+  "status": "batch",
+  "responseExcerpt": "retrievedOk=7/7; unsupported=[\"2025\"]",
+  "outcome": "numbers/dates in the answer compared with retained text of the URLs the answer names",
+  "data": {
+    "rows": [
+      {
+        "url": "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_4aa82a16cc66"
+      },
+      {
+        "url": "https://docs.slack.dev/changelog/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_5d9d62ba05a3"
+      },
+      {
+        "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_cdd9336a5ee9"
+      },
+      {
+        "url": "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_cf667f317edc"
+      },
+      {
+        "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_f7ad934e43ad"
+      },
+      {
+        "url": "https://api.slack.com/slack-marketplace/using",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_d6edddc972c6"
+      },
+      {
+        "url": "https://api.slack.com/directory/guidelines",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_8ae40dbb1fee"
+      }
+    ],
+    "unsupported": [
+      "2025"
+    ]
+  },
+  "evidenceRefs": [
+    "src_4aa82a16cc66",
+    "src_5d9d62ba05a3",
+    "src_cdd9336a5ee9",
+    "src_cf667f317edc",
+    "src_f7ad934e43ad",
+    "src_d6edddc972c6",
+    "src_8ae40dbb1fee"
+  ],
+  "timestampUtc": "2026-12-06T13:34:06.341Z",
+  "timestampIst": "2026-12-06 19:04:06 IST"
+}

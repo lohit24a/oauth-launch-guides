@@ -1,0 +1,25 @@
+{
+  "id": "E-1-3-gmail-tools",
+  "experiment": "composio-tools-list",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/tools?toolkit_slug=gmail&limit=100",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 486,
+  "status": 200,
+  "responseExcerpt": "{\"items\":[{\"slug\":\"GMAIL_ADD_LABEL_TO_EMAIL\",\"name\":\"Modify email labels\",\"description\":\"Adds and/or removes specified Gmail labels for a message; ensure `message_id` and all `label_ids` are valid (use 'listLabels' for custom label IDs).\",\"available_versions\":[\"20261125_00\"],\"version\":\"20261125_00\",\"toolkit\":{\"slug\":\"gmail\",\"name\":\"gmail\",\"logo\":\"https://logos.composio.dev/api/gmail\"},\"input_parameters\":{\"type\":\"object\",\"title\":\"AddLabelToEmailRequest\",\"required\":[\"message_id\"],\"properties\":{\"us…[truncated]",
+  "outcome": "request #5 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1995",
+      "x-ratelimit-reset": "23",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:37.916Z",
+  "timestampIst": "2026-12-06 18:57:37 IST"
+}

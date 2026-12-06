@@ -1,0 +1,171 @@
+{
+ "model": "claude-haiku-5-5",
+ "promptTokens": 15281,
+ "usage": {
+  "input_tokens": 16337,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "cache_creation": {
+   "ephemeral_5m_input_tokens": 0,
+   "ephemeral_1h_input_tokens": 0
+  },
+  "output_tokens": 4834,
+  "output_tokens_details": {
+   "thinking_tokens": 2917
+  },
+  "service_tier": "standard",
+  "inference_geo": "global",
+  "speed": "standard"
+ },
+ "usd": 0.0040507,
+ "ms": 19069,
+ "total": 9,
+ "accepted": [
+  {
+   "claimId": "c1",
+   "text": "GitHub will require expiring user tokens for newly registered GitHub Apps and OAuth apps, starting January 5, 2027. Tokens expire after eight hours and use refresh tokens.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_2ec16d68dcce",
+     "quote": "Starting January 5, 2027, newly registered GitHub Apps and OAuth apps support only expiring user access tokens."
+    },
+    {
+     "kind": "source",
+     "sourceId": "src_2ec16d68dcce",
+     "quote": "User access tokens for new apps expire after eight hours."
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-12-04",
+   "effectiveAt": "2027-01-05",
+   "appliesTo": "New GitHub Apps and OAuth apps on GitHub.com and GHE.com",
+   "status": "upcoming"
+  },
+  {
+   "claimId": "c2",
+   "text": "GitHub will reject OAuth authorization requests whose redirect URI contains a URL fragment, starting February 1, 2027. The change does not apply to GitHub Enterprise Server.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_98a4915b5edd",
+     "quote": "Starting February 1, 2027, GitHub will reject OAuth authorization requests that use a redirect URI containing a URL fragment."
+    },
+    {
+     "kind": "source",
+     "sourceId": "src_98a4915b5edd",
+     "quote": "These changes apply to github.com across the Free, Team, and Enterprise Cloud plans and are not applicable to GitHub Enterprise Server."
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-11-30",
+   "effectiveAt": "2027-02-01",
+   "appliesTo": "GitHub.com OAuth apps and GitHub Apps; not GitHub Enterprise Server",
+   "status": "upcoming"
+  },
+  {
+   "claimId": "c3",
+   "text": "Slack Marketplace submissions are not reviewed if the app is installed on fewer than 10 active workspaces and has fewer than 20 monthly active users.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_93b01e2e9186",
+     "quote": "has fewer than 20 monthly active users (previously: fewer than 10 weekly active users)"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-11-02",
+   "effectiveAt": "",
+   "appliesTo": "Slack Marketplace submissions meeting the low-usage criteria",
+   "status": "current"
+  },
+  {
+   "claimId": "c5",
+   "text": "Composio's managed Gmail app lists 11 available scopes. This is a listing only, not provider approval.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-2-gmail"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio-managed Gmail toolkit",
+   "status": "current"
+  },
+  {
+   "claimId": "c6",
+   "text": "Composio's recommended least-privilege scopes for GMAIL_SEND_EMAIL are gmail.readonly, gmail.send and profile.agerange.read, plus 3 conditional entries.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-4-gmail-rec-send_only"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "GMAIL_SEND_EMAIL tool",
+   "status": "current"
+  },
+  {
+   "claimId": "c7",
+   "text": "Composio has no Mastodon toolkit: its toolkit lookup for mastodon returned HTTP 404 on 2026-12-06.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-7-mastodon-slug"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio Mastodon integration",
+   "status": "current"
+  },
+  {
+   "claimId": "c9",
+   "text": "How long Google's restricted-scope security assessment takes is not stated in these sources, so launch plans need a buffer.",
+   "label": "Unknown",
+   "evidence": [],
+   "gap": "Sources say restricted-scope verification can potentially take several weeks and that the assessment is annual, but give no duration for the security assessment itself.",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Google restricted-scope verification and security assessment",
+   "status": "current"
+  }
+ ],
+ "rejections": [
+  {
+   "claimId": "c4",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "2025"
+  },
+  {
+   "claimId": "c8",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "401"
+  }
+ ],
+ "byLayer": {
+  "L5:number_not_supported": 2
+ },
+ "sources": [
+  "src_93b01e2e9186",
+  "src_343589468226",
+  "src_e608b60349f7",
+  "src_2ec16d68dcce",
+  "src_98a4915b5edd",
+  "src_981e44c02cb6",
+  "src_d9ce8254a846"
+ ]
+}

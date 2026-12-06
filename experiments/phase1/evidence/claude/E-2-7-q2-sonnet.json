@@ -1,0 +1,128 @@
+{
+ "model": "claude-sonnet-5-5",
+ "question": "For Slack apps, what are the current Slack Marketplace submission requirements about the number of active workspace installations and monthly active users, and what recent or upcoming changes (with dates) apply?",
+ "answer": "- **Current installs (docs.slack.dev):** Your app must be installed on 10 or more active workspaces, and an active workspace has been used in the past 28 days. Apps that don't meet this are blocked from submitting. Security & compliance partners working with the Discovery API are exempt. Source: https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/\n- **Monthly active users, 2 Nov 2026:** Submissions that meet the low-usage criteria will not be reviewed. An app is low-usage when it has fewer than 10 active workspaces and fewer than 20 monthly active users. The MAU threshold previously used fewer than 10 weekly active users. Source: https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/\n- **Resubmission lockout:** Apps that don't meet these thresholds can't resubmit for 30 days. Source: https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/\n- **Return to 10 workspaces (1 Sep 2026 post):** As of July 2026, apps need at least 10 installations on active workspaces, up from the temporary lower threshold. They must stay at 10 or more throughout the entire review. Source: https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/\n- **Temporary reduction (8 Jul 2025 post):** Starting August 11th, the requirement dropped from 10 to 5 active workspaces, and submissions that didn't meet it were automatically blocked. It didn't apply to apps already approved or already in review. The page URL implies 2025, but the text doesn't state the year. Source: https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/\n- **Conflicting legacy pages:** The old api.slack.com pages disagree with each other and with docs.slack.dev. One says 5 or more active workspaces (https://api.slack.com/slack-marketplace/review-guide). Another says fewer than 10 active workspaces and fewer than 10 weekly active users (https://api.slack.com/developer-policies). Treat these as outdated, since the docs.slack.dev changelog is newer.\n- **Unclear wording:** The 2 Nov 2026 changelog defines low-usage with \"and\", so an app is flagged only if it misses both thresholds. The review guide separately says apps under 10 active workspaces are blocked. The retrieved pages don't reconcile the two, so how they combine in practice is Unknown. Sources: https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/ and https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/\n- **Upcoming changes:** Unknown. I found no officially announced future change to these thresholds in the retrieved pages.",
+ "citations": [
+  {
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+   "title": "Slack Marketplace review process",
+   "cited_text": "- **Your app has been installed on 10 or more active workspaces** and the service has been tested on those workspaces in accordance with the above bul..."
+  },
+  {
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+   "title": "Slack Marketplace review process",
+   "cited_text": "Please note: apps that do not meet this requirement will be blocked from submitting to the Marketplace (this does not apply to security & compliance p..."
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/",
+   "title": "Changelog",
+   "cited_text": "## Updated low-usage submission criteria for Slack Marketplace apps\nNovember 2, 2026\n\nSlack Marketplace submissions that meet the low-usage criteria w..."
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+   "title": "Updated low-usage submission criteria for Slack Marketplace apps",
+   "cited_text": "A submission is considered low-usage when the app:\n\n- is installed on fewer than 10 active workspaces, and\n- has fewer than 20 monthly active users (p..."
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+   "title": "Updated installation requirement for Slack Marketplace apps",
+   "cited_text": "# Updated installation requirement for Slack Marketplace apps\n\nSeptember 1, 2026\n\nAs of July 2026, we require that apps submitting to the Slack Market..."
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+   "title": "Installation requirement for Slack Marketplace apps",
+   "cited_text": "However, starting August 11th we will be reducing this requirement from 10 to 5 active workspaces! As part of this change, after this date we will aut..."
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+   "title": "Installation requirement for Slack Marketplace apps",
+   "cited_text": "Please note: this requirement will not apply to apps that are already approved for the Slack Marketplace or submissions from apps that are not yet app..."
+  },
+  {
+   "url": "https://api.slack.com/slack-marketplace/review-guide",
+   "title": "Slack Marketplace review guide",
+   "cited_text": "- **Your app has been installed on 5 or more active workspaces** and the service has been tested on those workspaces in accordance with the above bull..."
+  },
+  {
+   "url": "https://api.slack.com/developer-policies",
+   "title": "Distributing your app in the Slack Marketplace",
+   "cited_text": "- are installed on less than 10 active workspaces and have less than 10 weekly active users. "
+  }
+ ],
+ "urlsSeen": [
+  "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+  "https://api.slack.com/slack-marketplace/review-guide",
+  "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+  "https://api.slack.com/reference/slack-apps/slack-marketplace-checklist",
+  "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+  "https://api.slack.com/slack-marketplace/using",
+  "https://docs.slack.dev/changelog/",
+  "https://api.slack.com/developer-policies",
+  "https://api.slack.com/changelog/enterprise-grid",
+  "https://api.slack.com/directory/app-review-guide",
+  "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+  "https://api.slack.com/slack-marketplace/guidelines",
+  "https://docs.slack.dev/changelog/tags/announcement/",
+  "https://docs.slack.dev/changelog/2023/08/01/apps/",
+  "https://api.slack.com/changelog/slack-apps",
+  "https://docs.slack.dev/changelog/2024/12/10/dev-policy-update/",
+  "https://docs.slack.dev/slack-marketplace/marketplace-terms-conditions/slack-security-review/"
+ ],
+ "retrieved": [
+  {
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+   "ok": true,
+   "id": "src_cdd9336a5ee9"
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/",
+   "ok": true,
+   "id": "src_5d9d62ba05a3"
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+   "ok": true,
+   "id": "src_93b01e2e9186"
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+   "ok": true,
+   "id": "src_343589468226"
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+   "ok": true,
+   "id": "src_e608b60349f7"
+  },
+  {
+   "url": "https://api.slack.com/slack-marketplace/review-guide",
+   "ok": true,
+   "id": "src_0c4d7d868843"
+  },
+  {
+   "url": "https://api.slack.com/developer-policies",
+   "ok": false
+  },
+  {
+   "url": "https://api.slack.com/reference/slack-apps/slack-marketplace-checklist",
+   "ok": true,
+   "id": "src_9e7313d3b0ce"
+  }
+ ],
+ "fidelity": {
+  "found": 0,
+  "notFound": 8,
+  "unretrievable": 1
+ },
+ "unsupportedNums": [],
+ "usage": {
+  "input": 35393,
+  "output": 1606,
+  "searches": 2,
+  "fetches": 0
+ },
+ "totalUsd": 0.10684600000000001,
+ "totalMs": 13534,
+ "calls": 1,
+ "lastError": null
+}

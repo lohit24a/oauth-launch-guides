@@ -1,0 +1,19 @@
+{
+  "id": "E-3-github-metadata",
+  "provider": "github",
+  "kind": "rfc8414",
+  "target": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.344Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 0,
+  "status": "skipped",
+  "responseExcerpt": "",
+  "outcome": "skipped",
+  "stoppingPoint": "human step",
+  "nextHumanAction": "GitHub's retrieved OAuth App documentation names no authorization-server issuer or metadata URL, so an RFC 8414/OIDC/RFC 9728 URL cannot be derived without guessing a host. Not probed; this is not evidence that GitHub lacks OAuth.",
+  "evidenceRef": "src_ce29d52054f5 https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+  "skipped": true,
+  "skipReason": "GitHub's retrieved OAuth App documentation names no authorization-server issuer or metadata URL, so an RFC 8414/OIDC/RFC 9728 URL cannot be derived without guessing a host. Not probed; this is not evidence that GitHub lacks OAuth."
+}

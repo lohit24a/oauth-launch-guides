@@ -1,0 +1,251 @@
+{
+  "id": "E-1-5",
+  "experiment": "composio-vs-gmail-discovery",
+  "provider": "composio+google",
+  "target": "local comparison",
+  "method": "LOCAL",
+  "sanitizedInput": {
+    "map": {
+      "GMAIL_SEND_EMAIL": [
+        "gmail.users.messages.send"
+      ],
+      "GMAIL_FETCH_EMAILS": [
+        "gmail.users.messages.list",
+        "gmail.users.messages.get"
+      ],
+      "GMAIL_LIST_LABELS": [
+        "gmail.users.labels.list"
+      ],
+      "GMAIL_ADD_LABEL_TO_EMAIL": [
+        "gmail.users.messages.modify"
+      ],
+      "GMAIL_MOVE_TO_TRASH": [
+        "gmail.users.messages.trash"
+      ]
+    }
+  },
+  "elapsedMs": 0,
+  "status": "local",
+  "responseExcerpt": "[{\"tool\":\"GMAIL_SEND_EMAIL\",\"method\":\"gmail.users.messages.send\",\"composioToolScopes\":[\"mail.google.com\",\"gmail.modify\",\"gmail.compose\",\"gmail.send\"],\"discoveryAcceptedScopes\":[\"mail.google.com\",\"gmail.addons.current.action.compose\",\"gmail.compose\",\"gmail.modify\",\"gmail.send\",\"gmail.send.self\"],\"overlap\":[\"mail.google.com\",\"gmail.modify\",\"gmail.compose\",\"gmail.send\"],\"verdict\":\"agree\"},{\"tool\":\"GMAIL_FETCH_EMAILS\",\"method\":\"gmail.users.messages.list\",\"composioToolScopes\":[\"ma",
+  "outcome": "deterministic comparison of retained Composio responses against retained Gmail Discovery JSON",
+  "evidenceRefs": [
+    "src_426bde9d904f",
+    "E-1-3-gmail-tools",
+    "E-1-4-gmail-rec-send_only"
+  ],
+  "data": {
+    "rows": [
+      {
+        "tool": "GMAIL_SEND_EMAIL",
+        "method": "gmail.users.messages.send",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.compose",
+          "gmail.send"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.addons.current.action.compose",
+          "gmail.compose",
+          "gmail.modify",
+          "gmail.send",
+          "gmail.send.self"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.compose",
+          "gmail.send"
+        ],
+        "verdict": "agree"
+      },
+      {
+        "tool": "GMAIL_FETCH_EMAILS",
+        "method": "gmail.users.messages.list",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.messages",
+          "gmail.messages.readonly",
+          "gmail.metadata",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "verdict": "agree"
+      },
+      {
+        "tool": "GMAIL_FETCH_EMAILS",
+        "method": "gmail.users.messages.get",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.addons.current.message.action",
+          "gmail.addons.current.message.metadata",
+          "gmail.addons.current.message.readonly",
+          "gmail.messages",
+          "gmail.messages.readonly",
+          "gmail.metadata",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "verdict": "agree"
+      },
+      {
+        "tool": "GMAIL_LIST_LABELS",
+        "method": "gmail.users.labels.list",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.labels",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.labels",
+          "gmail.labels.readonly",
+          "gmail.metadata",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.labels",
+          "gmail.modify",
+          "gmail.readonly"
+        ],
+        "verdict": "agree"
+      },
+      {
+        "tool": "GMAIL_ADD_LABEL_TO_EMAIL",
+        "method": "gmail.users.messages.modify",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.modify"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.messages",
+          "gmail.messages.delete",
+          "gmail.messages.modify",
+          "gmail.modify"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.modify"
+        ],
+        "verdict": "agree"
+      },
+      {
+        "tool": "GMAIL_MOVE_TO_TRASH",
+        "method": "gmail.users.messages.trash",
+        "composioToolScopes": [
+          "mail.google.com",
+          "gmail.modify"
+        ],
+        "discoveryAcceptedScopes": [
+          "mail.google.com",
+          "gmail.messages",
+          "gmail.messages.delete",
+          "gmail.modify"
+        ],
+        "overlap": [
+          "mail.google.com",
+          "gmail.modify"
+        ],
+        "verdict": "agree"
+      }
+    ],
+    "bundles": [
+      {
+        "bundle": "send_only",
+        "least_privilege": [
+          "gmail.readonly",
+          "gmail.send",
+          "profile.agerange.read"
+        ],
+        "fewest": [
+          "gmail.modify",
+          "profile.agerange.read"
+        ],
+        "conditionalCount": 3
+      },
+      {
+        "bundle": "read_only",
+        "least_privilege": [
+          "gmail.readonly"
+        ],
+        "fewest": [
+          "gmail.readonly"
+        ],
+        "conditionalCount": 0
+      },
+      {
+        "bundle": "read_modify",
+        "least_privilege": [
+          "gmail.modify"
+        ],
+        "fewest": [
+          "gmail.modify"
+        ],
+        "conditionalCount": 0
+      }
+    ],
+    "sendOnlyConditional": [
+      {
+        "scope": "https://www.googleapis.com/auth/gmail.readonly",
+        "when": {
+          "param.from_email": [
+            "falsy"
+          ]
+        },
+        "for": [
+          "GMAIL_SEND_EMAIL"
+        ]
+      },
+      {
+        "scope": "https://www.googleapis.com/auth/gmail.readonly",
+        "when": {
+          "param.from_email": [
+            "truthy"
+          ]
+        },
+        "for": [
+          "GMAIL_SEND_EMAIL"
+        ]
+      },
+      {
+        "scope": "https://www.googleapis.com/auth/profile.agerange.read",
+        "when": {
+          "param.from_email": [
+            "falsy"
+          ]
+        },
+        "for": [
+          "GMAIL_SEND_EMAIL"
+        ]
+      }
+    ]
+  },
+  "notes": "tool-to-method correspondence is human-authored (hypothesis); Discovery lists ANY-ONE-OF accepted scopes per method",
+  "timestampUtc": "2026-12-06T13:29:02.440Z",
+  "timestampIst": "2026-12-06 18:59:02 IST"
+}

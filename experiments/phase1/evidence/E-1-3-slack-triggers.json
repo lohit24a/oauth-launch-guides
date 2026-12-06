@@ -1,0 +1,25 @@
+{
+  "id": "E-1-3-slack-triggers",
+  "experiment": "composio-trigger-types",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/triggers_types?toolkit_slugs=slack&limit=50",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 337,
+  "status": 200,
+  "responseExcerpt": "{\"items\":[{\"slug\":\"SLACK_CHANNEL_CREATED\",\"name\":\"New Channel Created Trigger\",\"description\":\"Triggered when a new channel is created in Slack.\",\"type\":\"webhook\",\"types\":[\"webhook\"],\"instructions\":\"\\n    **Instructions for Setting Up the Trigger:**\\n\\n    - If you are using your own Slack app:\\n        1. Go to the 'Event Subscriptions' section of your app's settings.\\n        2. Enable events.\\n        3. Input the 'Request URL' field with `https://backend.composio.dev/api/v3/trigger_instances/…[truncated]",
+  "outcome": "request #7 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1993",
+      "x-ratelimit-reset": "22",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:38.620Z",
+  "timestampIst": "2026-12-06 18:57:38 IST"
+}

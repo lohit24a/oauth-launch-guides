@@ -1,0 +1,78 @@
+{
+  "id": "E-2-7-cited-E-2-7-q2-sonnet",
+  "experiment": "claude-answer-cited-url-retrieval",
+  "provider": "anthropic+official-docs",
+  "target": "6 URLs named in answer",
+  "method": "GET",
+  "sanitizedInput": {
+    "urls": [
+      "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+      "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+      "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+      "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+      "https://api.slack.com/slack-marketplace/review-guide",
+      "https://api.slack.com/developer-policies"
+    ]
+  },
+  "elapsedMs": 0,
+  "status": "batch",
+  "responseExcerpt": "retrievedOk=5/6; unsupported=[\"8\"]",
+  "outcome": "numbers/dates in the answer compared with retained text of the URLs the answer names",
+  "data": {
+    "rows": [
+      {
+        "url": "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_93b01e2e9186"
+      },
+      {
+        "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_cdd9336a5ee9"
+      },
+      {
+        "url": "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_343589468226"
+      },
+      {
+        "url": "https://api.slack.com/slack-marketplace/review-guide",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_0c4d7d868843"
+      },
+      {
+        "url": "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+        "official": true,
+        "ok": true,
+        "status": 200,
+        "id": "src_e608b60349f7"
+      },
+      {
+        "url": "https://api.slack.com/developer-policies",
+        "official": true,
+        "ok": false,
+        "status": "ERR:too_many_redirects"
+      }
+    ],
+    "unsupported": [
+      "8"
+    ]
+  },
+  "evidenceRefs": [
+    "src_93b01e2e9186",
+    "src_cdd9336a5ee9",
+    "src_343589468226",
+    "src_0c4d7d868843",
+    "src_e608b60349f7"
+  ],
+  "timestampUtc": "2026-12-06T13:34:30.312Z",
+  "timestampIst": "2026-12-06 19:04:30 IST"
+}

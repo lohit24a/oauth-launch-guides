@@ -1,0 +1,25 @@
+{
+  "id": "E-1-4-slack-grant-context",
+  "experiment": "composio-grant-context",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/slack/scopes/grant_context",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 474,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261116_01\",\"grant_context_dimensions\":[{\"dimension\":\"installation_type\",\"description\":\"Whether the app is installed on a workspace or an Enterprise organization. Defaults to Workspace, the ordinary installation target.\",\"values\":[\"Enterprise organization\",\"Workspace\"]},{\"dimension\":\"installer_role\",\"description\":\"Role of the user installing the app. Defaults to Member; admin scopes require an Admin or Owner, while the Audit Logs API requires an Owner.…[truncated]",
+  "outcome": "request #21 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1984",
+      "x-ratelimit-reset": "35",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:25.588Z",
+  "timestampIst": "2026-12-06 18:58:25 IST"
+}

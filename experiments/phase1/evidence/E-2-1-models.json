@@ -1,0 +1,29 @@
+{
+  "id": "E-2-1-models",
+  "experiment": "claude-models-list",
+  "provider": "anthropic",
+  "target": "GET /v1/models",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 580,
+  "status": 200,
+  "responseExcerpt": "claude-fable-5-2,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,claude-fable-5-1,claude-opus-5,claude-sonnet-5,claude-fable-5,claude-opus-4-8,claude-opus-4-7,claude-sonnet-4-6,claude-opus-4-6,claude-haiku-4-5-20251001",
+  "outcome": "13 models listed",
+  "data": {
+    "requestedIds": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-fable-5-2"
+    ],
+    "availability": {
+      "claude-haiku-5-5": true,
+      "claude-sonnet-5-5": true,
+      "claude-opus-5-5": true,
+      "claude-fable-5-2": true
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:31:17.751Z",
+  "timestampIst": "2026-12-06 19:01:17 IST"
+}

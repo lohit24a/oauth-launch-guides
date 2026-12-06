@@ -1,0 +1,25 @@
+{
+  "id": "E-1-3-slack-tools-message",
+  "experiment": "composio-tools-list",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/tools?toolkit_slug=slack&search=message&limit=30",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 629,
+  "status": 200,
+  "responseExcerpt": "{\"items\":[{\"slug\":\"SLACK_ADD_REACTION_TO_AN_ITEM\",\"name\":\"Add reaction to message\",\"description\":\"Adds a specified emoji reaction to a Slack message identified by channel and timestamp. An already-existing reaction is reported as success.\",\"available_versions\":[\"20261116_01\"],\"version\":\"20261116_01\",\"toolkit\":{\"slug\":\"slack\",\"name\":\"slack\",\"logo\":\"https://logos.composio.dev/api/slack\"},\"input_parameters\":{\"type\":\"object\",\"title\":\"AddReactionToAnItemRequest\",\"required\":[\"channel\",\"name\",\"timestam…[truncated]",
+  "outcome": "request #9 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1991",
+      "x-ratelimit-reset": "9",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:27:52.123Z",
+  "timestampIst": "2026-12-06 18:57:52 IST"
+}

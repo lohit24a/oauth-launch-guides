@@ -1,0 +1,19 @@
+{
+  "id": "E-3-mastodon-console",
+  "provider": "mastodon",
+  "kind": "console",
+  "target": "https://mastodon.social/settings/applications",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.572Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 0,
+  "status": "skipped",
+  "responseExcerpt": "",
+  "outcome": "skipped: target not verified in retained documentation",
+  "stoppingPoint": "n/a",
+  "nextHumanAction": "Retrieve and read the provider documentation before probing.",
+  "evidenceRef": "src_de76ffb60135 https://docs.joinmastodon.org/spec/oauth/",
+  "skipped": true,
+  "skipReason": "documented string \"settings/applications\" not found in retained documentation"
+}

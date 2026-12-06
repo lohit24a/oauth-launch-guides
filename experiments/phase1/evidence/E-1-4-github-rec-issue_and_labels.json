@@ -1,0 +1,30 @@
+{
+  "id": "E-1-4-github-rec-issue_and_labels",
+  "experiment": "composio-scopes-recommended",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github/scopes/recommended",
+  "method": "POST",
+  "sanitizedInput": {
+    "tools": [
+      "GITHUB_CREATE_AN_ISSUE",
+      "GITHUB_ADD_LABELS_TO_AN_ISSUE"
+    ]
+  },
+  "elapsedMs": 460,
+  "status": 501,
+  "responseExcerpt": "{\"error\":{\"message\":\"Scope resolution does not support action(s) ['GITHUB_ADD_LABELS_TO_AN_ISSUE', 'GITHUB_CREATE_AN_ISSUE'] yet.\",\"code\":4005,\"slug\":\"not_supported\",\"status\":501,\"request_id\":\"78881402-a980-4a63-921f-15896816a297\",\"suggested_fix\":\"Remove the listed actions from the request.\"}}",
+  "outcome": "request #31 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1975",
+      "x-ratelimit-reset": "30",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:31.023Z",
+  "timestampIst": "2026-12-06 18:58:31 IST"
+}

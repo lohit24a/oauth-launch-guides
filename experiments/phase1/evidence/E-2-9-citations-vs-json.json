@@ -1,0 +1,18 @@
+{
+  "id": "E-2-9-citations-vs-json",
+  "experiment": "citations-with-structured-output",
+  "provider": "anthropic",
+  "target": "POST /v1/messages document citations + output_config.format",
+  "method": "POST",
+  "sanitizedInput": {
+    "citationsEnabled": true,
+    "outputFormat": "json_schema"
+  },
+  "elapsedMs": 695,
+  "status": 400,
+  "responseExcerpt": "400 Citations cannot be enabled when output format is set. Please disable citations on uploaded document blocks. (request_id: req_011ChkZS9nV7AvPPuHXbcLzR, path: /v1/messages, type: invalid_request_error)",
+  "outcome": "rejected: 400 Citations cannot be enabled when output format is set. Please disable citations on uploaded document blocks. (request_id: req_011ChkZS9nV7AvPPuHXbcLzR, path",
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:35:13.508Z",
+  "timestampIst": "2026-12-06 19:05:13 IST"
+}

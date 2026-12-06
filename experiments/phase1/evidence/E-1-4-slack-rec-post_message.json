@@ -1,0 +1,29 @@
+{
+  "id": "E-1-4-slack-rec-post_message",
+  "experiment": "composio-scopes-recommended",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/slack/scopes/recommended",
+  "method": "POST",
+  "sanitizedInput": {
+    "tools": [
+      "SLACK_CHAT_POST_MESSAGE"
+    ]
+  },
+  "elapsedMs": 613,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261116_01\",\"grant_context\":{\"installation_type\":\"Workspace\",\"installer_role\":\"Member\",\"scope_family\":\"non-Sign in with Slack\",\"token_type\":\"User\"},\"scopes\":{\"least_privilege\":[\"chat:write\"],\"fewest\":[\"chat:write\"],\"conditional\":[]}}",
+  "outcome": "request #22 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1983",
+      "x-ratelimit-reset": "35",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:26.207Z",
+  "timestampIst": "2026-12-06 18:58:26 IST"
+}

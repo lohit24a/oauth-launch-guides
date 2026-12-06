@@ -1,0 +1,29 @@
+{
+  "id": "E-3-google-console",
+  "provider": "google-gmail",
+  "kind": "console",
+  "target": "https://console.cloud.google.com/apis/credentials/consent",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:34.767Z",
+  "timestampIst": "2026-12-06 19:11:34 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 573,
+  "status": 200,
+  "responseExcerpt": "Google Cloud Platform Sign in to continue to Google Cloud Platform Email or phone Forgot email? Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode Next Create account Afrikaans azərbaycan bosanski català Čeština Cymraeg Dansk Deutsch eesti English (United Kingdom) English (United States) Español (España) Español (Latinoamérica) euskara Filipino Français (Canada) Français (France) Gaeilge galego Hrvatski Indonesia isiZulu íslenska Italiano Kiswahili lat…[truncated]",
+  "outcome": "observed: HTTP 200 final=https://accounts.google.com/v3/signin/identifier; stops at a sign-in page.",
+  "stoppingPoint": "sign-in required before the developer console is usable",
+  "nextHumanAction": "Sign in with the provider test account and create/configure the OAuth application (human).",
+  "evidenceRef": "src_1ceca6d88b70 https://developers.google.com/identity/protocols/oauth2/web-server",
+  "finalUrl": "https://accounts.google.com/v3/signin/identifier?continue=https://console.cloud.google.com/apis/credentials/consent&followup=https://console.cloud.google.com/apis/credentials/consent&osid=1&passive=1209600&service=cloudconsole&flowName=WebLiteSignIn&flowEntry=ServiceLogin&dsh=S-570055463:1796564494692616",
+  "redirectChain": [
+    "https://accounts.google.com/ServiceLogin?service=cloudconsole&passive=1209600&osid=1&continue=https://console.cloud.google.com/apis/credentials/consent&followup=https://console.cloud.google.com/apis/credentials/consent",
+    "https://accounts.google.com/v3/signin/identifier?continue=https://console.cloud.google.com/apis/credentials/consent&followup=https://console.cloud.google.com/apis/credentials/consent&osid=1&passive=1209600&service=cloudconsole&flowName=WebLiteSignIn&flowEntry=ServiceLogin&dsh=S-570055463:1796564494692616"
+  ],
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+    "date": "Sun, 06 Dec 2026 13:41:34 GMT",
+    "content-encoding": "gzip",
+    "server": "ESF"
+  }
+}

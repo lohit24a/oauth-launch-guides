@@ -1,0 +1,38 @@
+{
+  "id": "E-2-8-haiku-revalidated",
+  "experiment": "strict-json-normalization-revalidation",
+  "provider": "local",
+  "target": "saved output E-2-8-haiku",
+  "method": "LOCAL",
+  "sanitizedInput": {},
+  "elapsedMs": 0,
+  "status": "local",
+  "responseExcerpt": "accepted=6/9",
+  "outcome": "{\"L5:number_not_supported:year:2025\":1,\"L5:number_not_supported:401\":1,\"L5:number_not_supported:12\":1}",
+  "data": {
+    "accepted": 6,
+    "rejections": [
+      {
+        "claimId": "C4",
+        "layer": 5,
+        "code": "number_not_supported",
+        "detail": "year:2025"
+      },
+      {
+        "claimId": "C7",
+        "layer": 5,
+        "code": "number_not_supported",
+        "detail": "401"
+      },
+      {
+        "claimId": "C9",
+        "layer": 5,
+        "code": "number_not_supported",
+        "detail": "12"
+      }
+    ]
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:39:03.880Z",
+  "timestampIst": "2026-12-06 19:09:03 IST"
+}

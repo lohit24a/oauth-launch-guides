@@ -1,0 +1,39 @@
+{
+  "id": "E-1-4-gmail-cov-managed",
+  "experiment": "composio-scope-coverage-managed",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/gmail/scopes/coverage",
+  "method": "POST",
+  "sanitizedInput": {
+    "scopes": [
+      "https://www.googleapis.com/auth/userinfo.profile",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/contacts.readonly",
+      "https://www.googleapis.com/auth/contacts.other.readonly",
+      "https://www.googleapis.com/auth/profile.language.read",
+      "https://www.googleapis.com/auth/user.addresses.read",
+      "https://www.googleapis.com/auth/user.birthday.read",
+      "https://www.googleapis.com/auth/user.emails.read",
+      "https://www.googleapis.com/auth/user.phonenumbers.read",
+      "https://www.googleapis.com/auth/profile.emails.read",
+      "https://mail.google.com/"
+    ]
+  },
+  "elapsedMs": 407,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261125_00\",\"covered_tools\":[\"GMAIL_ADD_LABEL_TO_EMAIL\",\"GMAIL_BATCH_DELETE_MESSAGES\",\"GMAIL_BATCH_MODIFY_MESSAGES\",\"GMAIL_CREATE_EMAIL_DRAFT\",\"GMAIL_CREATE_LABEL\",\"GMAIL_DELETE_DRAFT\",\"GMAIL_DELETE_LABEL\",\"GMAIL_DELETE_MESSAGE\",\"GMAIL_DELETE_THREAD\",\"GMAIL_FETCH_EMAILS\",\"GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID\",\"GMAIL_FETCH_MESSAGE_BY_THREAD_ID\",\"GMAIL_FORWARD_MESSAGE\",\"GMAIL_GET_ATTACHMENT\",\"GMAIL_GET_AUTO_FORWARDING\",\"GMAIL_GET_CONTACTS\",\"GMAIL_GET_DRAFT\"…[truncated]",
+  "outcome": "request #19 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1985",
+      "x-ratelimit-reset": "36",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:24.702Z",
+  "timestampIst": "2026-12-06 18:58:24 IST"
+}

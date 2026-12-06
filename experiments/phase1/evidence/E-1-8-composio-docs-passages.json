@@ -1,0 +1,67 @@
+{
+  "id": "E-1-8-composio-docs-passages",
+  "experiment": "composio-pricing-terms-stability-passages",
+  "provider": "composio",
+  "target": "retained Composio docs",
+  "method": "LOCAL",
+  "sanitizedInput": {},
+  "elapsedMs": 0,
+  "status": "local",
+  "responseExcerpt": "terms:6 pricing:2 rateLimits:1 managed:3 recommendRef:2",
+  "outcome": "candidate passages extracted from retained sources; legal reuse conclusion remains Unknown",
+  "data": [
+    {
+      "doc": "terms",
+      "sourceId": "src_a1cc11dc8f28",
+      "hits": [
+        "odically for any updates or changes. ## 3. Access and Use of the Platform ### License Grant Subject to your compliance with these Terms and our Fair Usage Policy, Composio grants you a limited, non-exclusive, non-transferable, revocable license",
+        "licy, Composio grants you a limited, non-exclusive, non-transferable, revocable license to access and use our platform for both personal and commercial purposes. This license does not include any resale or commercial use of the platform or its con",
+        "to access and use our platform for both personal and commercial purposes. This license does not include any resale or commercial use of the platform or its contents, any derivative use of the platform or its contents, or any use of data mining, r",
+        "s not include any resale or commercial use of the platform or its contents, any derivative use of the platform or its contents, or any use of data mining, robots, or similar data gathering and extraction tools. ### Fair Usage Policy All access and",
+        "its contents, any derivative use of the platform or its contents, or any use of data mining, robots, or similar data gathering and extraction tools. ### Fair Usage Policy All access and usage must remain within reasonable limits as defined under our",
+        "posio a worldwide, non-exclusive, royalty-free, sublicensable, and transferable license to use, reproduce, distribute, prepare derivative works of, display, and perform the User Content in connection with the platform and Composio’s business, subj"
+      ]
+    },
+    {
+      "doc": "pricing",
+      "sourceId": "src_4f456d245b12",
+      "hits": [
+        "rates... </details> ## Frequently asked questions <details> <summary> ### Is the Hobby plan really free? \\+−</summary> Yes. The Hobby plan is hard-capped, needs no credit card, and never produces a surprise bill. You get 100K tool calls a month (up to 20K on Composio-managed apps), unlimited connections on your own apps, shared custom tools and MCP, 30 days of audit logs, and 3 team members. When you reach a cap, usage pauses until the next month or until you upgrade. </details> <details> <summary> ### What is the difference between my own app and a Composio-managed app? \\+−</summary> With your own app you connect your own OAuth application or",
+        "https://schema.org\",\"@type\":\"FAQPage\",\"mainEntity\":[{\"@type\":\"Question\",\"name\":\"Is the Hobby plan really free?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes. The Hobby plan is hard-capped, needs no credit card, and never produces a surprise bill. You get 100K tool calls a month (up to 20K on Composio-managed apps), unlimited connections on your own apps, shared custom tools and MCP, 30 days of audit logs, and 3 team members. When you reach a cap, usage pauses until the next month or until you upgrade.\"}},{\"@type\":\"Question\",\"name\":\"What is the difference between my own app and a Composio-managed app?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"With your own ap"
+      ]
+    },
+    {
+      "doc": "rateLimits",
+      "sourceId": "src_cefe75c32fed",
+      "hits": [
+        "ed Composio allowance does not prevent a provider from rejecting a request. ## Rate limits by plan [#rate-limits-by-plan] | Plan | Rate limit | Window | | ---------- | --------------- | -------- | | Hobby | 2,000 requests | 1 minute | | Pro | 10,000 requests | 1 minute | | Enterprise | Custom | - | ## Rate limit headers [#rate-limit-headers] Every response includes headers so you can track usage without guessing: | Header | Description"
+      ]
+    },
+    {
+      "doc": "managed",
+      "sourceId": "src_794df08cdf0a",
+      "hits": [
+        "Both options use Composio to store and refresh connected-account credentials. Choosing your own OAuth app changes app ownership, branding, scopes, and provider quota, not [token custody](/docs/security/token-custody#oauth-app-ownership-and-token-custody). ## What a managed app gives you [#what-a-managed-app-gives-you] * **No app registration.** You skip the provider's developer portal, client credentials, redi",
+        "app works in production. Its OAuth app is shared with other Composio customers, so you may run into shared provider rate limits as your usage grows. When you're ready for higher volume, we recommend your own OAuth app. Slack has two managed apps with different rate limits and triggers. See [Slack managed a",
+        "al variants, such as a private Salesforce subdomain, need their own OAuth app. Some toolkits have no managed app at all. See [Toolkits without managed auth](#toolkits-without-managed-auth). Ready to move? Follow [Move to your own OAuth app](/docs/migration-guide/managed-to-own-a"
+      ]
+    },
+    {
+      "doc": "recommendRef",
+      "sourceId": "src_ea4c0836734b",
+      "hits": [
+        "://backend.composio.dev/api/v3` is the previous version and remains supported. Experimental: this endpoint is in beta and its contract may change. Recommends the required scopes to use the given set of tools. --- ## POST `/api/v3.1/toolkits/{toolkit_slug}/scopes/recommended` **Endpoint:** `https://bac",
+        "/toolkits/{toolkit_slug}/scopes/recommended` **Summary:** Get required scopes Experimental: this endpoint is in beta and its contract may change. Recommends the required scopes to use the given set of tools. ### Authentication **ApiKeyAuth** - API Key in `header` header `x-api-key` ### Path Parameter"
+      ]
+    }
+  ],
+  "evidenceRefs": [
+    "src_a1cc11dc8f28",
+    "src_4f456d245b12",
+    "src_cefe75c32fed",
+    "src_794df08cdf0a",
+    "src_ea4c0836734b"
+  ],
+  "timestampUtc": "2026-12-06T13:51:24.962Z",
+  "timestampIst": "2026-12-06 19:21:24 IST"
+}

@@ -1,0 +1,146 @@
+{
+ "summary": {
+  "label": "local-long25",
+  "url": "http://127.0.0.1:3101/api/stream",
+  "query": "mode=long&hold=25",
+  "status": 200,
+  "contentType": "application/x-ndjson; charset=utf-8",
+  "ttfbMs": 30,
+  "firstEventArrivalMs": 31,
+  "events": 14,
+  "networkChunks": 9,
+  "firstEventBeforeFirstTaskFinishesMs": 3013,
+  "taskFinishArrivals": [
+   {
+    "task": "T1",
+    "serverT": 3017,
+    "arrivalMs": 3044
+   },
+   {
+    "task": "T2",
+    "serverT": 6005,
+    "arrivalMs": 6031
+   },
+   {
+    "task": "T5-depends-on-T2",
+    "serverT": 8016,
+    "arrivalMs": 8042
+   },
+   {
+    "task": "T3",
+    "serverT": 9002,
+    "arrivalMs": 9028
+   },
+   {
+    "task": "T4",
+    "serverT": 12004,
+    "arrivalMs": 12030
+   }
+  ],
+  "lastTaskFinishServerMs": 12004,
+  "sumOfTaskDurationsMs": 32000,
+  "concurrencyRatio": 2.67,
+  "maxLagMs": 0,
+  "p50LagMs": -4,
+  "bufferedUntilEnd": false,
+  "totalMs": 25040,
+  "completeEventSeen": true,
+  "heartbeats": 2
+ },
+ "events": [
+  {
+   "type": "start",
+   "serverT": 0,
+   "arrivalMs": 31,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T2",
+   "serverT": 0,
+   "arrivalMs": 31,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T1",
+   "serverT": 0,
+   "arrivalMs": 31,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T3",
+   "serverT": 0,
+   "arrivalMs": 31,
+   "lagMs": 0
+  },
+  {
+   "type": "task_started",
+   "task": "T4",
+   "serverT": 0,
+   "arrivalMs": 31,
+   "lagMs": 0
+  },
+  {
+   "type": "task_finished",
+   "task": "T1",
+   "serverT": 3017,
+   "arrivalMs": 3044,
+   "lagMs": -4
+  },
+  {
+   "type": "task_finished",
+   "task": "T2",
+   "serverT": 6005,
+   "arrivalMs": 6031,
+   "lagMs": -5
+  },
+  {
+   "type": "task_started",
+   "task": "T5-depends-on-T2",
+   "serverT": 6005,
+   "arrivalMs": 6031,
+   "lagMs": -5
+  },
+  {
+   "type": "task_finished",
+   "task": "T5-depends-on-T2",
+   "serverT": 8016,
+   "arrivalMs": 8042,
+   "lagMs": -5
+  },
+  {
+   "type": "task_finished",
+   "task": "T3",
+   "serverT": 9002,
+   "arrivalMs": 9028,
+   "lagMs": -4
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 10002,
+   "arrivalMs": 10029,
+   "lagMs": -4
+  },
+  {
+   "type": "task_finished",
+   "task": "T4",
+   "serverT": 12004,
+   "arrivalMs": 12030,
+   "lagMs": -5
+  },
+  {
+   "type": "heartbeat",
+   "serverT": 20019,
+   "arrivalMs": 20045,
+   "lagMs": -5
+  },
+  {
+   "type": "complete",
+   "serverT": 25012,
+   "arrivalMs": 25039,
+   "lagMs": -4
+  }
+ ]
+}

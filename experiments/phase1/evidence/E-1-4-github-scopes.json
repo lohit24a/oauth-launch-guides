@@ -1,0 +1,25 @@
+{
+  "id": "E-1-4-github-scopes",
+  "experiment": "composio-scope-list",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github/scopes",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 388,
+  "status": 501,
+  "responseExcerpt": "{\"error\":{\"message\":\"The scope catalog for github OAUTH2 is not available yet.\",\"code\":4005,\"slug\":\"not_supported\",\"status\":501,\"request_id\":\"4833534e-2f0e-484e-b7a6-6da4e0d2afa8\",\"suggested_fix\":\"\"}}",
+  "outcome": "request #27 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1978",
+      "x-ratelimit-reset": "32",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:29.223Z",
+  "timestampIst": "2026-12-06 18:58:29 IST"
+}

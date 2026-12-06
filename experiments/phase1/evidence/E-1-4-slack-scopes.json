@@ -1,0 +1,25 @@
+{
+  "id": "E-1-4-slack-scopes",
+  "experiment": "composio-scope-list",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/slack/scopes",
+  "method": "GET",
+  "sanitizedInput": {},
+  "elapsedMs": 402,
+  "status": 200,
+  "responseExcerpt": "{\"auth_scheme\":\"OAUTH2\",\"toolkit_version\":\"20261116_01\",\"scopes\":[{\"scope\":\"admin\",\"description\":\"Administer a workspace\",\"deprecated\":false,\"grantable_when\":{\"scope_family\":[\"non-Sign in with Slack\"],\"installer_role\":[\"Admin\",\"Owner\"]},\"implied_by\":[]},{\"scope\":\"admin.apps:read\",\"description\":\"View apps and app requests in a workspace\",\"deprecated\":false,\"grantable_when\":{\"scope_family\":[\"non-Sign in with Slack\"],\"installation_type\":[\"Enterprise organization\"],\"installer_role\":[\"Admin\",\"Owner\"]…[truncated]",
+  "outcome": "request #20 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1984",
+      "x-ratelimit-reset": "36",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:25.110Z",
+  "timestampIst": "2026-12-06 18:58:25 IST"
+}

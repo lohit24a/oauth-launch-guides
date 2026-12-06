@@ -1,0 +1,19 @@
+{
+  "id": "E-3-slack-manifest-validate",
+  "provider": "slack",
+  "kind": "manifest-validate",
+  "target": "https://docs.slack.dev/reference/methods/apps.manifest.validate",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.183Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 0,
+  "status": "skipped",
+  "responseExcerpt": "",
+  "outcome": "skipped",
+  "stoppingPoint": "human step",
+  "nextHumanAction": "Documented apps.manifest.validate requires a Slack configuration token (app_configurations:write); an automated probe would need a provider credential, which this spike forbids. Human stopping point: obtain an App Configuration Token.",
+  "evidenceRef": "src_f5ea07acdae6 https://docs.slack.dev/reference/methods/apps.manifest.validate",
+  "skipped": true,
+  "skipReason": "Documented apps.manifest.validate requires a Slack configuration token (app_configurations:write); an automated probe would need a provider credential, which this spike forbids. Human stopping point: obtain an App Configuration Token."
+}

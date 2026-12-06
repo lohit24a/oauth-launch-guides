@@ -1,0 +1,29 @@
+{
+  "id": "E-1-4-github-rec-create_issue",
+  "experiment": "composio-scopes-recommended",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github/scopes/recommended",
+  "method": "POST",
+  "sanitizedInput": {
+    "tools": [
+      "GITHUB_CREATE_AN_ISSUE"
+    ]
+  },
+  "elapsedMs": 453,
+  "status": 501,
+  "responseExcerpt": "{\"error\":{\"message\":\"Scope resolution does not support action(s) ['GITHUB_CREATE_AN_ISSUE'] yet.\",\"code\":4005,\"slug\":\"not_supported\",\"status\":501,\"request_id\":\"8fe95292-fdd1-499b-a421-ad9dc3417a11\",\"suggested_fix\":\"Remove the listed actions from the request.\"}}",
+  "outcome": "request #29 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1976",
+      "x-ratelimit-reset": "31",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:30.108Z",
+  "timestampIst": "2026-12-06 18:58:30 IST"
+}

@@ -1,0 +1,88 @@
+{
+ "model": "claude-haiku-5-5",
+ "question": "For Slack apps, what are the current Slack Marketplace submission requirements about the number of active workspace installations and monthly active users, and what recent or upcoming changes (with dates) apply?",
+ "answer": "- **Current MAU rule:** Slack treats an app as unsuitable for the Marketplace if it has fewer than 20 monthly active users and is installed on fewer than 10 active workspaces. A workspace counts as active if it was used in the past 28 days, excluding sandboxes. Source: https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/\n- **Nov 2, 2026 change:** The low-usage test moved from 10 weekly active users to 20 monthly active users. Submissions that meet the low-usage test are not reviewed, and those apps must wait 30 days before resubmitting. Source: https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria\n- **Installation minimum (current):** Submissions need at least 10 installations on active workspaces, reinstated as of July 2026 after a temporary lower threshold. The app must keep 10 or more installs through the entire review. Source: https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement\n- **Earlier temporary reduction:** A 2025 change lowered the install minimum from 10 to 5 starting August 11, but that has been superseded by the July 2026 return to 10. Some Slack pages still state 5, so treat those as stale. Sources: https://docs.slack.dev/changelog/ and https://api.slack.com/slack-marketplace/using\n- **Review timeline:** The preliminary check takes up to 10 business days, and the functional review takes up to 10 weeks for new submissions or 6 weeks for resubmitted published apps. Source: https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/\n- **Post-approval usage:** Published apps that people stop using can be contacted and eventually delisted, with no numeric usage cutoff given on that page. Source: https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/\n- **Upcoming changes:** Unknown. The official pages I retrieved list no scheduled future change to the install or MAU thresholds.\n- **Scope note:** The App Directory guidance still says 10 active workspaces, and the Discovery API partner exemption is mentioned separately. I did not confirm whether any MAU threshold applies to App Directory–only listings. Source: https://api.slack.com/directory/guidelines",
+ "citations": [],
+ "urlsSeen": [
+  "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+  "https://docs.slack.dev/changelog/2023/08/01/apps/",
+  "https://api.slack.com/slack-marketplace/review-guide",
+  "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+  "https://api.slack.com/changelog.rss",
+  "https://api.slack.com/changelog/slack-apps",
+  "https://api.slack.com/reference/slack-apps/slack-marketplace-checklist",
+  "https://api.slack.com/slack-marketplace/using",
+  "https://docs.slack.dev/changelog/tags/announcement/",
+  "https://api.slack.com/developer-policies",
+  "https://api.slack.com/directory/guidelines",
+  "https://slack.com/pricing",
+  "https://api.slack.com/directory/app-review-guide",
+  "https://docs.slack.dev/changelog/",
+  "https://slack.com/intl/en-in/pricing",
+  "https://slack.com/help/articles/360057638533-Understand-the-data-in-your-Slack-analytics-dashboard",
+  "https://api.slack.com/reference/slack-apps/directory-submission-checklist",
+  "https://slack.com/help/articles/23546798305171-FAQ--Updates-to-Slack%E2%80%99s-active-user-calculation",
+  "https://slack.com/help/articles/218915087-Manage-your-Slack-plan-and-billing-details"
+ ],
+ "retrieved": [
+  {
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+   "ok": true,
+   "id": "src_f7ad934e43ad"
+  },
+  {
+   "url": "https://docs.slack.dev/changelog/2023/08/01/apps/",
+   "ok": true,
+   "id": "src_c3fa6441911a"
+  },
+  {
+   "url": "https://api.slack.com/slack-marketplace/review-guide",
+   "ok": true,
+   "id": "src_0c4d7d868843"
+  },
+  {
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+   "ok": true,
+   "id": "src_cdd9336a5ee9"
+  },
+  {
+   "url": "https://api.slack.com/changelog.rss",
+   "ok": true,
+   "id": "src_62fad6bb603b"
+  },
+  {
+   "url": "https://api.slack.com/changelog/slack-apps",
+   "ok": true,
+   "id": "src_3ad4d4377284"
+  },
+  {
+   "url": "https://api.slack.com/reference/slack-apps/slack-marketplace-checklist",
+   "ok": true,
+   "id": "src_9e7313d3b0ce"
+  },
+  {
+   "url": "https://api.slack.com/slack-marketplace/using",
+   "ok": true,
+   "id": "src_d6edddc972c6"
+  }
+ ],
+ "fidelity": {
+  "found": 0,
+  "notFound": 0,
+  "unretrievable": 0
+ },
+ "unsupportedNums": [
+  "date:2026-07",
+  "2026"
+ ],
+ "usage": {
+  "input": 87322,
+  "output": 3221,
+  "searches": 2,
+  "fetches": 1
+ },
+ "totalUsd": 0.0303427,
+ "totalMs": 18279,
+ "calls": 1,
+ "lastError": null
+}

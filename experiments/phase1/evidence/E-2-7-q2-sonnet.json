@@ -1,0 +1,69 @@
+{
+  "id": "E-2-7-q2-sonnet",
+  "experiment": "claude-native-search-fetch",
+  "provider": "anthropic",
+  "target": "POST /v1/messages (claude-sonnet-5-5) web_search+web_fetch",
+  "method": "POST",
+  "sanitizedInput": {
+    "model": "claude-sonnet-5-5",
+    "question": "For Slack apps, what are the current Slack Marketplace submission requirements about the number of active workspace installations and monthly active users, and what recent or upcoming changes (with dates) apply?",
+    "tools": [
+      {
+        "type": "web_search_20250305",
+        "max_uses": 4
+      },
+      {
+        "type": "web_fetch_20250910",
+        "max_uses": 4
+      }
+    ]
+  },
+  "elapsedMs": 13534,
+  "status": 200,
+  "responseExcerpt": "- **Current installs (docs.slack.dev):** Your app must be installed on 10 or more active workspaces, and an active workspace has been used in the past 28 days. Apps that don't meet this are blocked from submitting. Security & compliance partners working with the Discovery API are exempt. Source: https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/\n- **Monthly active users, 2 Nov 2026:** Submissions that meet the low-usage criteria will not be reviewed. An ",
+  "outcome": "calls=1 searches=2 fetches=0 usd=0.1068 cited_text found=0 notFound=8 unretrievable=1",
+  "data": {
+    "usage": {
+      "input": 35393,
+      "output": 1606,
+      "searches": 2,
+      "fetches": 0
+    },
+    "fidelity": {
+      "found": 0,
+      "notFound": 8,
+      "unretrievable": 1
+    },
+    "unsupportedNums": [],
+    "urlsSeen": [
+      "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+      "https://api.slack.com/slack-marketplace/review-guide",
+      "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+      "https://api.slack.com/reference/slack-apps/slack-marketplace-checklist",
+      "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+      "https://api.slack.com/slack-marketplace/using",
+      "https://docs.slack.dev/changelog/",
+      "https://api.slack.com/developer-policies",
+      "https://api.slack.com/changelog/enterprise-grid",
+      "https://api.slack.com/directory/app-review-guide",
+      "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement/",
+      "https://api.slack.com/slack-marketplace/guidelines",
+      "https://docs.slack.dev/changelog/tags/announcement/",
+      "https://docs.slack.dev/changelog/2023/08/01/apps/",
+      "https://api.slack.com/changelog/slack-apps",
+      "https://docs.slack.dev/changelog/2024/12/10/dev-policy-update/",
+      "https://docs.slack.dev/slack-marketplace/marketplace-terms-conditions/slack-security-review/"
+    ]
+  },
+  "evidenceRefs": [
+    "src_343589468226",
+    "src_93b01e2e9186",
+    "src_0c4d7d868843",
+    "src_e608b60349f7",
+    "src_5d9d62ba05a3",
+    "src_cdd9336a5ee9",
+    "src_9e7313d3b0ce"
+  ],
+  "timestampUtc": "2026-12-06T13:34:28.753Z",
+  "timestampIst": "2026-12-06 19:04:28 IST"
+}

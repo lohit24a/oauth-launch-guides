@@ -1,0 +1,27 @@
+{
+  "id": "E-1-4-github-cov-create_issue",
+  "experiment": "composio-scope-coverage",
+  "provider": "composio",
+  "target": "https://backend.composio.dev/api/v3.1/toolkits/github/scopes/coverage",
+  "method": "POST",
+  "sanitizedInput": {
+    "scopes": []
+  },
+  "elapsedMs": 447,
+  "status": 501,
+  "responseExcerpt": "{\"error\":{\"message\":\"Scope coverage is not supported for this toolkit yet.\",\"code\":4005,\"slug\":\"not_supported\",\"status\":501,\"request_id\":\"239832a3-6911-4a47-bfe6-a02f87e8585f\",\"suggested_fix\":\"Use a toolkit whose tools declare their scope requirements.\"}}",
+  "outcome": "request #32 of 120",
+  "data": {
+    "rateLimitHeaders": {
+      "x-ratelimit": "2000",
+      "x-ratelimit-limit": "2000",
+      "x-ratelimit-remaining": "1974",
+      "x-ratelimit-reset": "30",
+      "x-ratelimit-scope": "org",
+      "x-ratelimit-window-size": "60s"
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:28:31.476Z",
+  "timestampIst": "2026-12-06 18:58:31 IST"
+}

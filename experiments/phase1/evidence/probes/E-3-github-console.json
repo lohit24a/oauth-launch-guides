@@ -1,0 +1,19 @@
+{
+  "id": "E-3-github-console",
+  "provider": "github",
+  "kind": "console",
+  "target": "https://github.com/settings/applications/new",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.343Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 0,
+  "status": "skipped",
+  "responseExcerpt": "",
+  "outcome": "skipped: target not verified in retained documentation",
+  "stoppingPoint": "n/a",
+  "nextHumanAction": "Retrieve and read the provider documentation before probing.",
+  "evidenceRef": "src_996a4496ed25 https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+  "skipped": true,
+  "skipReason": "documented string \"settings/applications/new\" not found in retained documentation"
+}

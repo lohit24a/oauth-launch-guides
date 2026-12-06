@@ -1,0 +1,40 @@
+{
+  "id": "E-2-2-concurrency",
+  "experiment": "source-store-concurrency-dedup",
+  "provider": "multiple",
+  "target": "4 official docs",
+  "method": "GET",
+  "sanitizedInput": {
+    "urls": [
+      "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+      "https://github.blog/changelog/2026-12-04-require-expiring-user-tokens-for-new-github-apps-and-oauth-apps-ga-ga/",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "https://docs.joinmastodon.org/spec/oauth/"
+    ]
+  },
+  "elapsedMs": 901,
+  "status": "local+network",
+  "responseExcerpt": "{\"parallelMs\":901,\"sequentialMs\":1697,\"perSourceMs\":[900,355,526,332],\"idsStableAcrossStores\":true,\"dedup\":{\"requests\":4,\"networkCalls\":1,\"dedupHits\":3,\"ms\":844,\"sameId\":true}}",
+  "outcome": "measured wall-clock only; network latency varies per run",
+  "data": {
+    "parallelMs": 901,
+    "sequentialMs": 1697,
+    "perSourceMs": [
+      900,
+      355,
+      526,
+      332
+    ],
+    "idsStableAcrossStores": true,
+    "dedup": {
+      "requests": 4,
+      "networkCalls": 1,
+      "dedupHits": 3,
+      "ms": 844,
+      "sameId": true
+    }
+  },
+  "evidenceRefs": [],
+  "timestampUtc": "2026-12-06T13:39:16.443Z",
+  "timestampIst": "2026-12-06 19:09:16 IST"
+}

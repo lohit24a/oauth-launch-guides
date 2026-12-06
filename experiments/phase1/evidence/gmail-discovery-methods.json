@@ -1,0 +1,849 @@
+{
+  "source": "src_426bde9d904f",
+  "methodCount": 79,
+  "scopeCount": 26,
+  "scopes": {
+    "https://www.googleapis.com/auth/gmail.settings.sharing": {
+      "description": "Manage your sensitive mail settings, including who can manage your mail"
+    },
+    "https://www.googleapis.com/auth/gmail.readonly": {
+      "description": "View your email messages and settings"
+    },
+    "https://www.googleapis.com/auth/gmail.insert": {
+      "description": "Add emails into your Gmail mailbox"
+    },
+    "https://www.googleapis.com/auth/gmail.settings.filters": {
+      "description": "Read, create, and delete your filters"
+    },
+    "https://www.googleapis.com/auth/gmail.labels.create": {
+      "description": "Create new email labels"
+    },
+    "https://www.googleapis.com/auth/gmail.send": {
+      "description": "Send email on your behalf"
+    },
+    "https://www.googleapis.com/auth/gmail.modify": {
+      "description": "Read, compose, and send emails from your Gmail account"
+    },
+    "https://www.googleapis.com/auth/gmail.messages.readonly": {
+      "description": "Read your emails"
+    },
+    "https://www.googleapis.com/auth/gmail.settings.filters.readonly": {
+      "description": "Read your filters"
+    },
+    "https://www.googleapis.com/auth/gmail.metadata": {
+      "description": "View your email message metadata such as labels and headers, but not the email body"
+    },
+    "https://www.googleapis.com/auth/gmail.compose": {
+      "description": "Manage drafts and send emails"
+    },
+    "https://www.googleapis.com/auth/gmail.addons.current.action.compose": {
+      "description": "Manage drafts and send emails when you interact with the add-on"
+    },
+    "https://mail.google.com/": {
+      "description": "Read, compose, send, and permanently delete all your email from Gmail"
+    },
+    "https://www.googleapis.com/auth/gmail.send.self": {
+      "description": "Send email to yourself"
+    },
+    "https://www.googleapis.com/auth/gmail.labels": {
+      "description": "See and edit your email labels"
+    },
+    "https://www.googleapis.com/auth/gmail.addons.current.message.metadata": {
+      "description": "View your email message metadata when the add-on is running"
+    },
+    "https://www.googleapis.com/auth/gmail.drafts.create": {
+      "description": "Compose new draft emails"
+    },
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly": {
+      "description": "View your email messages when the add-on is running"
+    },
+    "https://www.googleapis.com/auth/gmail.addons.current.message.action": {
+      "description": "View your email messages when you interact with the add-on"
+    },
+    "https://www.googleapis.com/auth/gmail.messages.modify": {
+      "description": "Update but not delete your emails"
+    },
+    "https://www.googleapis.com/auth/gmail.drafts": {
+      "description": "Read, compose, send, update, and permanently delete your draft emails"
+    },
+    "https://www.googleapis.com/auth/gmail.drafts.readonly": {
+      "description": "Read your draft emails"
+    },
+    "https://www.googleapis.com/auth/gmail.settings.basic": {
+      "description": "See, edit, create, or change your email settings and filters in Gmail"
+    },
+    "https://www.googleapis.com/auth/gmail.messages.delete": {
+      "description": "Permanently delete all your emails"
+    },
+    "https://www.googleapis.com/auth/gmail.messages": {
+      "description": "Read, update, and permanently delete all your emails"
+    },
+    "https://www.googleapis.com/auth/gmail.labels.readonly": {
+      "description": "Read your email labels"
+    }
+  },
+  "methods": {
+    "gmail.users.stop": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/stop",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.watch": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/watch",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.getProfile": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/profile",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.labels.patch": {
+      "httpMethod": "PATCH",
+      "path": "gmail/v1/users/{userId}/labels/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.labels.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/labels/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.labels.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.labels.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/labels",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.labels.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.labels.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/labels",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.labels.create",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.labels.update": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/labels/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.labels.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/labels/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.labels",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.send": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/send",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.addons.current.action.compose",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.send.self"
+      ]
+    },
+    "gmail.users.messages.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/messages/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.action",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.metadata",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.messages.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/messages",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.messages.modify": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/{id}/modify",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.messages.modify",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.untrash": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/{id}/untrash",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/messages/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete"
+      ]
+    },
+    "gmail.users.messages.insert": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.insert",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.batchDelete": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/batchDelete",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete"
+      ]
+    },
+    "gmail.users.messages.batchModify": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/batchModify",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.messages.modify",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.import": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/import",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.insert",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.trash": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/messages/{id}/trash",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.messages.attachments.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/messages/{messageId}/attachments/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.action",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.settings.updateImap": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/imap",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.updateLanguage": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/language",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.getAutoForwarding": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/autoForwarding",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.updateVacation": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/vacation",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.getImap": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/imap",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.getPop": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/pop",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.updatePop": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/pop",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.getVacation": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/vacation",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.getLanguage": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/language",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.updateAutoForwarding": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/autoForwarding",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.delegates.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/delegates",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.delegates.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/delegates/{delegateEmail}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.delegates.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/delegates",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.delegates.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/delegates/{delegateEmail}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.cse.identities.patch": {
+      "httpMethod": "PATCH",
+      "path": "gmail/v1/users/{userId}/settings/cse/identities/{emailAddress}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.identities.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/cse/identities",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.identities.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/cse/identities",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.identities.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/cse/identities/{cseEmailAddress}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.identities.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/cse/identities/{cseEmailAddress}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.enable": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs/{keyPairId}:enable",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.obliterate": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs/{keyPairId}:obliterate",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.disable": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs/{keyPairId}:disable",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.cse.keypairs.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/cse/keypairs/{keyPairId}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.patch": {
+      "httpMethod": "PATCH",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.sendAs.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/sendAs",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.sendAs.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/sendAs",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.update": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.verify": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/verify",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.smimeInfo.setDefault": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/smimeInfo/{id}/setDefault",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.smimeInfo.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/smimeInfo/{id}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.smimeInfo.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/smimeInfo/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.smimeInfo.insert": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/smimeInfo",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.sendAs.smimeInfo.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/sendAs/{sendAsEmail}/smimeInfo",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.forwardingAddresses.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/forwardingAddresses",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.forwardingAddresses.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/forwardingAddresses/{forwardingEmail}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.forwardingAddresses.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/forwardingAddresses/{forwardingEmail}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic"
+      ]
+    },
+    "gmail.users.settings.forwardingAddresses.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/forwardingAddresses",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.sharing"
+      ]
+    },
+    "gmail.users.settings.filters.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/filters",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.filters",
+        "https://www.googleapis.com/auth/gmail.settings.filters.readonly"
+      ]
+    },
+    "gmail.users.settings.filters.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/settings/filters/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.filters",
+        "https://www.googleapis.com/auth/gmail.settings.filters.readonly"
+      ]
+    },
+    "gmail.users.settings.filters.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/settings/filters",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.filters"
+      ]
+    },
+    "gmail.users.settings.filters.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/settings/filters/{id}",
+      "scopes": [
+        "https://www.googleapis.com/auth/gmail.settings.basic",
+        "https://www.googleapis.com/auth/gmail.settings.filters"
+      ]
+    },
+    "gmail.users.history.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/history",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.threads.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/threads/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete"
+      ]
+    },
+    "gmail.users.threads.untrash": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/threads/{id}/untrash",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.threads.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/threads",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.threads.modify": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/threads/{id}/modify",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.messages.modify",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.threads.trash": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/threads/{id}/trash",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.delete",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.threads.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/threads/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.action",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.metadata",
+        "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+        "https://www.googleapis.com/auth/gmail.messages",
+        "https://www.googleapis.com/auth/gmail.messages.readonly",
+        "https://www.googleapis.com/auth/gmail.metadata",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.drafts.list": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/drafts",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.drafts",
+        "https://www.googleapis.com/auth/gmail.drafts.readonly",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.drafts.send": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/drafts/send",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.drafts.get": {
+      "httpMethod": "GET",
+      "path": "gmail/v1/users/{userId}/drafts/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.drafts",
+        "https://www.googleapis.com/auth/gmail.drafts.readonly",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.readonly"
+      ]
+    },
+    "gmail.users.drafts.delete": {
+      "httpMethod": "DELETE",
+      "path": "gmail/v1/users/{userId}/drafts/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.drafts",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.drafts.create": {
+      "httpMethod": "POST",
+      "path": "gmail/v1/users/{userId}/drafts",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.addons.current.action.compose",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.drafts",
+        "https://www.googleapis.com/auth/gmail.drafts.create",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    },
+    "gmail.users.drafts.update": {
+      "httpMethod": "PUT",
+      "path": "gmail/v1/users/{userId}/drafts/{id}",
+      "scopes": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.drafts",
+        "https://www.googleapis.com/auth/gmail.modify"
+      ]
+    }
+  }
+}

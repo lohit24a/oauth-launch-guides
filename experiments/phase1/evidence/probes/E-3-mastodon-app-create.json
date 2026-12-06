@@ -1,0 +1,19 @@
+{
+  "id": "E-3-mastodon-app-create",
+  "provider": "mastodon",
+  "kind": "app-create",
+  "target": "https://docs.joinmastodon.org/methods/apps/",
+  "method": "GET",
+  "timestampUtc": "2026-12-06T13:41:35.570Z",
+  "timestampIst": "2026-12-06 19:11:35 IST",
+  "sanitizedInputs": {},
+  "elapsedMs": 0,
+  "status": "skipped",
+  "responseExcerpt": "",
+  "outcome": "skipped",
+  "stoppingPoint": "human step",
+  "nextHumanAction": "Documented POST /api/v1/apps creates an application (resource-creating); never invoked. Human stopping point: register the application in the instance UI or via the API with an authorized account.",
+  "evidenceRef": "src_31a6e9cb83fc https://docs.joinmastodon.org/methods/apps/",
+  "skipped": true,
+  "skipReason": "Documented POST /api/v1/apps creates an application (resource-creating); never invoked. Human stopping point: register the application in the instance UI or via the API with an authorized account."
+}

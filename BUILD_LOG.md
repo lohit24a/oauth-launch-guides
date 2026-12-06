@@ -32,3 +32,62 @@ Chronological log of actual work, experiments, decisions, findings, corrections,
 - Google (Gmail), Slack and GitHub test-account access not confirmed.
 - Vercel plan eligibility, streaming behaviour, Composio account access, model IDs and pricing are untested; they belong to Phase 1.
 - Nothing committed or pushed.
+
+---
+
+## 2026-12-06 — Phase 1: executable technical capability spike
+
+Experimental code, tests and sanitized evidence live under `experiments/phase1/` (evidence ids `E-<part>-<n>` refer to files in `experiments/phase1/evidence/`). Nothing was committed or pushed. Master document unchanged.
+
+### Decisions and setup
+- Isolated package `experiments/phase1` (Node 24 native TypeScript execution, built-in `node:test`); dependencies pinned exactly and installed with scripts disabled: `typescript` 7.0.2, `@types/node` 24.19.4, `zod` 4.6.7, `@anthropic-ai/sdk` 1.17.0 (`npm audit`: 0 vulnerabilities). Isolated Next.js package `experiments/phase1/vercel-stream`: `next` 16.5.0, `react`/`react-dom` 19.3.1 and their types (0 vulnerabilities). Rejected for now: browsers, Promptfoo, extra retrieval providers, Composio SDK, dotenv, tsx, undici.
+- One shared network policy (`src/net/policy.ts`, `transport.ts`) for both lanes: a credentialed service lane (HTTPS, host+path+method allowlist, no redirects) and an uncredentialed discovery lane (GET/HEAD, public addresses only, connect-time IP pinning, bounded redirects/size/time). The Anthropic SDK is constructed with a custom `fetch` routed through the service lane, `maxRetries: 0`.
+- Estimated spend guard (`BudgetGuard`): reservation per request, reconciliation against actual usage, unknown-billing stays reserved, tightening at 50%/75%. It is an estimate, not a billing cap.
+- Unfamiliar sample app selected by experiment: Mastodon (`GET /toolkits/mastodon` returned 404 "not found"; fuzzy catalog search returned one unrelated toolkit). Bluesky, Lichess and Withings also returned 404 on slug probes. Recorded as "not in the Composio catalog on 2026-12-06", not as "no OAuth".
+- Vercel: with the user's approval (Hobby, personal use) one project `oauth-launch-guides-stream-spike` was created in team `oauth-launch-guides` via the Vercel MCP and deployed from inlined source files with Deployment Protection set to all deployments. The API reported the first deployment's target as `production` (not preview). No environment variables, no secrets.
+
+### Tests and verification (local, deterministic)
+- 125 unit tests pass (`npm --prefix experiments/phase1 test`): public-address classifier, URL/service-route policy, redirect/DNS-pinning/size/timeout fixtures against loopback servers (blocked targets were never contacted), sanitizer, spend guard, source store dedup, claim validators (positive and negative fixtures), probe registry.
+- `npm --prefix experiments/phase1 run typecheck` and `npm --prefix experiments/phase1/vercel-stream run typecheck`: zero diagnostics, exit 0. Next.js production build succeeded.
+
+### Composio findings (service lane, 42 of 120 allowed requests, $0)
+- Key accepted; API v3.1; response headers expose `x-ratelimit` (2000 per 60 s window, scope org). E-1-1.
+- Catalog identity (E-1-2): gmail 61 tools / 2 triggers; slack 165 / 9; github 1310 / 46; all `OAUTH2`. Managed metadata `composio_managed_auth[]`: Gmail 1 managed app (11 available scopes, includes `https://mail.google.com/`; no `gmail.send`/`gmail.readonly` listed individually), Slack 2 managed apps (47 vs 46 scopes; the non-default lacks `search:read`), GitHub 1 managed app (7 scopes: repo user gist notifications project workflow codespace). "Available" means requestable by the managed app; no endpoint exposed provider approval status.
+- Per-tool `scopes` and `scope_requirements` are returned by `GET /tools` (E-1-3). Trigger types listed for all three.
+- Scope APIs (E-1-4): `GET .../scopes` and `.../scopes/grant_context` OK for gmail and slack (23 and 72 scopes; grant dimensions: Gmail `account_type`; Slack `installation_type`, `installer_role`, `scope_family`, `token_type`; GitHub none); `POST .../scopes/recommended` and `/coverage` OK for gmail and slack; for GitHub `scopes`, `recommended` and `coverage` returned HTTP 501 `not_supported` ("Scope resolution does not support action(s) ... yet"). One repeated Gmail `recommended` request returned identical output. The docs label these endpoints experimental/beta.
+- Mapping quality (E-1-5, deterministic): Composio tool-level Gmail scopes for 5 sampled tools are subsets of the Google Discovery JSON accepted scopes (agree). The `recommended` endpoint for `GMAIL_SEND_EMAIL` returned least-privilege `gmail.readonly`, `gmail.send`, `profile.agerange.read` with 3 conditional entries (driven by `from_email`), broader than the tool's own `any_of` requirement (`mail.google.com`, `gmail.modify`, `gmail.compose`, `gmail.send`). Observed difference, cause unverified.
+- Composio docs pages retrieved into the source packet; ToS licence text excludes "derivative use of the platform or its contents" and data mining/extraction tools (E-1-8). Metadata reuse permission: Unknown.
+
+### Claude retrieval and normalization
+- Models API (E-2-1): `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2` listed; Haiku/Sonnet report web search and structured outputs support.
+- Gmail Discovery JSON retrieved (E-2-5): 79 methods, 26 scopes.
+- Direct retrieval into the packet (26 official pages, stable ids): 19 returned Markdown via content negotiation, 6 HTML, 1 text. Parallel retrieval of 4 sources 901 ms vs 1697 ms sequential; 4 requests for one URL produced 1 network call (E-2-2).
+- `llms.txt`: 4 of 8 provider hosts (slack.com, docs.slack.dev, github.com, docs.github.com); Google and Mastodon hosts none. `auth.md`: 0 of 8 hosts (E-2-3-4-6).
+- JavaScript-rendered page: a Salesforce Help article returned a 63-character shell to direct fetch, while Anthropic native `web_fetch` returned readable article text (E-2-6).
+- Native search runs (E-2-7): Haiku Gmail question 3 searches, 0 fetches, 54,878 input tokens, $0.0371, 17.3 s, no structured citations; Haiku Slack question 2 searches, 1 fetch, $0.0303, 18.3 s; Sonnet Slack question 2 searches, $0.1068, 13.5 s, 9 citations. URLs named in the answers were retrieved through our transport: 8/8 and 7/7 retrievable; Sonnet's 9 `cited_text` snippets (150-character limit, ellipsis) matched retained text exactly for 4, markup-insensitively for 5, by 40-character prefix for 6; 1 URL redirect-looped.
+- Strict JSON normalization (E-2-8), no tools, enums over existing ids: Haiku 9 claims, 6 accepted after validator fixes, 3 rejected by the numeric layer (a year and a number not in the quote, `401` not in any quote); Sonnet 9 claims, 7 accepted, 2 rejected (30 days and a year not in the quote). No schema, source-id, label or quote-location failures. First Haiku run hit `max_tokens`; fixed with a conciseness instruction. Policy status check against hand-written expectations (E-2-10, current validators): GitHub expiring-token and redirect-fragment items were labelled `upcoming` and accepted in both runs; Slack low-usage criteria `current` accepted for Haiku, rejected for Sonnet (30 days not in its quote); the 2025 five-workspace threshold was labelled `superseded` by Haiku but rejected (year not in the quote) and labelled `current` by Sonnet (rejected), so no accepted superseded claim in either run.
+- Citations plus structured output rejected (E-2-9): HTTP 400 "Citations cannot be enabled when output format is set".
+- A retrieved Slack documentation page contained a "Coding agents:" instruction aimed at AI agents; it was treated as data and not followed.
+
+### OAuth probes (discovery lane, 15 registry targets: 10 probed, 5 skipped with reasons; E-3-*)
+- Google: OIDC discovery and RFC 8414 URL both returned metadata (issuer `https://accounts.google.com`); dummy authorize request ended at an error page ("Error 400 (Bad Request)"); console redirects to sign-in.
+- Slack: OIDC discovery returned metadata; dummy authorize returned HTTP 200 with empty visible text (JavaScript-rendered, rejection message not retrievable); app console stops at sign-in text.
+- GitHub: dummy authorize redirected to the GitHub sign-in page; no documented issuer/metadata URL, so metadata probes skipped; console redirects to sign-in (E-2-3-4-6).
+- Mastodon (mastodon.social): RFC 8414 metadata returned, no `registration_endpoint` advertised (docs state RFC 7591 registration is not supported); dummy authorize routed to the sign-in page.
+- Skipped: Slack `apps.manifest.validate` (needs a configuration token), Mastodon `POST /api/v1/apps` (resource-creating), GitHub metadata, GitHub and Mastodon console targets not verified in retained docs.
+
+### Vercel streaming (synthetic events, 5 tasks, 3-12 s)
+- Local production server (E-4-local-*): TTFB 49 ms; 14 events in 8 chunks; last task finished at 12.0 s versus 32 s summed task time (ratio 2.67); max arrival lag 0 ms; 25-second long mode completed with heartbeats.
+- Deployed (Hobby, region iad1, protected deployment reached through an access link): normal run status 200, TTFB 913 ms (includes one share-link redirect), 14 events in 8 chunks, max lag 0 ms, total 12.9 s; long run (hold 170 s) completed with 16 heartbeats, 28 events in 23 chunks, max lag 254 ms, total 171.5 s, `maxDuration` 190 s. Over-limit run (hold 200 s, E-4-deployed-overlimit200): the platform ended the response at about 191 s with HTTP 200 already sent, 29 events, last event at server time 180.0 s, no error surfaced to the client and **no `complete` event**, so a missing completion event must be treated as truncation. Function runtime logs (Vercel MCP) show region bom1, Node 26.x, and the after() log lines for the completed runs (events 14 and 28, aborted false).
+
+### Corrections made during the spike
+- Spend ledger counted reserved search/fetch allowances instead of actual use; reconcile now releases unused allowance (tests added) and the first ledger snapshot was corrected by hand.
+- Number extraction treated a bare year and a month-year as unsupported against full dates; fixed with tests. Remaining numeric rejections were true positives (number or year absent from the cited quote).
+- `cited_text` comparison originally ignored the API's trailing ellipsis; trimmed for fidelity checks.
+- Discovery-lane request totals were not mechanically capped (only Composio and Anthropic had counters); estimated total about 160 against a planned 150.
+
+### Blockers and open items
+- Vercel CLI authentication is invalid in this environment (deployment used the MCP).
+- Raw Composio responses under `experiments/phase1/evidence/composio/` are third-party metadata whose reuse is Unknown; do not commit them without a decision.
+- Human Gmail, Slack and GitHub setup observations not yet supplied (template provided).
+- Not tested: hnd1 function region against the Supabase region, Composio-managed approval status, GitHub Composio scope mapping, Vercel production behavior beyond the synthetic route.

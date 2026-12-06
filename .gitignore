@@ -155,3 +155,8 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Phase 1 spike: raw third-party metadata and retained page copies are kept local (reuse terms unresolved)
+experiments/phase1/evidence/composio/
+experiments/phase1/evidence/packet/
+experiments/phase1/vercel-stream/next-env.d.ts

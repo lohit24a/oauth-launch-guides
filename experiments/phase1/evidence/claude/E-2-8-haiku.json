@@ -1,0 +1,302 @@
+{
+ "model": "claude-haiku-5-5",
+ "promptTokens": 15281,
+ "usage": {
+  "input_tokens": 16337,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "cache_creation": {
+   "ephemeral_5m_input_tokens": 0,
+   "ephemeral_1h_input_tokens": 0
+  },
+  "output_tokens": 4575,
+  "output_tokens_details": {
+   "thinking_tokens": 2739
+  },
+  "service_tier": "standard",
+  "inference_geo": "global",
+  "speed": "standard"
+ },
+ "usd": 0.0039212,
+ "ms": 18525,
+ "total": 9,
+ "rawClaims": [
+  {
+   "claimId": "C1",
+   "text": "GitHub will stop issuing non-expiring user tokens for newly registered GitHub Apps and OAuth apps. Plan for refresh-token support before registering.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_2ec16d68dcce",
+     "quote": "Starting January 5, 2027, newly registered GitHub Apps and OAuth apps support only expiring user access tokens."
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-12-04",
+   "effectiveAt": "2027-01-05",
+   "appliesTo": "New GitHub Apps and OAuth apps on GitHub.com and GHE.com",
+   "status": "upcoming"
+  },
+  {
+   "claimId": "C2",
+   "text": "GitHub will reject OAuth authorization requests whose redirect URI contains a URL fragment. Remove any # fragment from your callback URL before February 2027.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_98a4915b5edd",
+     "quote": "Starting February 1, 2027, GitHub will reject OAuth authorization requests that use a redirect URI containing a URL fragment."
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-11-30",
+   "effectiveAt": "2027-02-01",
+   "appliesTo": "GitHub.com OAuth and GitHub Apps (not GitHub Enterprise Server)",
+   "status": "upcoming"
+  },
+  {
+   "claimId": "C3",
+   "text": "Slack Marketplace submissions are not reviewed if the app has fewer than 10 active workspaces installed or fewer than 20 monthly active users.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_93b01e2e9186",
+     "quote": "is installed on fewer than 10 active workspaces, and"
+    },
+    {
+     "kind": "source",
+     "sourceId": "src_93b01e2e9186",
+     "quote": "has fewer than 20 monthly active users (previously: fewer than 10 weekly active users)"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-11-02",
+   "effectiveAt": "",
+   "appliesTo": "Slack Marketplace submissions",
+   "status": "current"
+  },
+  {
+   "claimId": "C4",
+   "text": "The Slack Marketplace installation threshold was cut from 10 to 5 in 2025, but the 2026 changelog restores a requirement of at least 10 installations.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_e608b60349f7",
+     "quote": "starting August 11th we will be reducing this requirement from 10 to 5 active workspaces!"
+    },
+    {
+     "kind": "source",
+     "sourceId": "src_343589468226",
+     "quote": "As of July 2026, we require that apps submitting to the Slack Marketplace have at least 10 installations on active workspaces"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2025-07-08",
+   "effectiveAt": "2026-07-01",
+   "appliesTo": "Slack Marketplace app submissions",
+   "status": "superseded"
+  },
+  {
+   "claimId": "C5",
+   "text": "Composio's Gmail toolkit default managed app lists 11 available scopes. This is a Composio listing, not Google approval of those scopes.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-2-gmail"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio managed Gmail app",
+   "status": "current"
+  },
+  {
+   "claimId": "C6",
+   "text": "Composio has no Mastodon toolkit. The toolkit slug lookup returned HTTP 404 'Toolkit mastodon not found' on 2026-12-06.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-7-mastodon-slug"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio toolkit catalog",
+   "status": "current"
+  },
+  {
+   "claimId": "C7",
+   "text": "A developer reported that Composio's managed Outlook app lacks To Do task scopes, so To Do tools return 401 unless a custom auth config is used.",
+   "label": "Reported",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_d9ce8254a846",
+     "quote": "The Microsoft consent screen for the managed app lists no task permission"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-10-21",
+   "effectiveAt": "",
+   "appliesTo": "Composio managed Outlook auth with Microsoft To Do tools",
+   "status": "current"
+  },
+  {
+   "claimId": "C8",
+   "text": "The exact duration of Google's restricted-scope security assessment is not stated in the sources, so launch timing cannot be fixed from them.",
+   "label": "Unknown",
+   "evidence": [],
+   "gap": "The sources say restricted-scope verification can potentially take several weeks, but give no exact or typical duration for the security assessment itself.",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Google restricted-scope verification and security assessment",
+   "status": "current"
+  },
+  {
+   "claimId": "C9",
+   "text": "Google requires apps keeping restricted-scope access to be reverified and reassessed at least every 12 months, so launch plans need an annual cycle.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_981e44c02cb6",
+     "quote": "must be reverified for compliance and complete a security assessment at least"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Google apps with restricted scopes that store or transmit data via servers",
+   "status": "current"
+  }
+ ],
+ "accepted": [
+  {
+   "claimId": "C1",
+   "text": "GitHub will stop issuing non-expiring user tokens for newly registered GitHub Apps and OAuth apps. Plan for refresh-token support before registering.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_2ec16d68dcce",
+     "quote": "Starting January 5, 2027, newly registered GitHub Apps and OAuth apps support only expiring user access tokens."
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-12-04",
+   "effectiveAt": "2027-01-05",
+   "appliesTo": "New GitHub Apps and OAuth apps on GitHub.com and GHE.com",
+   "status": "upcoming"
+  },
+  {
+   "claimId": "C3",
+   "text": "Slack Marketplace submissions are not reviewed if the app has fewer than 10 active workspaces installed or fewer than 20 monthly active users.",
+   "label": "Sourced",
+   "evidence": [
+    {
+     "kind": "source",
+     "sourceId": "src_93b01e2e9186",
+     "quote": "is installed on fewer than 10 active workspaces, and"
+    },
+    {
+     "kind": "source",
+     "sourceId": "src_93b01e2e9186",
+     "quote": "has fewer than 20 monthly active users (previously: fewer than 10 weekly active users)"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "2026-11-02",
+   "effectiveAt": "",
+   "appliesTo": "Slack Marketplace submissions",
+   "status": "current"
+  },
+  {
+   "claimId": "C5",
+   "text": "Composio's Gmail toolkit default managed app lists 11 available scopes. This is a Composio listing, not Google approval of those scopes.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-2-gmail"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio managed Gmail app",
+   "status": "current"
+  },
+  {
+   "claimId": "C6",
+   "text": "Composio has no Mastodon toolkit. The toolkit slug lookup returned HTTP 404 'Toolkit mastodon not found' on 2026-12-06.",
+   "label": "Tested",
+   "evidence": [
+    {
+     "kind": "observation",
+     "observationId": "E-1-7-mastodon-slug"
+    }
+   ],
+   "gap": "",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Composio toolkit catalog",
+   "status": "current"
+  },
+  {
+   "claimId": "C8",
+   "text": "The exact duration of Google's restricted-scope security assessment is not stated in the sources, so launch timing cannot be fixed from them.",
+   "label": "Unknown",
+   "evidence": [],
+   "gap": "The sources say restricted-scope verification can potentially take several weeks, but give no exact or typical duration for the security assessment itself.",
+   "publishedAt": "",
+   "effectiveAt": "",
+   "appliesTo": "Google restricted-scope verification and security assessment",
+   "status": "current"
+  }
+ ],
+ "rejections": [
+  {
+   "claimId": "C2",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "date:2027-02"
+  },
+  {
+   "claimId": "C4",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "year:2025"
+  },
+  {
+   "claimId": "C7",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "401"
+  },
+  {
+   "claimId": "C9",
+   "layer": 5,
+   "code": "number_not_supported",
+   "detail": "12"
+  }
+ ],
+ "byLayer": {
+  "L5:number_not_supported": 4
+ },
+ "sources": [
+  "src_93b01e2e9186",
+  "src_343589468226",
+  "src_e608b60349f7",
+  "src_2ec16d68dcce",
+  "src_98a4915b5edd",
+  "src_981e44c02cb6",
+  "src_d9ce8254a846"
+ ]
+}

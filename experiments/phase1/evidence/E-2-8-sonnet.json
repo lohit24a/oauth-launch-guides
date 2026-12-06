@@ -1,0 +1,64 @@
+{
+  "id": "E-2-8-sonnet",
+  "experiment": "strict-json-normalization",
+  "provider": "anthropic",
+  "target": "POST /v1/messages (claude-sonnet-5-5) output_config.format",
+  "method": "POST",
+  "sanitizedInput": {
+    "model": "claude-sonnet-5-5",
+    "sourceIds": [
+      "src_93b01e2e9186",
+      "src_343589468226",
+      "src_e608b60349f7",
+      "src_2ec16d68dcce",
+      "src_98a4915b5edd",
+      "src_981e44c02cb6",
+      "src_d9ce8254a846"
+    ],
+    "observationIds": [
+      "E-1-2-gmail",
+      "E-1-4-gmail-rec-send_only",
+      "E-1-7-mastodon-slug",
+      "E-2-6-native-fetch"
+    ]
+  },
+  "elapsedMs": 24010,
+  "status": 200,
+  "responseExcerpt": "claims=9 accepted=7 rejected=2",
+  "outcome": "{\"L5:number_not_supported\":2}",
+  "data": {
+    "total": 9,
+    "accepted": 7,
+    "byLayer": {
+      "L5:number_not_supported": 2
+    },
+    "usd": 0.07101400000000001,
+    "usage": {
+      "input_tokens": 16337,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 3834,
+      "output_tokens_details": {
+        "thinking_tokens": 1799
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "evidenceRefs": [
+    "src_93b01e2e9186",
+    "src_343589468226",
+    "src_e608b60349f7",
+    "src_2ec16d68dcce",
+    "src_98a4915b5edd",
+    "src_981e44c02cb6",
+    "src_d9ce8254a846"
+  ],
+  "timestampUtc": "2026-12-06T13:38:23.415Z",
+  "timestampIst": "2026-12-06 19:08:23 IST"
+}

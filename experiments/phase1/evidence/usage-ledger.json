@@ -1,0 +1,24 @@
+{
+ "capUsd": 4,
+ "snapshot": {
+  "spent": 0.2620486,
+  "outstanding": 0,
+  "unknown": 0,
+  "total": 0.2620486,
+  "requests": 9,
+  "searches": 7,
+  "fetches": 3,
+  "sonnet": 2
+ },
+ "entries": [
+  {
+   "id": "res_1",
+   "model": "claude-sonnet-5-5",
+   "reservation": 0.0997306,
+   "state": "reconciled",
+   "searchUses": 0,
+   "fetchUses": 0,
+   "actual": 0.07101400000000001
+  }
+ ]
+}

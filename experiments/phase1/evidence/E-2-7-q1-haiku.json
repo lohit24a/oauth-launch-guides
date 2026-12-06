@@ -1,0 +1,90 @@
+{
+  "id": "E-2-7-q1-haiku",
+  "experiment": "claude-native-search-fetch",
+  "provider": "anthropic",
+  "target": "POST /v1/messages (claude-haiku-5-5) web_search+web_fetch",
+  "method": "POST",
+  "sanitizedInput": {
+    "model": "claude-haiku-5-5",
+    "question": "What does a new Google Cloud OAuth app need to get Gmail restricted scopes (for example gmail.readonly) approved for production use with external users? Include verification and any security assessment requirements, and what applies while the app is in Testing status.",
+    "tools": [
+      {
+        "type": "web_search_20250305",
+        "max_uses": 4
+      },
+      {
+        "type": "web_fetch_20250910",
+        "max_uses": 4
+      }
+    ]
+  },
+  "elapsedMs": 17303,
+  "status": 200,
+  "responseExcerpt": "- **Verification is required before production:** Apps that request restricted scopes must complete Google's verification, and Gmail is one of the API families whose scopes are currently classed as restricted. Source: https://support.google.com/cloud/answer/9110914?hl=en-GB (3-2, 3-4). I did not retrieve a Gmail-specific page, so whether gmail.readonly has extra requirements beyond the general restricted-scope process is **Unknown**.\n\n- **Pre-submission package:** You must de",
+  "outcome": "calls=1 searches=3 fetches=0 usd=0.0371 cited_text found=0 notFound=0 unretrievable=0",
+  "data": {
+    "usage": {
+      "input": 54878,
+      "output": 3179,
+      "searches": 3,
+      "fetches": 0
+    },
+    "fidelity": {
+      "found": 0,
+      "notFound": 0,
+      "unretrievable": 0
+    },
+    "unsupportedNums": [
+      "15",
+      "13463817",
+      "22",
+      "28",
+      "23",
+      "13463073"
+    ],
+    "urlsSeen": [
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "https://support.google.com/cloud/answer/13463073?hl=en",
+      "https://support.google.com/cloud/answer/9110914?hl=en-GB",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "https://support.google.com/cloud/answer/13463817?hl=en",
+      "https://developers.google.com/identity/protocols/oauth2/policies",
+      "https://developers.google.com/workspace/guides/configure-oauth-consent",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance",
+      "https://support.google.com/cloud/answer/13461325?hl=en",
+      "https://developers.google.com/apps-script/guides/client-verification",
+      "https://developers.google.com/terms/api-services-user-data-policy",
+      "https://developers.google.com/workspace/workspace-api-user-data-developer-policy",
+      "https://support.google.com/cloud/answer/13464321?hl=en",
+      "https://developers.google.com/terms/api-services-user-data-policy?hl=ca-ES&skip_cache=true",
+      "https://developers.google.com/terms/api-services-user-data-policy?hl=sk&skip_cache=false\"/shopping-content/reference/rest/v2.1/products\\\"",
+      "https://developers.google.com/data-portability/policy",
+      "https://developers.google.com/health/policies/health-api-developer-user-data-policy",
+      "https://developers.google.com/photos/support/api-policy",
+      "https://developers.google.com/fit/policy",
+      "https://support.google.com/googleplay/android-developer/answer/16558241?hl=en",
+      "https://developers.google.com/identity/protocols/oauth2",
+      "https://support.google.com/cloud/answer/15549945?hl=en",
+      "https://developers.google.com/identity/protocols/oauth2/production-readiness/overview",
+      "https://developers.google.com/health/setup",
+      "https://developers.google.com/google-ads/api/docs/get-started/common-errors",
+      "https://developers.google.com/data-portability/user-guide/configure-oauth",
+      "https://developers.google.com/data-portability/user-guide/time-based",
+      "https://developers.google.com/data-manager/api/devguides/concepts/oauth-verification",
+      "https://developers.google.com/health/codelabs/make-your-first-api-call-using-oauth2-playground",
+      "https://developers.google.com/nest/device-access/reference/errors/authorization"
+    ]
+  },
+  "evidenceRefs": [
+    "src_ab4f9bdcd79b",
+    "src_f29cd3d87680",
+    "src_9ab42a1c4ac5",
+    "src_981e44c02cb6",
+    "src_5e7b6328121e",
+    "src_0df4ece8f83f",
+    "src_39ae6303d933",
+    "src_8bcbf4b47719"
+  ],
+  "timestampUtc": "2026-12-06T13:32:33.539Z",
+  "timestampIst": "2026-12-06 19:02:33 IST"
+}
