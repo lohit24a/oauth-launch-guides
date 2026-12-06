@@ -1,6 +1,6 @@
-**Version 1.3 | 6 December 2026 | Active working reference**
+**Repository Edition v1.3 | 6 December 2026 | Active working reference**
 
-This is the single source of truth for OAuth Launch Guides: objectives, requirements, decisions, rationale, engineering rules, methods, milestones and open questions. Version 1.3 retains the focused v1.2 MVP, evidence ledger and deterministic verdict, with a decision-first customer experience, concurrent independent retrieval, source-ID normalization and a browser-free deployed application. Approved active engineering budget: 16 hours, including a 90-minute technical spike. No fixed completion date. Current stage: prepare and run the spike; no implementation or hands-on verification has been confirmed.
+This is the single source of truth for OAuth Launch Guides: objectives, requirements, decisions, rationale, engineering rules, methods, milestones and open questions. Version 1.3 retains the focused v1.2 MVP, evidence ledger and deterministic verdict, with a decision-first customer experience, concurrent independent retrieval, source-ID normalization and a browser-free deployed application. Current stage: prepare and run the technical spike; no implementation or hands-on verification has been confirmed.
 
 # 1. Product objective and customer
 
@@ -211,7 +211,7 @@ Keep a lightweight before/after correction log in repository files, with reason,
 
 README framing: **Agent where judgment is needed, code where certainty is needed.** Make agent judgment visible through concise actual activity events. **Lead with the decision, not the research.** Research should reduce implementation effort or improve customer outcomes, not add technologies for their own sake. Run independent tasks concurrently using ordinary TypeScript async functions, not multiple agents or a workflow engine. Development-time tools (e.g. Playwright CLI or MCPJam) may help inspect curated cases, but the deployed application has no browser dependency.
 
-- Finish as soon as practical within the approved 16-hour active engineering budget. No fixed completion date. Track actual time per phase; external provider waiting periods are excluded. Use the cut line in §10 rather than add scope.
+- Finish as soon as practical. Use the cut line in §10 rather than add scope.
 
 - Claude Code implements the repository. Use this conversation to design, draft scoped prompts, review implementation outputs, challenge decisions and agree the next step. User handles account-dependent actions as needed.
 
@@ -284,31 +284,28 @@ No deployed browser or hosted browser dependency. Inaccessible JavaScript-render
 
 # 10. Implementation sequence and progress
 
-| Phase | Active budget | Output / exit criteria | Status |
-| - | -: | - | - |
-| 1. Executable capability spike | 1.5 h | Test Composio, retrieval, standards, safe probes and Vercel streaming; begin hands-on setup; log actual results and choose minimum dependencies | Next action: draft spike prompt |
-| 2. Rough end-to-end slice | 4 h | App identity, concurrent independent lookups/probes/source discovery, bounded gap research, source-ID normalization, ledger, deterministic verdict, frozen snapshot, usable share link and factual streamed events; demonstrate unfamiliar app | Not started |
-| 3. Curated guides and stress tests | 5 h | 3–5 reviewed guides including Gmail, early human setup continued, approximately 10 difficult inputs including at least two outside Composio and simulated outage, fixes, sample checks and findings | Not started |
-| 4. Frontend design and implementation | 3 h | Clear search, library and verdict-first screen, managed suitability, heads-up, actual observations, expandable evidence/details, scenario questions, progress and sharing; polish only after core works | Not started |
-| 5. Final validation, deployment and documentation | 2.5 h | Release gates, safety/cost tests, fixture mode, deployed link, README, build log, evidence-backed findings, one-page scaling playbook and walkthrough | Not started |
-| Total | 16 h | Active engineering time, excluding external waits; no fixed completion date | Approved |
+| Phase | Output / exit criteria | Status |
+| - | - | - |
+| 1. Executable capability spike | Test Composio, retrieval, standards, safe probes and Vercel streaming; begin hands-on setup; log actual results and choose minimum dependencies | Next action: draft spike prompt |
+| 2. Rough end-to-end slice | App identity, concurrent independent lookups/probes/source discovery, bounded gap research, source-ID normalization, ledger, deterministic verdict, frozen snapshot, usable share link and factual streamed events; demonstrate unfamiliar app | Not started |
+| 3. Curated guides and stress tests | 3–5 reviewed guides including Gmail, early human setup continued, approximately 10 difficult inputs including at least two outside Composio and simulated outage, fixes, sample checks and findings | Not started |
+| 4. Frontend design and implementation | Clear search, library and verdict-first screen, managed suitability, heads-up, actual observations, expandable evidence/details, scenario questions, progress and sharing; polish only after core works | Not started |
+| 5. Final validation, deployment and documentation | Release gates, safety/cost tests, fixture mode, deployed link, README, build log, evidence-backed findings, one-page scaling playbook and walkthrough | Not started |
 
-Prior broad capability-discovery prompts are superseded. The December 6 original and supplementary research reports supply leads, not validated implementation results. Next Claude Code prompt must be a single 90-minute executable spike, not a repeat of desk research. Use Gmail, Slack, GitHub and one unfamiliar non-Composio app as the shared proposed sample. Start human setup early without letting external waits or account creation consume the spike; continue alongside Phase 2 as necessary. Parallel is not a spike requirement; no new account or credits for it. Reconsider only if Claude fails, without extending the time box. Gmail Discovery is a development-time aid; auth.md is opportunistic, not a separate experiment.
+Prior broad capability-discovery prompts are superseded. The December 6 original and supplementary research reports supply leads, not validated implementation results. Next Claude Code prompt must be a single executable spike, not a repeat of desk research. Use Gmail, Slack, GitHub and one unfamiliar non-Composio app as the shared proposed sample. Start human setup early without letting external waits or account creation consume the spike; continue alongside Phase 2 as necessary. Parallel is not a spike requirement; no new account or credits for it. Reconsider only if Claude fails. Gmail Discovery is a development-time aid; auth.md is opportunistic, not a separate experiment.
 
-| Spike activity | Minutes | Evidence / decision |
-| - | -: | - |
-| Composio API experiments (first) | 25 | Actual sanitized responses, endpoint access, recommendations, listing, coverage, grant contexts, managed auth/scope coverage, variants, actions/triggers, operational limits and gaps; confirm which APIs can be used |
-| Search and documentation retrieval | 25 | Native search/fetch, direct source retrieval and source IDs; inspect actual quote fidelity and strict JSON normalization feasibility; include one JS-rendered page to document limits, no browser dependency |
-| OAuth discovery and setup probes | 20 | Applicable standards, safe dummy-client and console observations, stopping points; human setup may begin concurrently |
-| Deployment feasibility | 10 | Vercel streaming hello-world, concurrent execution, runtime settings and plan eligibility; note blockers |
-| Results and decisions | 10 | Actual outputs, stage latency and costs where measured, failures/skips, dependencies, evidence and remaining unknowns |
-| Total | 90 | Stop at time box; unfinished tasks remain explicit unresolved findings |
+| Spike activity | Evidence / decision |
+| - | - |
+| Composio API experiments (first) | Actual sanitized responses, endpoint access, recommendations, listing, coverage, grant contexts, managed auth/scope coverage, variants, actions/triggers, operational limits and gaps; confirm which APIs can be used |
+| Search and documentation retrieval | Native search/fetch, direct source retrieval and source IDs; inspect actual quote fidelity and strict JSON normalization feasibility; include one JS-rendered page to document limits, no browser dependency |
+| OAuth discovery and setup probes | Applicable standards, safe dummy-client and console observations, stopping points; human setup may begin concurrently |
+| Deployment feasibility | Vercel streaming hello-world, concurrent execution, runtime settings and plan eligibility; note blockers |
+| Results and decisions | Actual outputs, stage latency and costs where measured, failures/skips, dependencies, evidence and remaining unknowns |
 
-Ledger-to-guide generation is Phase 2, not another spike. Choose technology based on critical launch accuracy, retrievable evidence, reliability on unfamiliar apps, engineering effort, latency/cost and maintenance complexity, in that order. Record the actual results before committing to candidates. Measure actual rather than theoretical performance; use the provisional latency allocation as a starting point. No change to the 90-minute spike or 16-hour total.
-
+Ledger-to-guide generation is Phase 2, not another spike. Unfinished spike tasks remain explicit unresolved findings. Choose technology based on critical launch accuracy, retrievable evidence, reliability on unfamiliar apps, engineering effort, latency/cost and maintenance complexity, in that order. Record the actual results before committing to candidates. Measure actual rather than theoretical performance; use the provisional latency allocation as a starting point.
 ## Agreed cut line
 
-If over budget, simplify or defer in this order:
+If scope must be reduced, simplify or defer in this order:
 
 1. Advanced frontend styling and animations.
 
@@ -324,7 +321,7 @@ If over budget, simplify or defer in this order:
 
 7. Fourth and fifth curated guides; retain at least three varied guides.
 
-Non-negotiable: working live generation including unfamiliar apps, at least three checked varied guides, scenario personalization, evidence labels and sources, actual setup attempts and observations, critical claim validation and honest Unknown handling, shareable guide links, sample accuracy checks and correction logs, credential safety, README with findings and scaling playbook. Retain small commits, build log and a short walkthrough. If the protected requirements cannot fit the budget, report blockers rather than misrepresent completion or silently cut trust.
+Non-negotiable: working live generation including unfamiliar apps, at least three checked varied guides, scenario personalization, evidence labels and sources, actual setup attempts and observations, critical claim validation and honest Unknown handling, shareable guide links, sample accuracy checks and correction logs, credential safety, README with findings and scaling playbook. Retain small commits, build log and a short walkthrough. If the protected requirements cannot all be delivered, report blockers rather than misrepresent completion or silently cut trust.
 
 # 11. Evaluation and success measures
 
@@ -436,9 +433,9 @@ Add a findings section to README or site. Document what was learned about provid
 | 2026-12-06 | v1.2 #7 Single eligibility/difficulty rubric | Whether a route is viable precedes timing; no duplicate score or route engine. Approved. |
 | 2026-12-06 | v1.2 #8 Time-aware policy evidence | Dates, applicability and changelogs distinguish policy change from contradiction. Approved. |
 | 2026-12-06 | v1.2 #9 Severity and release gates | Critical unsupported claims block confidence; TypeScript and manual tests only; Promptfoo deferred. Approved. |
-| 2026-12-06 | v1.2 #10 Compressed executable spike | One 90-minute spike on 3–4 apps; guide generation in Phase 2; experimental evidence before dependency commitments. Approved. |
+| 2026-12-06 | v1.2 #10 Compressed executable spike | One executable spike on 3–4 apps; guide generation in Phase 2; experimental evidence before dependency commitments. Approved. |
 | 2026-12-06 | v1.2 Agent visibility and independent fallback | Actual progress events, at least two non-Composio live inputs plus simulated outage, same guide format. Approved. |
-| 2026-12-06 | v1.2 Budget and cut line | 16 active engineering hours, no fixed completion date, preserve non-negotiable objectives and cut polish/optional tooling first. Approved. |
+| 2026-12-06 | v1.2 Cut line | Preserve non-negotiable objectives and cut polish/optional tooling first. Approved. |
 | 2026-12-06 | v1.3 #1 Source packet then strict JSON | Direct retrieval, stable source IDs and no native citation dependency; avoids incompatible output mode and invented URLs. Approved. |
 | 2026-12-06 | v1.3 #2 Parallel deferred | Avoid new account/API/credits and preserve visible agent judgment. Playbook only; reconsider if Claude fails. Approved. |
 | 2026-12-06 | v1.3 #3 Opportunistic auth.md and Gmail Discovery | Low-cost read-only retrieval; Gmail method/scope data development-time only; no new connector. Approved. |
@@ -450,16 +447,15 @@ Add a findings section to README or site. Document what was learned about provid
 | 2026-12-06 | v1.3 #9 Development-time vs runtime | No deployed browser; local inspection optional for curated guides. Approved. |
 | 2026-12-06 | v1.3 #10 Shared network safety | All application-controlled requests and discovered endpoints use one safety wrapper. Approved. |
 | 2026-12-06 | v1.3 Verdict-first and concurrent pipeline | Plain-language decision, managed suitability, upcoming changes, observed setup and inspectable evidence; concurrent independent tasks, deduplicated fetch and no separate writing call. Approved. |
-| 2026-12-06 | v1.3 Latency and usefulness targets | Provisional 120 s/180 s run and 15 s comprehension targets, actual measurements required. Five phases, 16 hours, 90-minute spike, no fixed date and agreed cut line unchanged. Approved. |
+| 2026-12-06 | v1.3 Latency and usefulness targets | Provisional 120 s/180 s run and 15 s comprehension targets, actual measurements required. Five phases and agreed cut line unchanged. Approved. |
 
 # 13. Open decisions and unresolved questions
 
-- Run the 90-minute spike; confirm native search/fetch and direct source retrieval, source-ID JSON normalization, quote fidelity, concurrent execution and browser-free limitations. Parallel is deferred unless Claude fails; no additional spike or mandatory dependency.
+- Run the spike; confirm native search/fetch and direct source retrieval, source-ID JSON normalization, quote fidelity, concurrent execution and browser-free limitations. Parallel is deferred unless Claude fails; no additional spike or mandatory dependency.
 
 - Confirm Composio candidate endpoints (recommended scopes, listing, coverage, grant contexts), actual account access, metadata coverage, mapping quality, managed scope visibility, stability, pricing and permissible reuse. No fallback registry.
 
-- Verify model IDs, current pricing, free quotas, deployment runtime and terms, Vercel streaming and plan eligibility; select capped AI spend. The 16-hour engineering budget is separate from dollar spend.
-
+- Verify model IDs, current pricing, free quotas, deployment runtime and terms, Vercel streaming and plan eligibility; select capped AI spend.
 - Confirm spike sample including one non-Composio app; choose remaining curated apps and actual stress-test inputs (at least two non-Composio and simulated outage).
 
 - Finalize minimal ledger schema, typed probe inputs/logs, curated rules, live mapping, gate-fact evaluation and ambiguity behavior. Approved rubric, five checks, ten fields and two-stage timeline must be retained. Finalize source packet format and numeric support check within the existing five layers; measure latency budgets rather than assume them.
@@ -508,7 +504,7 @@ Key technical references for the spike:
 
 # 15. Maintaining this record
 
-Before each new phase or implementation prompt, read the current version and check it against the latest decisions. When asked to update, edit this same Page, not a new copy. Update the affected sections, decision log and phase status; record rationale, date, evidence, trade-offs and remaining questions. Preserve superseded decisions in the history rather than silently rewriting them. Never mark an experiment complete without actual results. Keep prompts, code and lengthy logs in the repository or conversation and record their location and conclusions here. Do not store credentials. Keep build-now and describe-later boundaries explicit. Record actual probe runs, implementation commits, findings and evaluation corrections as they occur. Track actual phase hours against the 16-hour budget; apply the approved cut line and record every deferral and rationale. No fixed completion date. Keep research leads distinct from runtime dependencies, and document spike results before changing provisional choices.
+Before each new phase or implementation prompt, read the current version and check it against the latest decisions. When asked to update, edit this same Page, not a new copy. Update the affected sections, decision log and phase status; record rationale, date, evidence, trade-offs and remaining questions. Preserve superseded decisions in the history rather than silently rewriting them. Never mark an experiment complete without actual results. Keep prompts, code and lengthy logs in the repository or conversation and record their location and conclusions here. Do not store credentials. Keep build-now and describe-later boundaries explicit. Record actual probe runs, implementation commits, findings and evaluation corrections as they occur. Apply the approved cut line and record every deferral and rationale. Keep research leads distinct from runtime dependencies, and document spike results before changing provisional choices.
 
 ## Change history
 
@@ -516,5 +512,5 @@ Before each new phase or implementation prompt, read the current version and che
 | - | - | - |
 | 1.0 | 2026-12-06 | Initial master reference consolidating project objective, agreed product rules, provisional architecture, phased plan and open decisions. |
 | 1.1 | 2026-12-06 | Approved eight changes: narrow build scope, safe agent probes and revised Tested label, early vertical slice and hands-on setup, simplified live personalization and two-stage timelines, lightweight review and snapshots, evidence-backed findings, Composio only, explainable build. Added ten live test categories and lightweight curated version identifiers; superseded broader Phase 1 prompt. |
-| 1.2 | 2026-12-06 | Approved ten refined research-driven decisions, seven tenets, structured-data-first architecture (Composio + standards only), 10-field bounded gap research, three retrieval steps, deterministic probes, evidence ledger/five checks, merged verdict, dated policies, severity/release gates, TypeScript evaluation, factual progress, non-Composio fallback, one 90-minute spike, 16-hour budget, no fixed completion date and ordered cut line. All v1.1 objectives and MVP protections retained; technology choices remain provisional. |
-| 1.3 | 2026-12-06 | Approved ten trimmed supplementary research decisions; source-ID normalization, Parallel deferred, opportunistic auth.md, Gmail Discovery development-time only, three managed suitability checks, commercial gates in existing fields, upcoming-policy heads-up, numeric evidence checks, five uncertainty fixtures, no deployed browser, shared safety wrapper; decision-first guide, concurrent independent tasks, provisional 120 s/180 s latency and 15 s comprehension targets. Original objectives, 16 hours, 90-minute spike, five phases, cut line and no fixed completion date retained. |
+| 1.2 | 2026-12-06 | Approved ten refined research-driven decisions, seven tenets, structured-data-first architecture (Composio + standards only), 10-field bounded gap research, three retrieval steps, deterministic probes, evidence ledger/five checks, merged verdict, dated policies, severity/release gates, TypeScript evaluation, factual progress, non-Composio fallback, one executable spike and ordered cut line. All v1.1 objectives and MVP protections retained; technology choices remain provisional. |
+| 1.3 | 2026-12-06 | Approved ten trimmed supplementary research decisions; source-ID normalization, Parallel deferred, opportunistic auth.md, Gmail Discovery development-time only, three managed suitability checks, commercial gates in existing fields, upcoming-policy heads-up, numeric evidence checks, five uncertainty fixtures, no deployed browser, shared safety wrapper; decision-first guide, concurrent independent tasks, provisional 120 s/180 s latency and 15 s comprehension targets. Original objectives, five phases and cut line retained. |
