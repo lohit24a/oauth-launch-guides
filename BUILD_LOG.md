@@ -121,3 +121,40 @@ Recorded 2026-12-06 20:50 IST. Nothing was committed or pushed. Master document,
 - `lichess.org/api` is a JavaScript shell directly, so no documented OAuth endpoint was extracted; nothing was guessed. Time and Managed OAuth remain unresolved; Production covered 2 of 5 components.
 - `BudgetGuard` is an estimate, not a billing cap; compare the ledger with the Anthropic Console. The ledger is single-process (no cross-process lock).
 - Not done (outside Phase 2A): evidence ledger and five-layer validation, verdicts, curated guides, UI, Supabase schema, deployment. The Vercel spike project from Phase 1 still exists.
+
+
+---
+
+## 2026-12-06 — Phase 2B + 2C: evidence ledger, five-layer validation and deterministic guide
+
+Recorded 2026-12-06 22:00 IST. Nothing was committed or pushed. Master document, Supabase and Vercel untouched; Composio stayed disabled. Gmail human record added; no Gmail research run was made.
+
+### Implemented (single ledger, no second evidence system)
+- Evidence: `src/lib/evidence/{ledger,validate,semantic,normalize,policy,fields,build,observations,humanObs,numbers,summary}.ts`. One typed ledger references the packet's sources and observations (text is not copied). Labels, ids, criticality, dates, numbers and quote location are derived or checked by code; Tested text is rendered from the observation record. Layers follow master section 5: 1 schema, 2 source fetched/retained, 3 quote and numeric (shared extractor promoted from Phase 1, which re-exports it), 4 observation support, 5 one batched AI support check (fallible; text AND structured decision inputs; can only reduce confidence).
+- Decision: `src/lib/guide/{decide,scenario,render,build,types}.ts`, pure TypeScript. Six categories per route (own test, own production, managed), evidenced blockers first, positive verdicts (Self-service, Conditional) need route viability, an explicit no-approval fact and full coverage of the governing field's components; separate hands-on and provider-wait ranges only from validated stage-total claims; managed suitability with the six properties verbatim and three checks; scenario answers matched in code; verdict-first guide JSON or a no-guide result.
+- Shared resources: `continuationLimits`, `CappedLlm`, per-call `timeoutMs`, task spending baseline captured once (`.research-data/phase2bc-task.json`, ceiling = baseline + 0.40). CLI `npm run guide` (replay a saved packet, or `--ledger` for offline re-evaluation).
+- Human record `experiments/phase1/human-observations/google-gmail-2026-12-06-1.json`: user-confirmed activities and screenshot-described findings kept distinct; time not measured; production approval, end-to-end authentication and security assessment not attempted; screenshots are not retained and were not inspected by the agent.
+
+### Verification
+- Root: 179 tests pass (91 existing + 88 new), typecheck exit 0 with no diagnostics, `next build` succeeds. Phase 1: 125 tests pass, both Phase 1 typechecks exit 0. No lint tool is configured, so none was run.
+- Fixtures cover every layer (positive and negative), all six categories, route independence, R1-R9 review fixtures, the five uncertainty fixtures of master section 11, current/upcoming/legacy/superseded/conflicted policy, scenario and question rules, determinism, no-guide for unresolved/ambiguous/rejected identity, the Gmail record, and resource limits.
+
+### Paid replays of the saved Lichess packet (Haiku 5.5, tool-less, estimated cost; ledger delta, unknown billing 0)
+| Build | Normalization | AI check | Stage wall clock | Estimated cost | Outcome |
+|---|---|---|---|---|---|
+| 1 | 20.7 s, 8,467/4,993 tokens | 9.9 s, 10 claims | 30.8 s | $0.0048 | 12 validated, 6 rejected; two claims lost to a topic/gate mismatch |
+| 2 | 20.9 s, 8,500/5,415 | 8.3 s, 10 claims | 29.3 s | $0.0049 | identity supported; invented audience/data conditions left route facts uncertain |
+| 3 | 22.0 s, 8,595/6,000 | 8.9 s, 14 claims | 31.1 s | $0.0054 | reply hit the token limit: unparseable, fell back to verbatim excerpts only |
+| 4 | 19.6 s, 8,612/5,521 | 8.5 s, 11 claims | 28.3 s | $0.0051 | both own routes Conditional with no approval evidence (defect, fixed) |
+| 5 (final code) | 16.9 s, 8,612/4,666 | 7.8 s, 7 claims | 24.8 s | $0.0043 | 9 Sourced, 6 Tested, 14 Unknown, 2 rejected; all three route verdicts Unknown |
+
+Total about $0.0246 of the $0.40 allowance (baseline $0.1935 captured 2026-12-06 21:48 IST, ceiling $0.5935); 2 model calls per build; targets were about 20 s and 10 s; no research was re-run.
+
+### Corrections made during implementation
+- Unknown gap claims are no longer critical (a gap asserts nothing). The model's redundant topic is derived from the gate kind in code. Plain descriptive claims need the text supported, but a claim earning field-component credit needs the component mapping supported; Phase 2A identity credits are marked code-verified. Conditional now needs the same viability, no-approval evidence and coverage as Self-service. Prompts forbid invented conditions and define `route_available` by how credentials are obtained. A reply truncated at the token limit keeps its complete claims; normalization is capped at 12 claims. Credential-field detection in human records now handles escaped quotes.
+
+### Findings and limits
+- The five replays gave different candidate sets from the same packet (7 to 9 claims; 2 to 3 validated critical claims), so ledger content varies run to run even though guide computation from a ledger is deterministic.
+- Manual check (`sample-checks/lichess-2026-12-06.md`, one application): 3 validated critical claims, 2 correct and 1 partly overstated (a User-Agent header "must" versus "may be rejected"; the AI check passed it); 1 critical rejection judged correct; 0 confident route verdicts issued, so verdict accuracy is not demonstrated; 1 possible unnecessary Unknown (own test route: no approval statement in the retained passages). Human review of the sample is pending.
+- Phase 2A packet weaknesses confirmed in code and covered by fixtures, not reproduced in the final live ledger: an approval component credited by a finding that does not mention approval, an OIDC finding citing the RFC 8414 probe, and `Last-Modified` stored as the source date (the ledger keeps it as `lastModifiedHeader`, never as a publication date).
+- Not done: Gmail live research and curated authoring (Phase 3), Slack/GitHub human experiments, Phase 2D UI/API/streaming, Supabase persistence, share-link storage. Gmail guide behaviour is verified only on a fixture packet with a scripted AI check.

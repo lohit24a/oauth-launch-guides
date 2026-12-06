@@ -10,7 +10,8 @@
     "start": "next start",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "research": "node --env-file=.env.local scripts/research.ts"
+    "research": "node --env-file=.env.local scripts/research.ts",
+    "guide": "node --env-file=.env.local scripts/guide.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

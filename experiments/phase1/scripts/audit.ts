@@ -48,7 +48,7 @@ check("source packet text hashes match", pkBad === 0, `${pk} sources, ${pkBad} m
 // (d) secrets: configured values must appear nowhere in experiments/, logs, CLAUDE.md or git diffs
 const secrets = collectSecrets(process.env);
 check("secrets loaded for scan (values not shown)", secrets.length >= 2, `${secrets.length} configured values in memory`);
-const roots = ["experiments", "src", "app", "scripts", "test", ".research-runs", ".research-data", "BUILD_LOG.md", "CLAUDE.md", "package.json", "tsconfig.json", ".gitignore"].map((r) => path.join(REPO, r));
+const roots = ["experiments", "src", "app", "scripts", "test", "sample-checks", ".research-runs", ".research-data", "BUILD_LOG.md", "CLAUDE.md", "package.json", "tsconfig.json", ".gitignore"].map((r) => path.join(REPO, r));
 let scanned = 0, hits = 0;
 const skipDir = new Set(["node_modules", ".next", ".git"]);
 function walk(p: string) {

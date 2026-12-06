@@ -1,0 +1,36 @@
+{
+  "id": "H-gmail-001",
+  "provider": "google-gmail",
+  "recordedBy": "human",
+  "account": "Google Cloud test project (account label withheld; no email address, client secret or token recorded)",
+  "identityKeys": ["gmail", "google gmail", "mail.google.com"],
+  "attemptDate": "2026-12-06",
+  "attemptStartIst": "unknown",
+  "attemptEndIst": "unknown",
+  "activeMinutes": "unknown",
+  "providerWaitMinutes": "unknown",
+  "steps": [
+    { "step": "Create a Google Cloud project and enable the Gmail API", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "user confirmation only; no artifact retained in the repository" },
+    { "step": "Configure the OAuth application", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "user confirmation only; no artifact retained in the repository" },
+    { "step": "Choose an External audience and configure test users", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "user confirmation only; no artifact retained in the repository" },
+    { "step": "Investigate Gmail scopes", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "user confirmation only; no artifact retained in the repository" },
+    { "step": "Register an OAuth client", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "user confirmation only; no artifact retained in the repository" },
+    { "step": "Inspect the Branding and Verification Center", "outcome": "completed", "support": "user_confirmed", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "", "surprises": "", "evidenceRef": "screenshots supplied by the user and described by them; not retained in the repository and not inspected by the agent" },
+    { "step": "End-to-end OAuth authentication", "outcome": "not-attempted", "support": "none", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "Not attempted in this session.", "surprises": "", "evidenceRef": "none" },
+    { "step": "Production approval or verification submission", "outcome": "not-attempted", "support": "none", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "Not attempted in this session.", "surprises": "", "evidenceRef": "none" },
+    { "step": "Security assessment", "outcome": "not-attempted", "support": "none", "activeMinutes": "unknown", "stoppingPoint": "", "providerWait": "", "humanNextAction": "Not attempted in this session.", "surprises": "", "evidenceRef": "none" }
+  ],
+  "findings": [
+    { "id": "HF-1", "statement": "Created a Google Cloud project and enabled the Gmail API.", "support": "user_confirmed", "scope": "observed_testing_configuration: the user's own Google Cloud project", "generalizesTo": "none", "field": "registration", "topic": "human_step" },
+    { "id": "HF-2", "statement": "Configured the OAuth application with an External audience and test users.", "support": "user_confirmed", "scope": "observed_testing_configuration: External audience, publishing status Testing, test users", "generalizesTo": "none", "field": "testing", "topic": "human_step" },
+    { "id": "HF-3", "statement": "Investigated Gmail scopes; no scope classification was recorded in this observation.", "support": "user_confirmed", "scope": "observed_testing_configuration: the user's own Google Cloud project", "generalizesTo": "none", "field": "capabilities", "topic": "human_step" },
+    { "id": "HF-4", "statement": "Registered an OAuth client in the observed project.", "support": "user_confirmed", "scope": "observed_testing_configuration: External audience, publishing status Testing, test users", "generalizesTo": "none", "field": "registration", "topic": "gate", "component": "registration_path", "componentStatus": "satisfied", "gate": { "kind": "route_available", "route": "own_test" }, "when": { "audience": ["developer"] } },
+    { "id": "HF-5", "statement": "Inspected the Branding and Verification Center.", "support": "user_confirmed", "scope": "observed_testing_configuration: External audience, publishing status Testing, test users", "generalizesTo": "none", "field": "human_handover", "topic": "human_step" },
+    { "id": "HF-6", "statement": "While the publishing status was Testing, the Branding and Verification Center showed that verification was not required for the observed app.", "support": "screenshot_described", "scope": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production", "generalizesTo": "none", "field": "testing", "topic": "gate", "component": "test_blockers", "componentStatus": "satisfied", "gate": { "kind": "no_approval_required", "route": "own_test" }, "when": { "audience": ["developer"] } },
+    { "id": "HF-7", "statement": "At the observed Testing stage the homepage, privacy policy, terms of service, logo and authorized-domain fields could remain unconfigured.", "support": "screenshot_described", "scope": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production", "generalizesTo": "none", "field": "testing", "topic": "test_access", "component": "test_access", "componentStatus": "satisfied", "when": { "audience": ["developer"] } },
+    { "id": "HF-8", "statement": "Not attempted in this session: end-to-end OAuth authentication, production approval and the security assessment. Active time and provider waiting time were not measured.", "support": "user_confirmed", "scope": "observed_testing_configuration: this attempt only", "generalizesTo": "none", "field": "human_handover", "topic": "human_step", "component": "stopping_points", "componentStatus": "satisfied" }
+  ],
+  "approvalGatesSeen": [],
+  "redactionChecked": true,
+  "provenance": "Written from the user's description on 2026-12-06 of a manual Gmail registration attempt. User-confirmed activities (support: user_confirmed) are distinguished from findings the user described from screenshots (support: screenshot_described). The screenshots themselves are not retained in this repository and were not inspected by the agent. Nothing was measured: active time and provider waiting time are unknown. Slack and GitHub human experiments are deferred to Phase 3."
+}

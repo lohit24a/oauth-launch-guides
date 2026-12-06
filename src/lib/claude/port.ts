@@ -18,6 +18,8 @@ export interface LlmCall {
   nativeFetch?: { maxUses: number; allowedDomains?: string[] };
   /** Strict JSON output. Cannot be combined with server tools (documented API conflict). */
   jsonSchema?: Record<string, unknown>;
+  /** Per-call timeout; still clipped to the remaining run deadline. Defaults to the run's call timeout. */
+  timeoutMs?: number;
 }
 
 export interface LlmReply {
@@ -65,7 +67,7 @@ export class GovernedLlm implements LlmPort {
     for (let attempt = 0; ; attempt++) {
       const remaining = this.gov.remainingToHardMs();
       if (remaining <= 0 || this.gov.abortReason()) return fail({ refused: this.gov.abortReason() ?? "deadline" });
-      const timeoutMs = Math.min(L.callTimeoutMs, remaining);
+      const timeoutMs = Math.min(c.timeoutMs ?? L.callTimeoutMs, remaining);
       const signal = AbortSignal.any([this.gov.signal, AbortSignal.timeout(timeoutMs)]);
       const res = await this.paid.call(params, plan, { signal, timeoutMs });
       if (res.refused) { this.gov.claude.refused++; return fail({ refused: res.refused, elapsedMs: res.elapsedMs }); }
@@ -112,6 +114,22 @@ export class GovernedLlm implements LlmPort {
     this.gov.claude.estimatedUsd += res.actualUsd ?? 0;
     void plan;
     return { ok: true, text: text.join(""), searchResultUrls, citedUrls, ...(fetchedPages.length ? { fetchedPages } : {}), usage, usd: res.actualUsd ?? 0, elapsedMs: res.elapsedMs };
+  }
+}
+
+/** Caps the number of model calls made through a port (a stage's share of the run's remaining call allowance). */
+export class CappedLlm implements LlmPort {
+  private readonly base: LlmPort;
+  private readonly max: number;
+  calls = 0;
+  refused = 0;
+  constructor(base: LlmPort, maxCalls: number) { this.base = base; this.max = maxCalls; }
+  async call(c: LlmCall): Promise<LlmReply> {
+    if (this.calls >= this.max) { this.refused++; return fail({ refused: "llm_calls" }); }
+    this.calls++;
+    const r = await this.base.call(c);
+    if (r.refused) { this.calls--; this.refused++; }
+    return r;
   }
 }
 

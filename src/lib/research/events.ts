@@ -9,7 +9,8 @@ export type EventKind =
   | "probe_selected" | "probe_observed" | "probe_skipped"
   | "field_assessed" | "gap_identified"
   | "round_started" | "round_finished" | "round_skipped"
-  | "limit_reached" | "cancelled" | "deadline" | "failure" | "run_finished";
+  | "limit_reached" | "cancelled" | "deadline" | "failure" | "run_finished"
+  | "ledger_started" | "normalization_finished" | "claim_rejected" | "semantic_check_finished" | "ledger_finished" | "guide_built";
 
 export type EventData = Record<string, string | number | boolean | null>;
 export interface ActivityEvent { seq: number; atMs: number; at: string; kind: EventKind; message: string; data?: EventData }

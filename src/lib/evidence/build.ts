@@ -1,0 +1,125 @@
+// buildLedger(packet): the single evidence ledger. One tool-less normalization call, deterministic layers 1-4, the
+// code-side policy classification, ONE batched AI support check (layer 5), then the ten fields re-derived from
+// validated claims. Everything shares the run's remaining deadline and call allowance (the caller supplies a capped
+// port and a clock); critical validation is never skipped for speed, only limited to critical claims.
+import { createHash } from "node:crypto";
+import type { LlmPort } from "../claude/port.ts";
+import type { EventSink } from "../research/events.ts";
+import { STAGE_DEFAULTS } from "../research/limits.ts";
+import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.ts";
+import { istTimestamp } from "./sanitize.ts";
+import { deriveFields } from "./fields.ts";
+import { loadHumanObservations as _load, humanCandidates, matchesIdentity, refFromHuman, type HumanObservation } from "./humanObs.ts";
+import { LedgerSchema, SEMANTIC_DISCLAIMER, type Candidate, type Claim, type Ledger, type Rejected } from "./ledger.ts";
+import { fallbackCandidates, normalizePacket, observationCandidates, type NormalizationResult } from "./normalize.ts";
+import { classifyPolicy, conflictCandidates } from "./policy.ts";
+import { applySemantic, resolveConflicts, semanticCheck, type SemanticReport } from "./semantic.ts";
+import { contextFromPacket, validateCandidates } from "./validate.ts";
+import { refFromProbe } from "./observations.ts";
+
+export interface Clock { elapsedMs(): number; remainingToTargetMs(): number; remainingToHardMs(): number }
+export interface LedgerBuildOptions {
+  llm: LlmPort;
+  evaluationDate: string;
+  human?: HumanObservation[];
+  events?: EventSink;
+  clock?: Clock;
+  stage?: typeof STAGE_DEFAULTS;
+  now?: Date;
+}
+
+/** Identity components credited by Phase 2A's DETERMINISTIC identity verification (verbatim excerpts, not model output). */
+function identityCandidates(packet: ResearchPacket): Candidate[] {
+  const f = packet.fields.find((x) => x.field === "application_identity");
+  if (!f) return [];
+  const out: Candidate[] = [];
+  for (const c of f.components) {
+    if (c.status !== "satisfied") continue;
+    const finding = f.findings.find((x) => c.findingIds.includes(x.id));
+    if (!finding || finding.evidence.kind !== "source") continue;
+    const quote = finding.evidence.quote.trim().slice(0, 240);
+    out.push({ key: `id:${c.id}`, field: "application_identity", topic: "identity", text: `The official source states: "${quote}"`, evidence: [{ kind: "source", sourceId: finding.evidence.sourceId, quote }], component: c.id, componentStatus: "satisfied", origin: "phase2a_finding", findingId: finding.id });
+  }
+  return out;
+}
+
+const skippedReport = (reason: string): SemanticReport => ({ status: "skipped", reason, checked: [], items: new Map(), pairs: new Map(), usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 });
+
+export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptions): Promise<Ledger> {
+  const stage = opts.stage ?? STAGE_DEFAULTS;
+  const now = opts.now ?? new Date();
+  const ev = opts.events;
+  const id = packet.identity;
+  const resolved = id.status === "resolved" && !!id.canonicalName;
+  ev?.emit("ledger_started", `Evidence ledger started for ${resolved ? id.canonicalName : "an unresolved application"}`, { sources: packet.sources.length, observations: packet.observations.length });
+
+  const human = resolved ? (opts.human ?? []).filter((h) => matchesIdentity(h, { ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), officialHosts: id.officialHosts })) : [];
+  const humanRefs = human.map(refFromHuman);
+  const ctx = contextFromPacket(packet, humanRefs, opts.evaluationDate);
+
+  let claims: Claim[] = [];
+  let rejected: Rejected[] = [];
+  let conflicts: Ledger["conflicts"] = [];
+  let norm: NormalizationResult = { status: "skipped", reason: "identity_not_established", candidates: [], modelRejections: [], usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 };
+  let report: SemanticReport = { status: "not_needed", checked: [], items: new Map(), pairs: new Map(), usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 };
+
+  if (resolved) {
+    // ---- normalization: one bounded tool-less call, or the verbatim-only fallback ----
+    if (opts.clock && opts.clock.remainingToHardMs() <= 0) {
+      const f = fallbackCandidates(packet);
+      norm = { status: "fallback", reason: "deadline_before_normalization", candidates: f.candidates, modelRejections: f.rejectedParaphrases, usage: norm.usage, elapsedMs: 0 };
+    } else norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs: stage.normalizationTimeoutMs });
+    ev?.emit("normalization_finished", `Normalization ${norm.status}${norm.reason ? ` (${norm.reason})` : ""}: ${norm.candidates.length} candidate claims`, { status: norm.status, candidates: norm.candidates.length });
+
+    // ---- layers 1-4 (deterministic) ----
+    const all: unknown[] = [...norm.candidates, ...identityCandidates(packet), ...observationCandidates(packet), ...human.flatMap(humanCandidates)];
+    const v = validateCandidates(all, ctx);
+    rejected = [...norm.modelRejections, ...v.rejected];
+    const pol = classifyPolicy(v.claims, opts.evaluationDate);
+    rejected.push(...pol.rejected);
+    claims = pol.claims;
+    const pairs = conflictCandidates(claims, opts.evaluationDate);
+
+    // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
+    if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
+    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 40, maxChars: 90_000 });
+    const applied = applySemantic(claims, report);
+    rejected.push(...applied.rejected);
+    const rc = resolveConflicts(applied.claims, pairs, report);
+    claims = rc.claims;
+    conflicts = rc.conflicts;
+    ev?.emit("semantic_check_finished", `AI support check ${report.status}${report.reason ? ` (${report.reason})` : ""}: ${report.checked.length} claims checked`, { status: report.status, checked: report.checked.length });
+    for (const r of rejected.filter((x) => x.critical).slice(0, 10)) ev?.emit("claim_rejected", `Critical claim not validated (layer ${r.layer}): ${r.reasons[0] ?? "rejected"}`, { layer: r.layer, key: r.key });
+
+    // ---- explicit Unknown claims for components no validated claim covers ----
+    const interim = deriveFields(claims, packet.fields);
+    const gapCands: Candidate[] = [];
+    for (const f of interim) for (const c of f.components) {
+      if (c.status !== "missing") continue;
+      const prior = packet.fields.find((x) => x.field === f.field);
+      const reason = prior?.gap?.reason ?? "no_validated_evidence";
+      gapCands.push({ key: `gap:${f.field}:${c.id}`, field: f.field, topic: "unknown_gap", text: `Not established by validated evidence: ${FIELD_SPECS[f.field].components.find((x) => x.id === c.id)!.label}.`, evidence: [], component: c.id, gap: `${reason}${prior?.gap?.detail ? ` — ${prior.gap.detail}` : ""}`.slice(0, 280), origin: "code_gap" });
+    }
+    claims = [...claims, ...validateCandidates(gapCands, ctx).claims];
+  }
+
+  const fields = deriveFields(claims, packet.fields);
+  const sourceRefs = packet.sources.map((s) => ({ id: s.id, url: s.finalUrl, class: s.classification.class, retrievedAt: s.retrievedAt, sha256: s.textSha256, ...(s.publishedAt ? { lastModifiedHeader: s.publishedAt } : {}) }));
+  const observationRefs = resolved ? [...packet.observations.map(refFromProbe), ...humanRefs] : [];
+  const ledger: Ledger = {
+    schemaVersion: 1,
+    ledgerId: `L-${createHash("sha256").update(JSON.stringify([packet.runId, opts.evaluationDate, claims.map((c) => c.id)])).digest("hex").slice(0, 10)}`,
+    packetRunId: packet.runId, packetStatus: packet.status, builtAt: now.toISOString(), builtAtIst: istTimestamp(now), evaluationDate: opts.evaluationDate,
+    identity: { status: id.status, ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), ...(id.homepageUrl ? { homepageUrl: id.homepageUrl } : {}), ...(id.entityKey ? { entityKey: id.entityKey } : {}), officialHosts: id.officialHosts, candidates: id.candidates.map((c) => c.name) },
+    claims, rejected, conflicts, sourceRefs, observationRefs, fields,
+    lookups: { composio: packet.structured.composio },
+    pipeline: {
+      normalization: { status: norm.status, ...(norm.reason ? { reason: norm.reason } : {}), model: norm.usage.inputTokens > 0 ? "claude-haiku-5-5" : "none", elapsedMs: norm.elapsedMs, inputTokens: norm.usage.inputTokens, outputTokens: norm.usage.outputTokens, usd: norm.usage.usd },
+      semantic: { status: report.status, ...(report.reason ? { reason: report.reason } : {}), checked: report.checked.length, method: "ai_batch_check", disclaimer: SEMANTIC_DISCLAIMER, elapsedMs: report.elapsedMs, inputTokens: report.usage.inputTokens, outputTokens: report.usage.outputTokens, usd: report.usage.usd },
+    },
+  };
+  const parsed = LedgerSchema.parse(ledger); // a bug here must fail loudly, never ship an invalid ledger
+  ev?.emit("ledger_finished", `Evidence ledger built: ${parsed.claims.filter((c) => c.validation.outcome === "validated" && c.label !== "Unknown").length} validated, ${parsed.claims.filter((c) => c.validation.outcome === "unvalidated").length} unvalidated, ${parsed.rejected.length} rejected claims`, { claims: parsed.claims.length, rejected: parsed.rejected.length });
+  void FIELD_IDS; void _load;
+  return parsed;
+}
