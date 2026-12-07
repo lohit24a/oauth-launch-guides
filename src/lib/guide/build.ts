@@ -21,7 +21,9 @@ function buildSteps(ledger: Ledger, claims: Claim[], test: RouteEval, prod: Rout
   for (const p of test.result.prerequisites) add(`Complete before testing: ${p.text}`, "human", "test_ready", p.claimIds);
   for (const p of prod.result.prerequisites) add(`Complete before production: ${p.text}`, "human", "production_ready", p.claimIds);
   for (const a of prod.result.approvals) add(`Submit for the provider's approval: ${a.text}`, "human", "production_ready", a.claimIds);
-  for (const o of prod.result.optionalGates) add(`Optional, not required for launch: ${o.text}`, "human", "production_ready", o.claimIds);
+  for (const c of test.result.conditional) add(`Applies only if ${c.trigger}: ${c.text}`, "human", "test_ready", c.claimIds);
+  for (const c of prod.result.conditional) if (!test.result.conditional.some((t) => t.claimIds[0] === c.claimIds[0])) add(`Applies only if ${c.trigger}: ${c.text}`, "human", "production_ready", c.claimIds);
+  for (const o of prod.result.optionalGates) add(`Optional path, not required for launch${o.trigger ? ` (applies if ${o.trigger})` : ""}: ${o.text}`, "human", "production_ready", o.claimIds);
   void ledger;
   return steps;
 }
@@ -37,7 +39,7 @@ function fingerprint(core: Core, scopes: string[]): string {
   const ids = (r: Ref[]) => r.flatMap((x) => x.claimIds).sort();
   return JSON.stringify({
     scopes,
-    routes: [core.test, core.prod].map((e) => [e.result.verdict, ids(e.result.prerequisites), ids(e.result.approvals), ids(e.result.optionalGates), ids(e.result.blockers)]),
+    routes: [core.test, core.prod].map((e) => [e.result.verdict, ids(e.result.prerequisites), ids(e.result.approvals), ids(e.result.optionalGates), ids(e.result.blockers), ids(e.result.conditional)]),
     managed: core.managedRes.verdict,
     timelines: [core.timelines.test_ready, core.timelines.production_ready].map((t) => [t.handsOn, t.providerWait]),
     steps: core.steps.map((x) => [x.text, x.owner, x.stage]),
@@ -84,7 +86,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   if (!biggest) {
     const gaps = [core.test, core.prod].flatMap((e) => e.unresolved.map((u) => ({ route: e.result.route, u }))).sort((a, b) => b.u.rank - a.u.rank);
     const firstUnknown = [core.prod, core.test].find((e) => e.result.verdict === "unknown");
-    if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`)}`, claimIds: gaps[0].u.claimIds };
+    if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind)}`, claimIds: gaps[0].u.claimIds };
     else if (firstUnknown) biggest = { text: `Not established (${routeLabel(firstUnknown.result.route)}): ${humanizeReason(firstUnknown.result.reasons[0] ?? "not_established")}`, claimIds: [] };
   }
   const launchable = new Set<Verdict>(["self_service", "conditional", "approval_required", "restricted_access"]);
@@ -105,7 +107,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
     identity: { canonicalName: id.canonicalName, ...(id.provider ? { provider: id.provider } : {}), ...(id.homepageUrl ? { homepageUrl: id.homepageUrl } : {}), officialHosts: id.officialHosts },
     reviewStatus: opts.reviewed ? "reviewed" : "ai_generated",
     scenario: s, assumptions,
-    verdict: { sentence: verdictSentence(id.canonicalName, core.test.result.verdict, core.prod.result.verdict, core.managedRes.verdict, core.managed.notChecked, s.capability), biggestBlocker: biggest, nextAction: lead.result.nextAction },
+    verdict: { sentence: verdictSentence(id.canonicalName, core.test.result, core.prod.result, s.capability), biggestBlocker: biggest, nextAction: lead.result.nextAction },
     routes, timelines: core.timelines, managed: core.managed.managed,
     capabilities: { ...(s.capability ? { selected: s.capability } : {}), options: caps.map((o) => ({ id: o.id, scopes: o.scopes, claimIds: o.claimIds })) },
     ...(upcoming.length ? { upcomingPolicy: upcoming } : {}),

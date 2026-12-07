@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import type { LlmPort } from "../claude/port.ts";
 import type { EventSink } from "../research/events.ts";
-import { STAGE_DEFAULTS } from "../research/limits.ts";
+import { STAGE_DEFAULTS, type StageLimits } from "../research/limits.ts";
 import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.ts";
 import { istTimestamp } from "./sanitize.ts";
 import { deriveFields } from "./fields.ts";
@@ -24,7 +24,7 @@ export interface LedgerBuildOptions {
   human?: HumanObservation[];
   events?: EventSink;
   clock?: Clock;
-  stage?: typeof STAGE_DEFAULTS;
+  stage?: StageLimits;
   now?: Date;
 }
 

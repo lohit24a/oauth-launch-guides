@@ -116,24 +116,50 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
   return { retrieved: results.filter(Boolean).length };
 }
 
-const LINK_KEYWORDS = /oauth|auth|scope|permission|register|app|review|verif|polic|changelog|release|pricing|rate|limit|security|developer|api/i;
+// Whole path words only ("zapier" is not "api"). Pages about authorization itself outrank general developer pages.
+const AUTH_WORD = /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|scopes?|permissions?|regist\w*|verif\w*|reviews?|consent)$/;
+const DOC_WORD = /^(?:apps?|apis?|developers?|security|polic\w*|changelog|releases?|pricing|rates?|limits?|marketplace)$/;
+const SIGN_IN_PAGE = /\/(?:log[-_]?in|sign[-_]?(?:in|up)|log[-_]?out)(?:\/|$)/i;
+const LOCALE_SEGMENT = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i;
+
+const linkScore = (u: URL) => u.pathname.toLowerCase().split(/[^a-z0-9]+/).reduce((n, w) => n + (AUTH_WORD.test(w) ? 3 : DOC_WORD.test(w) ? 1 : 0), 0);
+/** The same page in another language has the same key. */
+const pageKey = (u: URL) => `${u.host}${u.pathname.replace(LOCALE_SEGMENT, "")}`.replace(/\/$/, "").toLowerCase();
+
+/** Pick the most relevant links: highest score first, one copy per page (untranslated preferred), none already read. */
+export function rankLinks(links: readonly string[], retrieved: readonly string[], cap: number): string[] {
+  const parse = (l: string) => { try { return new URL(l); } catch { return null; } };
+  const seen = new Set(retrieved.flatMap((l) => { const u = parse(l); return u ? [pageKey(u)] : []; }));
+  const ranked = links.flatMap((url, order) => {
+    const u = parse(url);
+    const score = u && !SIGN_IN_PAGE.test(u.pathname) ? linkScore(u) : 0;
+    return u && score > 0 ? [{ url, order, score, key: pageKey(u), translated: LOCALE_SEGMENT.test(u.pathname) }] : [];
+  }).sort((a, b) => b.score - a.score || Number(a.translated) - Number(b.translated) || a.order - b.order);
+  const out: string[] = [];
+  for (const c of ranked) {
+    if (out.length >= cap) break;
+    if (seen.has(c.key)) continue;
+    seen.add(c.key);
+    out.push(c.url);
+  }
+  return out;
+}
 const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf|map|zip|gz|mp4|mp3|pdf)$|\/(?:assets|static|images|img|fonts)\//i;
 
 /** Depth-1 crawl: follow official, keyword-relevant links from already retained official pages (bounded per round). */
 export async function crawlOfficial(s: RunState, requestedBy: string): Promise<{ retrieved: number }> {
   const scope = scopeOf(s.identity);
   const cap = s.gov.limits.text.maxLinksPerRound;
-  const scored = new Map<string, number>();
+  const candidates = new Set<string>();
   for (const rec of officialRecords(s)) {
     for (const l of rec.links) {
-      if (s.store.has(l) || scored.has(l)) continue;
+      if (s.store.has(l)) continue;
       const v = validateUrl(l, s.gov.rules);
       if (!v.ok || NOT_DOCUMENTATION.test(v.url.pathname) || classifySource(v.url, scope).class !== "official") continue;
-      const hits = (v.url.pathname.match(new RegExp(LINK_KEYWORDS, "gi")) ?? []).length;
-      if (hits > 0) scored.set(v.url.toString(), hits);
+      candidates.add(v.url.toString());
     }
   }
-  const pick = [...scored.entries()].sort((a, b) => b[1] - a[1]).slice(0, cap).map(([u]) => u);
+  const pick = rankLinks([...candidates], s.store.all().map((r) => r.finalUrl), cap);
   const got = await Promise.all(pick.map((u) => retrieve(s, u, requestedBy)));
   return { retrieved: got.filter(Boolean).length };
 }

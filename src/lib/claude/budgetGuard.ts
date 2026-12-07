@@ -83,6 +83,11 @@ export class BudgetGuard {
   }
   private sum(state: Entry["state"]) { return this.entries.filter((e) => e.state === state).reduce((a, e) => a + e.reservation, 0); }
 
+  private holdUsd = 0;
+  private holdRequests = 0;
+  /** Keep calls and money back for later stages of the same run (e.g. validation); release with zeros. */
+  setHold(h: { usd: number; requests: number }) { this.holdUsd = h.usd; this.holdRequests = h.requests; }
+
   /** Record spend known from outside (e.g. Console reconciliation). */
   injectSpend(usd: number) { this.spentUsd += usd; }
 
@@ -100,14 +105,14 @@ export class BudgetGuard {
     if (req.promptTokens > L.maxPromptTokens) return { ok: false, reason: "prompt_over_cap" };
     if (req.searchUses > L.maxPerRequestSearch) return { ok: false, reason: "per_request_search_cap" };
     if (req.fetchUses > L.maxPerRequestFetch) return { ok: false, reason: "per_request_fetch_cap" };
-    if (this.requests + 1 > L.maxRequests) return { ok: false, reason: "request_count_cap" };
+    if (this.requests + 1 + this.holdRequests > L.maxRequests) return { ok: false, reason: "request_count_cap" };
     if (this.searches + req.searchUses > L.maxSearchUses) return { ok: false, reason: "search_total_cap" };
     if (this.fetches + req.fetchUses > L.maxFetchUses) return { ok: false, reason: "fetch_total_cap" };
     if (key === "sonnet" && this.sonnet + 1 > L.maxSonnet) return { ok: false, reason: "sonnet_total_cap" };
 
     const reservation = reservationUsd(req);
     const snap = this.snapshot();
-    if (snap.total + reservation > this.capUsd) return { ok: false, reason: "would_exceed_cap" };
+    if (snap.total + reservation + this.holdUsd > this.capUsd) return { ok: false, reason: "would_exceed_cap" };
 
     const used = snap.total / this.capUsd;
     if (used >= 1) return { ok: false, reason: "cap_reached" };

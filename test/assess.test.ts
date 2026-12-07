@@ -114,6 +114,8 @@ test("assessFields: one tool-less strict-JSON call; retained text is framed as u
   assert.equal(call.webSearch, undefined);
   assert.equal(call.nativeFetch, undefined);
   assert.ok(call.jsonSchema);
+  assert.equal(call.effort, "low", "thinking must not use up the output allowance");
+  assert.match(call.user, /must contain the scope or permission name itself/, "a scope finding without its scope name cannot become a capability");
   assert.match(call.system, /untrusted/i);
   assert.ok(call.user.includes(FIELD_SPECS.production.condition), "the verbatim completion condition is in the prompt");
   assert.ok(call.user.includes(FIELD_SPECS.cost.condition));
@@ -138,4 +140,17 @@ test("observation ids from probes can back findings (reconciled before finalizin
   const r = await assessFields({ identity, sources: [], observations: obs, fields: ["human_handover"] }, llm);
   assert.equal(r.fields[0]!.status, "supported");
   assert.equal(r.fields[0]!.provisional, true);
+});
+
+test("assessFields: a cut-off reply keeps the complete fields and never reports the rest as 'no evidence'", async () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, canonicalName: "X", officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [] } satisfies Identity;
+  const official = [{ id: "src_aaa", finalUrl: "https://x.test/a", httpStatus: 200, text: sources.get("src_aaa")!, classification: { class: "official", basis: "verified_apex" } } as unknown as PacketSource];
+  const full = JSON.stringify({ fields: [production(), { field: "cost", components: [], findings: [{ id: "k1", text: "Free.", evidence: src("src_aaa", "must complete a security assessment") }] }] });
+  const cut = full.slice(0, full.indexOf('"field":"cost"') + 60);
+  const r = await assessFields({ identity, sources: official, observations: [], fields: ["production", "cost"] }, new FakeLlm(() => reply({ text: cut })));
+  assert.equal(r.fields.find((f) => f.field === "production")?.status, "partial", "the complete field is kept");
+  const cost = r.fields.find((f) => f.field === "cost")!;
+  assert.equal(cost.gap?.reason, "assessment_unavailable:truncated_output");
+  assert.equal(cost.checked, false);
+  assert.equal(r.llmOk, false, "the incomplete assessment stays visible as a failure");
 });

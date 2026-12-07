@@ -16,11 +16,19 @@ export interface Unresolved { reason: string; kind?: GateKind; rank: number; cla
 interface Blocker extends Ref { rank: number; route: Route }
 export interface RouteEval { result: RouteResult; active: Claim[]; blockers: Blocker[]; unresolved: Unresolved[] }
 
-const ref = (c: Claim): Ref => ({ text: c.text, claimIds: [c.id] });
+const ref = (c: Claim): Ref => ({ text: c.text, claimIds: [c.id], ...(c.gate?.approver ? { approver: c.gate.approver } : {}), ...(c.gate?.trigger ? { trigger: c.gate.trigger } : {}) });
+/** Gate kinds that state a requirement or restriction (as opposed to viability, timing, scope or managed facts). */
+const REQUIREMENT_KINDS = new Set<GateKind>(["prerequisite", "paid_tier", "mandatory_approval", "security_assessment", "restricted_access", "route_unavailable"]);
 const onRoute = (g: GateFact | undefined, route: Route) => !!g && (g.route === route || g.route === "any");
 
 function registrationClaim(ledger: Ledger): Claim | undefined {
   return ledger.claims.find((c) => c.field === "registration" && c.component === "registration_path" && c.validation.outcome === "validated" && c.label !== "Unknown" && (c.componentStatus ?? "satisfied") === "satisfied");
+}
+
+/** The retrieved official page a person should open first: authorization docs, then developer docs, then the homepage. */
+function bestOfficialPage(ledger: Ledger): string {
+  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://")).map((r) => r.url);
+  return official.find((u) => /oauth|authori[sz]|authenticat/i.test(u)) ?? official.find((u) => /developer|\/docs|\/api(?:\/|$)/i.test(u)) ?? ledger.identity.homepageUrl ?? "see the identity section";
 }
 
 function nextActionFor(ledger: Ledger, verdict: Verdict, parts: { prereqs: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[] }): Ref {
@@ -33,22 +41,31 @@ function nextActionFor(ledger: Ledger, verdict: Verdict, parts: { prereqs: Claim
     case "not_supported": return { text: `This route is not supported (${parts.unavailable[0]?.text ?? "evidenced unavailability"}); use another route if one is established.`, claimIds: parts.unavailable[0] ? [parts.unavailable[0].id] : [] };
     default: {
       const first = parts.unresolved[0];
-      return { text: `Resolve the open gap before relying on this route: ${humanizeReason(parts.reasons[0] ?? "not_established")}.`, claimIds: first?.claimIds ?? [] };
+      return { text: `Check the provider's official documentation (${bestOfficialPage(ledger)}) before relying on this route: ${humanizeReason(parts.reasons[0] ?? "not_established", first?.kind)}.`, claimIds: first?.claimIds ?? [] };
     }
   }
 }
 
-function applicable(ledger: Ledger, claims: Claim[], route: Route, s: Scenario) {
-  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [];
+function applicable(claims: Claim[], route: Route, s: Scenario) {
+  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [], optionalPath: Claim[] = [];
+  const current = claims.filter((c) => c.validation.outcome === "validated" && onRoute(c.gate, route) && c.policy.status === "current");
+  // requirement keys the evidence establishes as OPTIONAL on this route (e.g. an optional marketplace listing)
+  const optionalKeys = new Set(current.filter((c) => c.gate!.optional && c.gate!.requirement && matchWhen(c.conditions?.when, s) === "match").map((c) => c.gate!.requirement!));
   for (const c of claims) {
     if (c.validation.outcome !== "validated" || !onRoute(c.gate, route)) continue;
     if (c.policy.status === "conflicted") { conflicted.push(c); continue; }
     if (c.policy.status !== "current") continue; // upcoming (heads-up only), legacy and superseded never drive today's verdict
+    const g = c.gate!;
     const a = matchWhen(c.conditions?.when, s);
-    if (a === "match") active.push(c); else if (a === "unresolved") uncertain.push(c);
+    if (a === "no_match") continue;
+    // A documented trigger that no scenario answer can decide: it applies only on the optional path it belongs to, or it
+    // is unresolved. A trigger expressed through `when` and matched by the selection is enforced like any requirement.
+    if (g.trigger && !g.optional && !c.conditions?.when) {
+      if (g.requirement && optionalKeys.has(g.requirement)) optionalPath.push(c); else uncertain.push(c);
+    } else if (a === "match") active.push(c);
+    else uncertain.push(c);
   }
-  void ledger;
-  return { active, uncertain, conflicted };
+  return { active, uncertain, conflicted, optionalPath };
 }
 
 function unresolvedFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: Route, uncertain: Claim[], conflicted: Claim[]): Unresolved[] {
@@ -66,12 +83,15 @@ function unresolvedFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], ro
 }
 
 export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production", s: Scenario): RouteEval {
-  const { active, uncertain, conflicted } = applicable(ledger, claims, route, s);
+  const { active, uncertain, conflicted, optionalPath } = applicable(claims, route, s);
   const unresolved = unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted);
-  const of = (...kinds: GateKind[]) => active.filter((c) => kinds.includes(c.gate!.kind));
+  const required = active.filter((c) => !c.gate!.optional && c.gate!.approver !== "end_user"); // optional gates and user consent never block
+  const of = (...kinds: GateKind[]) => required.filter((c) => kinds.includes(c.gate!.kind));
   const unavailable = of("route_unavailable"), restricted = of("restricted_access");
-  const approvals = active.filter((c) => (c.gate!.kind === "mandatory_approval" && !c.gate!.optional) || c.gate!.kind === "security_assessment");
-  const optionalGates = active.filter((c) => c.gate!.kind === "mandatory_approval" && c.gate!.optional);
+  const approvals = of("mandatory_approval", "security_assessment");
+  const userConsent = active.filter((c) => c.gate!.approver === "end_user" && REQUIREMENT_KINDS.has(c.gate!.kind));
+  const optionalGates = [...active.filter((c) => c.gate!.optional && REQUIREMENT_KINDS.has(c.gate!.kind)), ...optionalPath.filter((c) => REQUIREMENT_KINDS.has(c.gate!.kind))];
+  const conditional = uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind));
   const prereqs = of("prerequisite", "paid_tier");
   const hasAvail = of("route_available").length > 0, hasNoApproval = of("no_approval_required").length > 0;
   const reasons: string[] = [];
@@ -101,7 +121,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   const blockers: Blocker[] = [...unavailable, ...restricted, ...approvals].map((c) => ({ ...ref(c), rank: rank(c.gate!.kind), route }));
   const result: RouteResult = {
     route, verdict, verdictName: VERDICT_NAMES[verdict], reasons,
-    prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ text, claimIds }) => ({ text, claimIds })),
+    prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
+    conditional: conditional.map(ref), userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
     nextAction: nextActionFor(ledger, verdict, { prereqs, approvals, restricted, unavailable, reasons, unresolved }),
     claimIds: [...new Set(active.map((c) => c.id))],
@@ -154,8 +175,8 @@ const STAGE: Record<"test_ready" | "production_ready", "own_test" | "own_product
 function rangeFor(kind: "wait_time" | "effort_time", stage: "test_ready" | "production_ready", ev: RouteEval, noGate: boolean, verdict: Verdict): RangeOut {
   const label = kind === "wait_time" ? "provider waiting time" : "hands-on effort";
   if (verdict === "not_supported") return { status: "not_applicable", reason: "route_not_supported" };
-  if (verdict === "unknown") return { status: "unknown", reason: "route_not_established" };
-  const facts = ev.active.filter((c) => c.gate!.kind === kind && c.gate!.stage === stage && c.gate!.total && c.gate!.range);
+  // an Unknown verdict never hides an independently supported, applicable effort or waiting range
+  const facts = ev.active.filter((c) => c.gate!.kind === kind && c.gate!.stage === stage && c.gate!.total && c.gate!.range && !c.gate!.optional);
   if (facts.length === 0) return kind === "wait_time" && noGate ? { status: "not_applicable", reason: "no_approval_gate_established_for_this_route" } : { status: "unknown", reason: `no_supported_${label.replace(/ /g, "_")}_range` };
   const first = facts[0]!.gate!.range!;
   if (facts.some((c) => { const r = c.gate!.range!; return r.min !== first.min || r.max !== first.max || r.unit !== first.unit; })) return { status: "unknown", reason: "multiple_differing_total_ranges" };
@@ -182,7 +203,7 @@ export function managedRouteResult(ledger: Ledger, m: { managed: Managed; notChe
   const reasons = v === "not_supported" ? [`managed_property_${m.managed.properties.findIndex((p, i) => p.state === "no" && [0, 1, 3, 4].includes(i)) + 1}_no`] : [m.notChecked ? "not_checked:composio_disabled_or_skipped" : "managed_properties_not_all_established"];
   const claimIds = m.managed.properties.flatMap((p) => p.claimIds);
   return {
-    route: "managed", verdict: v, verdictName: VERDICT_NAMES[v], reasons, prerequisites: [], approvals: [], optionalGates: [], blockers: [], unresolved: [],
+    route: "managed", verdict: v, verdictName: VERDICT_NAMES[v], reasons, prerequisites: [], approvals: [], optionalGates: [], blockers: [], conditional: [], userConsent: [], unresolved: [],
     nextAction: { text: v === "not_supported" ? "Use your own OAuth app; the managed route is not available for this application." : "Managed OAuth was not established; use the own-app routes unless managed coverage is checked.", claimIds },
     claimIds,
   };

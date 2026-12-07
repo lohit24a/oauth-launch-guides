@@ -117,3 +117,13 @@ test("a 429 is retried once when time allows; both attempts are counted", async 
   assert.equal(gov.claude.calls, 2);
   gov.dispose();
 });
+
+test("an extraction call can request low effort, so thinking does not consume the reply allowance", async () => {
+  const seen: PaidParams[] = [];
+  const { llm, gov } = build(async (p) => { seen.push(p); return msg(); });
+  await llm.call({ purpose: "t", system: "s", user: "u", maxTokens: 500, jsonSchema: { type: "object" }, effort: "low" });
+  await llm.call({ purpose: "t", system: "s", user: "u", maxTokens: 500 });
+  assert.deepEqual(seen[0]!.output_config, { format: { type: "json_schema", schema: { type: "object" } }, effort: "low" });
+  assert.equal(seen[1]!.output_config, undefined, "other calls are unchanged");
+  gov.dispose();
+});

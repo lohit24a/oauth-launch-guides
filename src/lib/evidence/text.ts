@@ -2,6 +2,9 @@
 export function normalizeQuoteText(s: string): string {
   return s
     .normalize("NFKC")
+    // a Markdown link reads as its text (applied to source and quote alike)
+    .replace(/\[([^\[\]]*)\]\((?:[^()\s]|\([^()\s]*\))*\)/g, "$1")
+    .replace(/[\[\]]/g, "") // a quote may keep a link's brackets without its address
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”‟]/g, '"')
     .replace(/[‐-―−]/g, "-")

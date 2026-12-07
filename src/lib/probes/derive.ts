@@ -24,7 +24,15 @@ const trim = (u: string) => u.replace(/[`.,;:!?*]+$/, "");
 const CONSOLE_CONTEXT = /(create|register|new)\s+(an?\s+|your\s+)?(new\s+)?(app|application|oauth\s+(app|client)|client)\b/i;
 const CONSOLE_PATH = /(apps?|applications?|developer|console|dashboard|clients?|integrations?)/i;
 
-export function documentedCandidates(texts: OfficialText[], opts: { cap?: number; rules?: LaneRules } = {}): ProbeCandidate[] {
+/** An authorization endpoint by its path (an OAuth path segment), as opposed to a page that merely mentions authorization. */
+const OAUTH_ENDPOINT_PATH = /\/(?:oauth2?|connect)\//i;
+
+/**
+ * `ownHost` marks the application's verified hosts. A documented URL on ANOTHER host is probed only when it is an
+ * endpoint by construction: standard metadata, a documented issuer, or an authorization endpoint with an OAuth path
+ * (a provider's separate sign-in domain). Reference pages and other vendors' consoles on other hosts are never probed.
+ */
+export function documentedCandidates(texts: OfficialText[], opts: { cap?: number; rules?: LaneRules; ownHost?: (u: URL) => boolean } = {}): ProbeCandidate[] {
   const cap = opts.cap ?? 12;
   const rules = opts.rules ?? DISCOVERY_RULES;
   const out: ProbeCandidate[] = [];
@@ -32,7 +40,12 @@ export function documentedCandidates(texts: OfficialText[], opts: { cap?: number
   const add = (c: ProbeCandidate) => {
     const key = `${c.kind}|${c.url}`;
     if (seen.has(key) || out.length >= cap) return;
-    if (!validateUrl(c.url, rules).ok) return;
+    const v = validateUrl(c.url, rules);
+    if (!v.ok) return;
+    if (opts.ownHost && !opts.ownHost(v.url)) {
+      const endpoint = c.kind === "oidc" || c.kind === "rfc8414" || c.kind === "rfc9728" || (c.kind === "authorize-dummy" && OAUTH_ENDPOINT_PATH.test(v.url.pathname));
+      if (!endpoint) return;
+    }
     seen.add(key);
     out.push(c);
   };

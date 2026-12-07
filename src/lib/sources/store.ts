@@ -101,7 +101,7 @@ export function extractLinks(raw: string, base: URL, type: SourceType, cap = 200
     for (const m of raw.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) { const h = m[1] ?? m[2] ?? ""; if (h && !h.startsWith("#")) push(h); }
   } else {
     for (const m of raw.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) push(m[1]!);
-    for (const m of raw.matchAll(/https?:\/\/[^\s<>"'()\]]+/g)) push(m[0].replace(/[.,;:!?]+$/, ""));
+    for (const m of raw.matchAll(/https?:\/\/[^\s<>"'`()\]]+/g)) push(m[0].replace(/[.,;:!?*]+$/, ""));
   }
   return out;
 }

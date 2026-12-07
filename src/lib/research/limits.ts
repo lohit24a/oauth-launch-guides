@@ -31,8 +31,21 @@ export interface RunLimits {
   composio: { enabled: boolean; maxRequests: number };
 }
 
+export interface StageLimits { usefulMs: number; cutoffMs: number; buildMaxCalls: number; buildUsd: number; normalizationTimeoutMs: number; semanticTimeoutMs: number; maxPromptTokens: number; maxTokens: number }
+
+/**
+ * One request, one deadline and one allowance (web orchestration). Research may use at most totalCalls - ledgerCalls
+ * calls and totalUsd - ledgerUsd; the time left after its hard cutoff covers normalization, the support check and saving.
+ */
+export const RUN_PLAN = {
+  totalCalls: 12, totalSearches: 8, totalFetches: 1, totalUsd: 0.5,
+  ledgerCalls: 3, ledgerUsd: 0.1,
+  researchTargetMs: 80_000, researchHardMs: 105_000,
+  persistMs: 10_000, requestCutoffMs: 175_000,
+} as const;
+
 /** End-to-end targets and the evidence-ledger stage's own limits (provisional; measured, not guarantees). */
-export const STAGE_DEFAULTS = {
+export const STAGE_DEFAULTS: StageLimits = {
   usefulMs: 120_000,
   cutoffMs: 180_000,
   buildMaxCalls: 3,
@@ -41,13 +54,13 @@ export const STAGE_DEFAULTS = {
   semanticTimeoutMs: 25_000,
   maxPromptTokens: 40_000,
   maxTokens: 6_000,
-} as const;
+};
 
 /**
  * Limits for the ledger stage derived from what the research stage RECORDED: the shared deadline continues from the
  * elapsed time, calls are the smaller of the build limit and the remaining end-to-end allowance, and no tools exist.
  */
-export function continuationLimits(base: RunLimits, recorded: { elapsedMs: number; claudeCalls: number }, stage = STAGE_DEFAULTS): RunLimits {
+export function continuationLimits(base: RunLimits, recorded: { elapsedMs: number; claudeCalls: number }, stage: StageLimits = STAGE_DEFAULTS): RunLimits {
   const remainingCalls = Math.max(0, base.claude.maxCalls - recorded.claudeCalls);
   return {
     ...base,

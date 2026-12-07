@@ -4,9 +4,9 @@
 // criticality. Output is untrusted data: candidates still pass validation layers 1-5. No research happens here.
 import { z } from "zod";
 import type { LlmPort } from "../claude/port.ts";
-import { parseJsonReply } from "../research/json.ts";
+import { parseJsonReply, salvageObjects } from "../research/json.ts";
 import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.ts";
-import { AUDIENCES, DATA_MODES, GATE_KINDS, GATE_ROUTES, GATE_TOPIC_KINDS, TOPICS, UNITS, type Candidate, type Rejected } from "./ledger.ts";
+import { APPROVERS, AUDIENCES, DATA_MODES, GATE_KINDS, GATE_ROUTES, GATE_TOPIC_KINDS, TOPICS, UNITS, type Candidate, type Rejected } from "./ledger.ts";
 import { extractMaterialNumbers } from "./numbers.ts";
 import { refFromProbe, renderObservationText } from "./observations.ts";
 import { normalizeQuoteText } from "./text.ts";
@@ -32,6 +32,7 @@ const ItemSchema = z.object({
   gate: z.object({
     kind: z.enum([...GATE_KINDS, "none"]), route: z.enum(GATE_ROUTES), requirement: z.string(), optional: z.boolean(), stage: z.enum(["test_ready", "production_ready", "none"]),
     total: z.boolean(), rangeMin: z.number(), rangeMax: z.number(), rangeUnit: z.enum([...UNITS, "none"]), capabilityId: z.string(), scopes: z.array(z.string()), property: z.number().int(), value: z.enum(["yes", "no", "none"]),
+    trigger: z.string().default(""), approver: z.enum([...APPROVERS, "none"]).default("none"),
   }),
   component: z.string(), componentStatus: z.enum(["satisfied", "not_applicable"]),
   appliesTo: z.string(), when: z.object({ capability: z.array(z.string()), audience: z.array(z.enum(AUDIENCES)), data: z.array(z.enum(DATA_MODES)) }),
@@ -48,6 +49,7 @@ function toCandidate(o: z.infer<typeof ItemSchema>): Candidate {
     ...(g.rangeUnit !== "none" ? { range: { min: g.rangeMin, max: g.rangeMax, unit: g.rangeUnit } } : {}),
     ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.scopes.length ? { scopes: g.scopes } : {}),
     ...(g.property > 0 ? { property: g.property } : {}), ...(g.value !== "none" ? { value: g.value } : {}),
+    ...(g.trigger.trim() ? { trigger: g.trigger.trim().slice(0, 200) } : {}), ...(g.approver !== "none" ? { approver: g.approver } : {}),
   };
   const when = { ...(o.when.capability.length ? { capability: o.when.capability } : {}), ...(o.when.audience.length ? { audience: o.when.audience } : {}), ...(o.when.data.length ? { data: o.when.data } : {}) };
   const conditions = { ...(o.appliesTo.trim() ? { appliesTo: o.appliesTo.trim() } : {}), ...(Object.keys(when).length ? { when } : {}) };
@@ -97,6 +99,8 @@ const SYSTEM = [
   "Each claim cites sources only by the listed ids and quotes 12-240 characters verbatim from that exact source. Keep `text` under 180 characters and faithful to the quote. Output at most 12 claims (the reply has a hard length limit; shorter is better), each as short as possible; prefer claims that matter for the launch decision.",
   "Probe observations are added by code: do NOT output claims about probes or about missing metadata.",
   "Structured `gate` (use kind=none for purely descriptive claims): route own_test = the developer's own app in test/development mode; own_production = the developer's own app launched to real users; managed = an integration platform's shared app; any = all routes. Kinds: route_available (the quote shows how a developer can obtain working credentials for this route, e.g. a registration path, an unregistered/public client or a personal token), no_approval_required (the quote EXPLICITLY says no review or approval is needed for this route; silence or lack of mention is NOT evidence), mandatory_approval, security_assessment, restricted_access (partner/product-access/eligibility restriction), route_unavailable (the quote EXPLICITLY says the route is unavailable), prerequisite (a documented requirement such as a privacy policy, domain, video or paid plan; give `requirement` a short snake_case key), wait_time / effort_time (only with a stated duration: set stage, total=true only if the quote states the TOTAL for that stage, and the range min/max/unit exactly as stated), cost / paid_tier (required fees only), scope_mapping (capabilityId plus the scopes literally named in the quote), managed_property (property 1-6 and value yes/no only if the quote establishes it), managed_limits, managed_custody. optional=true for optional gates such as a marketplace listing. `component` is one of the listed component ids this claim establishes (or empty).",
+  "Preserve the source's obligation wording. A `gate` of kind prerequisite, mandatory_approval, security_assessment or paid_tier means the source REQUIRES it. A warning or permissive statement (may, might or should; 'may be rejected', 'may be requested', 'we recommend') is NOT a requirement: use topic recommendation with gate kind=none, or, if the source requires it only under a condition, a gate with that condition in `trigger`. Never write 'must' or 'required' where the source does not. optional=true when the source says it is optional. For a requirement, quote the sentence that states the obligation (for example the 'must' sentence), not a nearby sentence about consequences or warnings. `approver` is who has to say yes: provider (the platform's review), customer_admin (the customer's administrator), end_user (the ordinary user consent screen, which is not a formal approval), or none.",
+  "`trigger` is the documented condition in the source's own terms (for example 'you request restricted scopes' or 'you list the app in the marketplace'); leave it empty if the source states no condition. When the condition is a capability, audience or data-handling choice, also set `when`. wait_time is only an actual waiting duration for a review or approval: never a submission deadline, usage cap, eligibility threshold or token expiry.",
   "Set `when` (capability, audience, data) and `appliesTo` ONLY when the quote itself restricts the claim to that audience, data handling, capability, account type or app age; otherwise leave them empty. Never invent conditions: silence about an audience or data handling means the arrays stay empty.",
   "policy.status: current unless the source states a FUTURE effective date (upcoming), a condition that only applies to older apps (legacy; then give appliesTo), or an explicit replacement of an older rule (superseded, with supersededByKey naming your other claim). Dates only if they appear in the quote.",
   "Reply with JSON only.",
@@ -137,7 +141,7 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
       properties: {
         key: { type: "string" }, field: { type: "string", enum: [...FIELD_IDS] }, topic: { type: "string", enum: MODEL_TOPICS }, text: { type: "string" },
         evidence: { type: "array", items: { type: "object", additionalProperties: false, required: ["kind", "sourceId", "quote"], properties: { kind: { type: "string", enum: ["source"] }, sourceId: { type: "string", enum: sourceIds.length ? sourceIds : ["none"] }, quote: { type: "string" } } } },
-        gate: { type: "object", additionalProperties: false, required: ["kind", "route", "requirement", "optional", "stage", "total", "rangeMin", "rangeMax", "rangeUnit", "capabilityId", "scopes", "property", "value"], properties: { kind: { type: "string", enum: [...GATE_KINDS, "none"] }, route: { type: "string", enum: [...GATE_ROUTES] }, requirement: { type: "string" }, optional: { type: "boolean" }, stage: { type: "string", enum: ["test_ready", "production_ready", "none"] }, total: { type: "boolean" }, rangeMin: { type: "number" }, rangeMax: { type: "number" }, rangeUnit: { type: "string", enum: [...UNITS, "none"] }, capabilityId: { type: "string" }, scopes: { type: "array", items: { type: "string" } }, property: { type: "number" }, value: { type: "string", enum: ["yes", "no", "none"] } } },
+        gate: { type: "object", additionalProperties: false, required: ["kind", "route", "requirement", "optional", "stage", "total", "rangeMin", "rangeMax", "rangeUnit", "capabilityId", "scopes", "property", "value", "trigger", "approver"], properties: { trigger: { type: "string" }, approver: { type: "string", enum: [...APPROVERS, "none"] }, kind: { type: "string", enum: [...GATE_KINDS, "none"] }, route: { type: "string", enum: [...GATE_ROUTES] }, requirement: { type: "string" }, optional: { type: "boolean" }, stage: { type: "string", enum: ["test_ready", "production_ready", "none"] }, total: { type: "boolean" }, rangeMin: { type: "number" }, rangeMax: { type: "number" }, rangeUnit: { type: "string", enum: [...UNITS, "none"] }, capabilityId: { type: "string" }, scopes: { type: "array", items: { type: "string" } }, property: { type: "number" }, value: { type: "string", enum: ["yes", "no", "none"] } } },
         component: { type: "string", enum: ["", ...COMPONENTS] }, componentStatus: { type: "string", enum: ["satisfied", "not_applicable"] },
         appliesTo: { type: "string" },
         when: { type: "object", additionalProperties: false, required: ["capability", "audience", "data"], properties: { capability: { type: "array", items: { type: "string" } }, audience: { type: "array", items: { type: "string", enum: [...AUDIENCES] } }, data: { type: "array", items: { type: "string", enum: [...DATA_MODES] } } } },
@@ -183,22 +187,8 @@ export function observationCandidates(packet: ResearchPacket): Candidate[] {
   return out;
 }
 
-/** Complete top-level objects of a `"claims":[ ... ]` array in a reply that was cut off (e.g. at max_tokens). The cut-off item is dropped, never repaired. */
-export function salvageClaimObjects(text: string): unknown[] {
-  const start = text.indexOf("[", Math.max(0, text.indexOf('"claims"')));
-  if (start < 0 || text.indexOf('"claims"') < 0) return [];
-  const out: unknown[] = [];
-  let depth = 0, inStr = false, esc = false, from = -1;
-  for (let i = start + 1; i < text.length; i++) {
-    const ch = text[i]!;
-    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
-    if (ch === '"') inStr = true;
-    else if (ch === "{") { if (depth === 0) from = i; depth++; }
-    else if (ch === "}") { depth--; if (depth === 0 && from >= 0) { try { out.push(JSON.parse(text.slice(from, i + 1))); } catch { /* skip */ } from = -1; } if (depth < 0) break; }
-    else if (ch === "]" && depth === 0) break;
-  }
-  return out;
-}
+/** Complete claim objects of a reply that was cut off (e.g. at max_tokens). */
+export const salvageClaimObjects = (text: string): unknown[] => salvageObjects(text, "claims");
 
 export async function normalizePacket(packet: ResearchPacket, ctx: ValidationContext, llm: LlmPort, opts: { timeoutMs: number; maxClaims?: number }): Promise<NormalizationResult> {
   const zero = { inputTokens: 0, outputTokens: 0, usd: 0 };

@@ -123,7 +123,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
   try {
     events.emit("run_started", "Research run started", { input_kind: "pending" });
     // ---- 1. input gate ----
-    const norm = normalizeInput(raw);
+    const norm = normalizeInput(raw, gov.rules);
     if (!norm.ok) {
       identityStatus = "rejected";
       state.identity = emptyIdentity("rejected", norm.reason);
@@ -161,14 +161,17 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         return `${s.retrieved + c.retrieved} official pages retained`;
       }));
       await Promise.allSettled(tasks);
+      // pages that search found are only now available: follow their links before probing and assessing
+      if (!gov.abortReason()) await crawlOfficial(state, "crawl-after-search");
       reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
+      const ownHost = (u: URL) => classifySource(u, scopeOf(state.identity)).class === "official";
       // ---- 4. stage 2: dependent probes (the model selects from a code-built catalog) ----
       if (!announceAbort()) {
         const texts = officialRecords(state).map((r) => ({ id: r.id, text: r.text }));
         const adv = advertisedCandidates(observations);
         for (const s of adv.skipped) { state.skipped.push(s); events.emit("probe_skipped", `${s.operation}: ${s.reason}`, { reason: s.reason }); }
         const already = ranUrls();
-        const offered = [...documentedCandidates(texts, { rules: gov.rules }), ...adv.candidates].filter((c) => !already.has(c.url.replace(/\?.*$/, "")));
+        const offered = [...documentedCandidates(texts, { rules: gov.rules, ownHost }), ...adv.candidates].filter((c) => !already.has(c.url.replace(/\?.*$/, "")));
         const room = Math.max(0, limits.probes.maxProbes - observations.length);
         if (offered.length > 0 && room > 0) {
           const sel = await selectProbes(offered, llm, { maxProbes: room, maxPerHost: limits.probes.maxPerHost });
@@ -215,7 +218,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : [])].join("; ");
           await searchOfficial(state, topics, `round-${n}`);
           await crawlOfficial(state, `round-${n}-crawl`);
-          const fresh = documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules }).filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
+          const fresh = documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }).filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
           reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
           if (gov.abortReason()) { announceAbort(); break; }

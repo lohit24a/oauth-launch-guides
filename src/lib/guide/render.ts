@@ -2,19 +2,31 @@
 // every sentence is built from verdict categories and claim texts that already exist in the ledger.
 import { VERDICT_NAMES, type Verdict } from "./types.ts";
 
-const PHRASE: Record<Verdict, string> = {
-  self_service: "can be set up without provider approval",
-  conditional: "is possible once the documented prerequisites are met",
-  approval_required: "requires provider approval",
-  restricted_access: "requires restricted or partner access",
-  not_supported: "is not supported",
-  unknown: "cannot be confirmed from validated evidence",
+const TEST: Record<Verdict, string> = {
+  self_service: "You can test now without provider approval.",
+  conditional: "You can test once the documented prerequisites are met.",
+  approval_required: "Testing requires approval.",
+  restricted_access: "Testing requires restricted or partner access.",
+  not_supported: "Testing with your own app is not supported.",
+  unknown: "Whether you can test without approval is not yet established.",
+};
+const PRODUCTION: Record<Verdict, string> = {
+  self_service: "Public launch needs no provider approval.",
+  conditional: "Public launch is possible once the documented prerequisites are met.",
+  approval_required: "Public launch requires approval.",
+  restricted_access: "Public launch requires restricted or partner access.",
+  not_supported: "Public launch with your own app is not supported.",
+  unknown: "What public launch requires is not yet established.",
 };
 
-export function verdictSentence(app: string, test: Verdict, prod: Verdict, managed: Verdict, managedNotChecked: boolean, capability?: string): string {
-  const managedPhrase = managedNotChecked ? "was not checked" : managed === "not_supported" ? "is not available for this application" : managed === "unknown" ? "could not be confirmed" : PHRASE[managed];
-  const lead = capability ? `${app} (${capability}): ` : `${app}: `;
-  return `${lead}your own app for testing ${PHRASE[test]}. Going to production ${PHRASE[prod]}. Managed OAuth ${managedPhrase}.`;
+interface StageFacts { verdict: Verdict; approvals: unknown[] }
+/** A known approval is stated even when the rest of that stage is not established. */
+const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string) =>
+  f.verdict === "unknown" && f.approvals.length ? `${subject} requires approval; its other requirements are not yet established.` : templates[f.verdict];
+
+export function verdictSentence(app: string, test: StageFacts, prod: StageFacts, capability?: string): string {
+  const lead = capability ? `${app} (${capability.replace(/_/g, " ")}): ` : `${app}: `;
+  return `${lead}${stageSentence(TEST, test, "Testing")} ${stageSentence(PRODUCTION, prod, "Public launch")}`;
 }
 
 const REASON_TEXT: Record<string, string> = {
@@ -24,12 +36,21 @@ const REASON_TEXT: Record<string, string> = {
   applicability_unresolved: "the answer depends on a scenario choice that has not been made",
 };
 
-export function humanizeReason(code: string): string {
+const KIND_TEXT: Record<string, string> = {
+  scope_mapping: "the permissions needed", mandatory_approval: "a required approval", security_assessment: "a security assessment",
+  restricted_access: "restricted or partner access", route_unavailable: "whether the route exists", prerequisite: "a prerequisite", paid_tier: "a paid plan",
+};
+const about = (kind?: string) => (kind ? KIND_TEXT[kind] ?? kind.replace(/_/g, " ") : "a requirement");
+
+export function humanizeReason(code: string, kind?: string): string {
   if (REASON_TEXT[code]) return REASON_TEXT[code]!;
   if (code.startsWith("coverage_missing:")) return `not yet established: ${code.slice("coverage_missing:".length).replace(".", " / ").replace(/_/g, " ")}`;
-  if (code.startsWith("higher_severity_unresolved:")) return `a possible ${code.slice("higher_severity_unresolved:".length).replace(/_/g, " ")} could not be validated`;
-  if (code.startsWith("unresolved_critical_candidate:")) return `a critical fact (${code.slice("unresolved_critical_candidate:".length).replace(/_/g, " ")}) could not be validated`;
-  if (code.startsWith("unresolved:")) return `an unresolved critical fact (${code.slice("unresolved:".length).replace(/[:_]/g, " ")})`;
+  if (code.startsWith("higher_severity_unresolved:")) return `a possible statement about ${about(code.slice("higher_severity_unresolved:".length))} could not be verified`;
+  if (code.startsWith("unresolved_critical_candidate:")) return `a statement about ${about(code.slice("unresolved_critical_candidate:".length))} could not be verified`;
+  if (code.startsWith("unresolved:rejected_layer_")) return `a statement about ${about(kind)} was found but did not pass the evidence checks`;
+  if (code.startsWith("unresolved:unvalidated")) return `a statement about ${about(kind)} could not be verified`;
+  if (code.startsWith("unresolved:conflicted")) return `official sources disagree about ${about(kind)}`;
+  if (code.startsWith("unresolved:")) return `it is not clear whether a documented condition about ${about(kind)} applies to your case`;
   return code.replace(/[:_]/g, " ");
 }
 

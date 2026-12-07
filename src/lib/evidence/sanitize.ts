@@ -6,6 +6,7 @@ export const SECRET_ENV_NAMES = [
   "SUPABASE_URL",
   "SUPABASE_PUBLISHABLE_KEY",
   "SUPABASE_SECRET_KEY",
+  "VISITOR_HASH_SECRET",
 ] as const;
 
 /** Collect configured secret-ish values from an env object (values only, min length 8). */

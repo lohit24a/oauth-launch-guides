@@ -197,6 +197,7 @@ const CREDENTIAL_HEADERS = new Set([
   "x-api-key",
   "x-user-api-key",
   "api-key",
+  "apikey", // Supabase publishable/secret keys travel in this header
   "cookie",
   "x-auth-token",
 ]);

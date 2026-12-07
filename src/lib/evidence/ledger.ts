@@ -15,7 +15,7 @@ export const GATE_KINDS = [
 ] as const;
 export type GateKind = (typeof GATE_KINDS)[number];
 export const TOPICS = [
-  "identity", "auth_method", "registration_path", "test_access", "descriptive", "policy_change", "probe_result", "human_step", "unknown_gap",
+  "identity", "auth_method", "registration_path", "test_access", "descriptive", "policy_change", "probe_result", "human_step", "unknown_gap", "recommendation",
   "gate", "timeline", "cost", "scope_mapping", "managed_property",
 ] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -28,6 +28,7 @@ export const GATE_TOPIC_KINDS: Partial<Record<Topic, readonly GateKind[]>> = {
   managed_property: ["managed_property", "managed_limits", "managed_custody"],
 };
 export const UNITS = ["minutes", "hours", "days", "business_days", "weeks", "usd"] as const;
+export const APPROVERS = ["provider", "customer_admin", "end_user"] as const;
 export const AUDIENCES = ["developer", "organization", "public"] as const;
 export const DATA_MODES = ["server", "client_only"] as const;
 export const PROBE_ABOUT = ["rfc8414", "oidc", "rfc9728", "authorize-dummy", "console", "human"] as const;
@@ -52,6 +53,10 @@ export const GateFactSchema = z.object({
   scopes: z.array(z.string().min(1)).optional(),
   property: z.number().int().min(1).max(6).optional(),
   value: z.enum(["yes", "no"]).optional(),
+  /** The documented condition under which the requirement applies ("only if ..."). Absent means the source states none. */
+  trigger: z.string().min(1).max(200).optional(),
+  /** Who has to say yes. `end_user` is ordinary authorization (consent), never a formal approval. */
+  approver: z.enum(APPROVERS).optional(),
 }).strict();
 export type GateFact = z.infer<typeof GateFactSchema>;
 

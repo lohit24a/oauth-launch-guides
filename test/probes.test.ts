@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { standardOriginCandidates, documentedCandidates, advertisedCandidates, type OfficialText } from "../src/lib/probes/derive.ts";
 import { runProbe, confirmIssuer, selectProbes } from "../src/lib/probes/run.ts";
+import { describeOutcome } from "../src/lib/probes/observe.ts";
 import { RunGovernor } from "../src/lib/net/governor.ts";
 import { defaultLimits } from "../src/lib/research/limits.ts";
 import type { ProbeCandidate, ProbeObservation } from "../src/lib/research/types.ts";
@@ -108,4 +109,22 @@ test("probe selection: the model picks from the offered ids only; invalid picks 
   assert.deepEqual(f.selected.map((x) => x.candidate.id), ["P0", "P1"], "deterministic order, capped");
   const junk = new FakeLlm(() => reply({ text: "not json at all" }));
   assert.equal((await selectProbes(offered, junk, { maxProbes: 12, maxPerHost: 2 })).source, "fallback");
+});
+
+// Probe wording may state only what the response shows (live finding 2026-12-07).
+test("probe wording: a rejected dummy client does not imply that registration or approval is required", () => {
+  const d = describeOutcome("authorize-dummy", 400, "text/html", "Error 400 invalid_client", "https://app.acme.com/oauth/authorize?client_id=x", null);
+  const said = `${d.outcome} ${d.stoppingPoint} ${d.nextHumanAction}`;
+  assert.match(d.stoppingPoint, /HTTP 400/);
+  assert.doesNotMatch(said, /registration is required|if approved|real client/i);
+  assert.match(d.nextHumanAction, /does not show/i);
+});
+
+test("probe wording: an HTTP 200 page is never described as a rejection or a reachable console", () => {
+  const page = describeOutcome("authorize-dummy", 200, "text/html", "The Authorization header. 400 Bad Request is returned when", "https://docs.acme.com/Headers/Authorization", null);
+  assert.doesNotMatch(`${page.outcome} ${page.stoppingPoint}`, /rejected|reports an error/i);
+  const shell = describeOutcome("console", 200, "text/html", "Loading", "https://app.acme.com/app/settings", null);
+  assert.doesNotMatch(shell.stoppingPoint, /console reachable/i);
+  const meta = describeOutcome("rfc9728", 200, "application/json", "{}", "https://api.acme.com/.well-known/oauth-protected-resource", { resource: "https://api.acme.com" });
+  assert.doesNotMatch(meta.nextHumanAction, /advertised endpoints/i);
 });

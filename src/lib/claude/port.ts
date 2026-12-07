@@ -18,6 +18,8 @@ export interface LlmCall {
   nativeFetch?: { maxUses: number; allowedDomains?: string[] };
   /** Strict JSON output. Cannot be combined with server tools (documented API conflict). */
   jsonSchema?: Record<string, unknown>;
+  /** Thinking depth. Thinking tokens count against maxTokens, so extraction calls keep it low. */
+  effort?: "low" | "medium" | "high";
   /** Per-call timeout; still clipped to the remaining run deadline. Defaults to the run's call timeout. */
   timeoutMs?: number;
 }
@@ -60,7 +62,7 @@ export class GovernedLlm implements LlmPort {
       messages: [{ role: "user", content: c.user }],
       ...(tools.length ? { tools } : {}),
       ...(c.requireSearch && c.webSearch ? { tool_choice: { type: "tool", name: "web_search" } } : {}),
-      ...(c.jsonSchema ? { output_config: { format: { type: "json_schema", schema: c.jsonSchema } } } : {}),
+      ...(c.jsonSchema || c.effort ? { output_config: { ...(c.jsonSchema ? { format: { type: "json_schema", schema: c.jsonSchema } } : {}), ...(c.effort ? { effort: c.effort } : {}) } } : {}),
     };
     const plan = { searchUses: c.webSearch ? Math.min(c.webSearch.maxUses, L.maxSearchesPerCall) : 0, fetchUses: c.nativeFetch ? Math.min(c.nativeFetch.maxUses, L.maxNativeFetches) : 0, maxContentTokens: 15_000 };
 

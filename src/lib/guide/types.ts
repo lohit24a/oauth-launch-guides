@@ -1,14 +1,14 @@
 // The verdict-first guide data contract consumed by Phase 2D. Every value traces to ledger claim ids; nothing here is an
 // independent narrative fact. Plain JSON: no HTML, no rendering concerns.
 import { z } from "zod";
-import { ClaimSchema, ConflictSchema, ObservationRefSchema, RejectedSchema, ROUTES } from "../evidence/ledger.ts";
+import { APPROVERS, ClaimSchema, ConflictSchema, ObservationRefSchema, RejectedSchema, ROUTES } from "../evidence/ledger.ts";
 import { ScenarioSchema } from "./scenario.ts";
 
 export const VERDICTS = ["self_service", "conditional", "approval_required", "restricted_access", "not_supported", "unknown"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export const VERDICT_NAMES: Record<Verdict, string> = { self_service: "Self-service", conditional: "Conditional", approval_required: "Approval required", restricted_access: "Restricted access", not_supported: "Not supported", unknown: "Unknown" };
 
-const Ref = z.object({ text: z.string(), claimIds: z.array(z.string()) }).strict();
+const Ref = z.object({ text: z.string(), claimIds: z.array(z.string()), approver: z.enum(APPROVERS).optional(), trigger: z.string().optional() }).strict();
 export type Ref = z.infer<typeof Ref>;
 
 export const RangeOutSchema = z.discriminatedUnion("status", [
@@ -22,6 +22,10 @@ export const RouteResultSchema = z.object({
   route: z.enum(ROUTES), verdict: z.enum(VERDICTS), verdictName: z.string(),
   reasons: z.array(z.string()),
   prerequisites: z.array(Ref), approvals: z.array(Ref), optionalGates: z.array(Ref), blockers: z.array(Ref),
+  /** Requirements that apply only under a documented condition whose applicability is not resolved. */
+  conditional: z.array(Ref),
+  /** Ordinary end-user authorization (consent), distinct from provider or administrator approval. */
+  userConsent: z.array(Ref),
   unresolved: z.array(z.object({ reason: z.string(), claimIds: z.array(z.string()) }).strict()),
   nextAction: Ref, claimIds: z.array(z.string()),
 }).strict();

@@ -94,6 +94,7 @@ export function conflictCandidates(claims: Claim[], _evaluationDate: string): Co
       if (!(ga.route === gb.route || ga.route === "any" || gb.route === "any")) continue;
       if (ga.requirement && gb.requirement && ga.requirement !== gb.requirement) continue;
       if (ga.capabilityId && gb.capabilityId && ga.capabilityId !== gb.capabilityId) continue;
+      if ((ga.trigger ?? "") !== (gb.trigger ?? "")) continue; // a conditional requirement and an unconditional statement apply differently
       if (!whenOverlap(a.conditions?.when, b.conditions?.when)) continue;
       const ap = norm(a.conditions?.appliesTo), bp = norm(b.conditions?.appliesTo);
       if (ap && bp && ap !== bp) continue;

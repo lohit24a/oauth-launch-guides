@@ -158,3 +158,55 @@ Total about $0.0246 of the $0.40 allowance (baseline $0.1935 captured 2026-12-06
 - Manual check (`sample-checks/lichess-2026-12-06.md`, one application): 3 validated critical claims, 2 correct and 1 partly overstated (a User-Agent header "must" versus "may be rejected"; the AI check passed it); 1 critical rejection judged correct; 0 confident route verdicts issued, so verdict accuracy is not demonstrated; 1 possible unnecessary Unknown (own test route: no approval statement in the retained passages). Human review of the sample is pending.
 - Phase 2A packet weaknesses confirmed in code and covered by fixtures, not reproduced in the final live ledger: an approval component credited by a finding that does not mention approval, an OIDC finding citing the RFC 8414 probe, and `Last-Modified` stored as the source date (the ledger keeps it as `lastModifiedHeader`, never as a publication date).
 - Not done: Gmail live research and curated authoring (Phase 3), Slack/GitHub human experiments, Phase 2D UI/API/streaming, Supabase persistence, share-link storage. Gmail guide behaviour is verified only on a fixture packet with a scripted AI check.
+
+---
+
+## 2026-12-07 — Phase 2D: working application, persistence and sharing
+
+Recorded 2026-12-07 16:40 IST. Nothing was committed, pushed or deployed. The master document was not edited; the v1.4.1 copy stays untracked. Composio stayed disabled. The database migration `supabase/migrations/20261207000000_guide_snapshots.sql` was applied by the user; Claude used the Supabase MCP for read-only checks only.
+
+### Implemented
+- Conditional gates: optional `trigger` and `approver` on gate facts; the AI support check judges the claimed obligation (unconditional, only if, optional) against the quote alone; scenario evaluation enforces a gate only when its documented condition applies and keeps unresolved conditions as "applies only if". No keyword classification. Known effort and wait ranges are kept when a route verdict is Unknown. Lichess correction appended to `sample-checks/lichess-2026-12-06.md` (the source does say MUST; the recorded excerpt was the defect).
+- One server entry point `generate()` (`src/lib/app/`): alias catalog, input gate, deployment-wide reservation, research, evidence ledger, deterministic guide, publish guard, frozen snapshot, then `complete`. One spend guard per request with 3 calls and $0.10 held back for validation.
+- `POST /api/generate` NDJSON stream with heartbeat and exactly one terminal event; client marks a stream without one as interrupted. Pages: `/`, `/g/[shareId]`, `/guides/[slug]`; security headers and noindex.
+- Persistence (`src/lib/persist/`): immutable snapshots with a precomputed guide per supported scenario, 128-bit share ids, content hash checked on read; rate, concurrency and spend reservation through two database functions.
+- Curated loader and alias catalog (`src/lib/curated/`); the library ships empty.
+
+### Corrections from the live runs (each with a failing test first)
+- Run 1 produced no OAuth facts: the crawl followed translated copies of one page and matched "api" inside "zapier", so `api/v1/authorization.md` was linked but never read. Link ranking now matches whole path words, favours authorization pages, skips translated and sign-in copies, and links found by search are followed before the first assessment.
+- Field assessment replies were cut off: Haiku 5.5 thinks by default and its thinking counts against `max_tokens`. Assessment now requests `effort: "low"` (output 3,845 to about 1,600 tokens on the same input); a cut-off reply keeps its complete fields and marks the rest `truncated_output`.
+- A documented reference page on another site (developer.mozilla.org) was probed as an authorization endpoint. Documented URLs on other hosts are now probed only when they are endpoints by construction; a provider's separate sign-in domain with an OAuth path stays supported.
+- Probe wording overstated responses ("real client registration is required", "if approved", "console reachable" for a JavaScript shell). Wording now states only the status and what was shown.
+- Quotes of Markdown sources failed when a link sat inside the quoted sentence; quote matching reads `[text](url)` as its text. Markdown links no longer keep a closing backtick. Unresolved results are worded for the reader and name the best official page to check. Guide page overflowed at 390 px; long text now wraps.
+
+### Live verification (local production build, real database)
+- Database: publishable key denied for every read, write and function call (401/42501); secret key cannot update or delete snapshots or touch the limit tables (403); the four saved rows are unchanged.
+- Limits (no spend, random visitor hashes): hourly limit 3 including a 6-request parallel burst (1 allowed, 5 refused); concurrency 2 with 8 parallel requests (2 allowed); finalize once; malformed key refused; two unfinalized reservations kept $1.00 held after expiry until reconciled. A 4th web request in the hour was refused `visitor_hour_limit` with no model call.
+- Private destinations: 127.0.0.1, 169.254.169.254, [::1], 10.0.0.5 and file: rejected by the input gate with no reservation; a public redirector to http://127.0.0.1/ refused (`scheme_downgrade`, not followed); 127.0.0.1.nip.io refused at connection time (`address_not_allowed`). Neither made a model call.
+- Sharing: reload byte-identical across requests and two server processes; unsupported scenario values show the unsupported state; unknown share id 404; opening a share makes no model call.
+- On user instruction, the website-URL run and the two private-address runs used a second local server with a temporary visitor secret, i.e. a separate per-visitor bucket. Global spend, daily and concurrency limits still applied.
+
+### Measured runs (Haiku 5.5, estimated cost from the spend guard)
+| Run | Input | Research | Evidence | Total | Calls | Searches | HTTP | Tokens in/out | Est. cost | Saved |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Todoist | 58.4 s | 17.8 s | 76.9 s | 8 | 7 | 24 | 152,216 / 11,804 | $0.0911 | yes, 0.45 s |
+| 2 | Todoist | 61.3 s | 16.9 s | 80.1 s | 9 | 8 | 33 | 164,218 / 11,905 | $0.1024 | yes, 0.74 s |
+| 3 | Todoist | 53.2 s | 24.6 s | 79.0 s | 10 | 7 | 31 | 179,737 / 12,795 | $0.0944 | yes, 0.47 s |
+| 4 | https://www.todoist.com | 57.8 s | 27.6 s | 87.0 s | 10 | 6 | 35 | 198,005 / 15,018 | $0.0873 | yes, 0.50 s |
+| 5, 6 | private redirect, nip.io | <1 s | none | 0.9 s, 0.5 s | 0 | 0 | 1 | 0 | $0 | no guide |
+
+Phase 2D estimated spend: about $0.39 of the $1.00 allowance (four runs $0.375 counted by the database, one Lichess support check $0.0004, four single assessment diagnostics $0.013). Estimates, not billing.
+
+### Customer usefulness (actual, not acceptable for a launch decision yet)
+- Every saved Todoist guide has Unknown verdicts for testing and public launch; no approval requirement or explicit no-approval statement was established, so "Who has to say yes" says nothing was established.
+- Scope coverage is minimal: run 3 mapped 1 of 6 scopes on the authorization page; run 4 mapped none (4 scope claims were rejected because their quotes did not contain the scope name). Live guides therefore offer no capability choice, so live scenario variants were not exercised (only the default variant exists; variants are covered by deterministic tests).
+- Next actions are generic ("check the provider's official documentation ... before relying on this route"); hands-on effort, wait time and cost are unknown.
+- Evidence accuracy (manual check against the live page, run 3): all 5 non-identity quotes were found and paraphrased faithfully. Weaknesses: run 4 counts "a personal API token for working through examples" as a test-route availability fact, which overstates it (a personal token is not an OAuth test route); duplicate identity claims and one mid-word identity quote; runs 1-3 are frozen with the old probe wording.
+- Lichess: the revised support-check wording was not re-checked live.
+
+### Verification
+- Root 240 tests, Phase 1 125 tests, all three typechecks with no diagnostics, `next build` succeeds, audit 9/9 (424 files including the built client bundle, 0 secret matches). No lint tool is configured.
+- Manual walkthrough in Chrome (desktop) and a headless 390 px phone emulation: search, Google disambiguation, rate-limit refusal message, share page, keyboard opening of evidence, no console errors except a missing favicon (404).
+
+### Phase 2 completion
+Recorded 2026-12-07 IST. The user accepted Phase 2D as technically complete. The customer-usefulness condition (an actionable guide from a live search) is NOT met and carries into Phase 3 with the accuracy limitations above. The master document is committed as Repository Edition v1.4.1. Live generation is switched off in the database (`generation_limits.enabled = false`, set by the user). Nothing was deployed.
