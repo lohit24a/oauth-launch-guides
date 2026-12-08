@@ -59,12 +59,13 @@ test("search to share: real stage activity, one shared allowance, and completion
 
 test("research that keeps wanting more rounds cannot consume the validation allowance", async () => {
   await withSite(async (site) => {
-    const model = pipelineModel(site, { unresolvedForever: true });
-    const { deps } = testDeps(site, model, { researchLimits: { claude: { maxCalls: 3 } } });
+    // one finding, so there is something for normalization to read
+    const model = pipelineModel(site, { unresolvedForever: true, oneFinding: true });
+    const { deps } = testDeps(site, model, { researchLimits: { claude: { maxCalls: 4 } } });
     const { terminal } = await run("Lichessish", deps);
     is(terminal, "complete");
     const purposes = model.calls.map((c) => c.purpose);
-    assert.ok(purposes.filter((p) => p !== "normalization" && p !== "semantic_check").length <= 3);
+    assert.ok(purposes.filter((p) => p !== "normalization" && p !== "semantic_check").length <= 4);
     assert.ok(purposes.includes("normalization") || purposes.includes("semantic_check"), "validation still ran");
   });
 });

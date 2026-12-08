@@ -4,16 +4,16 @@
 import { createHash } from "node:crypto";
 import { normalizeQuoteText } from "./text.ts";
 import { extractMaterialNumbers, numKey, quoteKeySet } from "./numbers.ts";
-import { assertedBy, unparsedRequirement, CandidateSchema, GATE_TOPIC_KINDS, componentIds, type Candidate, type Claim, type GateFact, type Label, type ObservationRef, type Rejected } from "./ledger.ts";
+import { assertedBy, rejectionRefs, unparsedRequirement, CandidateSchema, GATE_TOPIC_KINDS, componentIds, type Candidate, type Claim, type GateFact, type Label, type ObservationRef, type Rejected } from "./ledger.ts";
 import { refFromProbe, renderObservationText } from "./observations.ts";
 import type { ResearchPacket } from "../research/types.ts";
 
-export interface SourceInfo { id: string; text: string; class: "official" | "third-party" | "unverified"; retrievedAt: string }
+export interface SourceInfo { id: string; text: string; class: "official" | "third-party" | "unverified"; retrievedAt: string; url?: string }
 export interface ValidationContext { sources: Map<string, SourceInfo>; observations: Map<string, ObservationRef>; evaluationDate: string }
 
 export function contextFromPacket(packet: ResearchPacket, humanRefs: ObservationRef[], evaluationDate: string): ValidationContext {
   const sources = new Map<string, SourceInfo>();
-  for (const s of packet.sources) if (s.httpStatus === 200 && s.text.length > 0) sources.set(s.id, { id: s.id, text: s.text, class: s.classification.class, retrievedAt: s.retrievedAt });
+  for (const s of packet.sources) if (s.httpStatus === 200 && s.text.length > 0) sources.set(s.id, { id: s.id, text: s.text, class: s.classification.class, retrievedAt: s.retrievedAt, url: s.finalUrl });
   const observations = new Map<string, ObservationRef>();
   for (const o of packet.observations) observations.set(o.id, refFromProbe(o));
   for (const h of humanRefs) observations.set(h.id, h);
@@ -83,7 +83,7 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
     const key = typeof guess?.key === "string" ? guess.key : "(unknown)";
     const textGuess = typeof guess?.text === "string" ? guess.text.slice(0, 300) : "";
     const reject = (layer: 1 | 2 | 3 | 4, reasons: string[], c?: Candidate) => {
-      rejected.push({ key, text: c ? c.text.slice(0, 300) : textGuess, ...(c ? { field: c.field, topic: c.topic } : {}), ...(c ? assertedBy(c) : {}), ...(c ? { critical: isCritical({ gate: c.gate, text: c.text, quotes: c.evidence.flatMap((e) => (e.kind === "source" ? [e.quote] : [])) }) } : unparsedRequirement(item)), layer, reasons });
+      rejected.push({ key, text: c ? c.text.slice(0, 300) : textGuess, ...(c ? { field: c.field, topic: c.topic } : {}), ...(c ? assertedBy(c) : {}), ...(c ? rejectionRefs(c) : {}), ...(c ? { critical: isCritical({ gate: c.gate, text: c.text, quotes: c.evidence.flatMap((e) => (e.kind === "source" ? [e.quote] : [])) }) || DECISION_COMPONENTS.has(c.component ?? "") } : unparsedRequirement(item)), layer, reasons });
     };
 
     // ---- layer 1: typed schema ----

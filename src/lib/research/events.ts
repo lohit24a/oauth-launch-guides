@@ -7,7 +7,7 @@ export type EventKind =
   | "lookup_started" | "lookup_finished" | "lookup_skipped"
   | "source_retrieved" | "source_failed" | "source_deduplicated"
   | "probe_selected" | "probe_observed" | "probe_skipped"
-  | "field_assessed" | "gap_identified"
+  | "field_assessed" | "gap_identified" | "citation_rejected" | "docs_host_designated"
   | "round_started" | "round_finished" | "round_skipped"
   | "limit_reached" | "cancelled" | "deadline" | "failure" | "run_finished"
   | "ledger_started" | "normalization_finished" | "claim_rejected" | "semantic_check_finished" | "ledger_finished" | "guide_built";

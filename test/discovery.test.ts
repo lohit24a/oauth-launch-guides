@@ -19,12 +19,12 @@ const dev = "https://developer.acme.com";
 
 test("link ranking: an authorization page outranks look-alike words and translated copies", () => {
   const picked = rankLinks([
-    `${www}/integrations/apps/zapier`, `${www}/es/integrations/apps/zapier`, `${www}/de/integrations/apps/zapier`,
-    `${www}/fr/integrations/apps/zapier`, `${www}/da/integrations/apps/zapier`, `${www}/pt-br/integrations/apps/zapier`,
+    `${www}/help/apps/zapier`, `${www}/es/help/apps/zapier`, `${www}/de/help/apps/zapier`,
+    `${www}/fr/help/apps/zapier`, `${www}/da/help/apps/zapier`, `${www}/pt-br/help/apps/zapier`,
     `${dev}/api/v1/introduction.md`, `${dev}/api/v1/authorization.md`,
   ], [], 6);
   assert.equal(picked[0], `${dev}/api/v1/authorization.md`);
-  assert.deepEqual(picked.filter((u) => u.includes("zapier")), [`${www}/integrations/apps/zapier`], "one copy, the untranslated one");
+  assert.deepEqual(picked.filter((u) => u.includes("zapier")), [`${www}/help/apps/zapier`], "one copy, the untranslated one");
 });
 
 test("link ranking: a translation of an already retrieved page is not requested again", () => {
@@ -97,7 +97,7 @@ test("link ranking: certification, terms, specification and introduction pages a
 });
 
 test("link ranking: one directory cannot take every slot", () => {
-  const picked = rankLinks(Array.from({ length: 8 }, (_, i) => `${www}/integrations/apps/app${i}`), [], 6);
+  const picked = rankLinks(Array.from({ length: 8 }, (_, i) => `${www}/developers/apps/app${i}`), [], 6);
   assert.equal(picked.length, 3);
 });
 
@@ -163,4 +163,11 @@ test("documentation retrieval leaves room on each host for the safety probes", a
     const probe = packet.observations.find((o) => o.kind === "authorize-dummy");
     assert.ok(probe && typeof probe.status === "number", `the authorization probe ran (${probe?.status})`);
   } finally { await site.close(); }
+});
+
+test("link ranking: a three-letter locale copy is one page with its untranslated original; path words are not locales", () => {
+  assert.deepEqual(rankLinks([`${www}/fil/docs/oauth`, `${www}/docs/oauth`], [], 6), [`${www}/docs/oauth`]);
+  assert.deepEqual(rankLinks([`${www}/fil/docs/oauth`], [`${www}/docs/oauth`], 6), [], "the original was already read");
+  assert.deepEqual(rankLinks([`${www}/api/oauth`, `${www}/oauth`], [], 6).sort(), [`${www}/api/oauth`, `${www}/oauth`].sort());
+  assert.deepEqual(rankLinks([`${www}/fil/docs/oauth`], [], 6), [`${www}/fil/docs/oauth`], "without an original it cannot be called a copy");
 });

@@ -106,7 +106,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
 
     // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
     if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
-    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})`, ...(opts.authored ? { effort: "high" as const, maxTokens: 8000 } : {}) });
+    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
     const applied = applySemantic(claims, report);
     rejected.push(...applied.rejected);
     const rc = resolveConflicts(applied.claims, pairs, report);
@@ -124,6 +124,13 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
       const reason = prior?.gap?.reason ?? "no_validated_evidence";
       gapCands.push({ key: `gap:${f.field}:${c.id}`, field: f.field, topic: "unknown_gap", text: `Not established by validated evidence: ${FIELD_SPECS[f.field].components.find((x) => x.id === c.id)!.label}.`, evidence: [], component: c.id, gap: `${reason}${prior?.gap?.detail ? ` — ${prior.gap.detail}` : ""}`.slice(0, 280), origin: "code_gap" });
     }
+    // a field that was not assessed or processed in full stays visibly incomplete, whatever other evidence covers
+    for (const f of packet.fields) {
+      const why = f.gap?.reason.startsWith("assessment_unavailable") ? `${f.gap.reason} — ${f.gap.detail}`
+        : norm.unprocessed?.includes(f.field) ? "assessment_unavailable:claim_limit — More was found for this field than could be processed." : null;
+      if (!why || gapCands.some((g) => g.field === f.field && g.gap!.startsWith("assessment_unavailable"))) continue;
+      gapCands.push({ key: `gap:${f.field}:assessment`, field: f.field, topic: "unknown_gap", text: `Part of this was not assessed: ${f.title}.`, evidence: [], gap: why.slice(0, 280), origin: "code_gap" });
+    }
     claims = [...claims, ...validateCandidates(gapCands, ctx).claims];
   }
 
@@ -134,7 +141,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     schemaVersion: 1,
     ledgerId: `L-${createHash("sha256").update(JSON.stringify([packet.runId, opts.evaluationDate, claims.map((c) => c.id)])).digest("hex").slice(0, 10)}`,
     packetRunId: packet.runId, packetStatus: packet.status, builtAt: now.toISOString(), builtAtIst: istTimestamp(now), evaluationDate: opts.evaluationDate,
-    identity: { status: id.status, ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), ...(id.homepageUrl ? { homepageUrl: id.homepageUrl } : {}), ...(id.entityKey ? { entityKey: id.entityKey } : {}), officialHosts: id.officialHosts, candidates: id.candidates.map((c) => c.name) },
+    identity: { status: id.status, ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), ...(id.homepageUrl ? { homepageUrl: id.homepageUrl } : {}), ...(id.entityKey ? { entityKey: id.entityKey } : {}), officialHosts: id.officialHosts, candidates: id.candidates.map((c) => c.name), ...(id.assumptions.length ? { assumptions: id.assumptions } : {}) },
     claims, rejected, conflicts, sourceRefs, observationRefs, fields,
     lookups: { composio: packet.structured.composio },
     pipeline: {

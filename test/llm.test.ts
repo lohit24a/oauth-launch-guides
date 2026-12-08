@@ -13,7 +13,7 @@ function build(send: (p: PaidParams, ctl: CallControl) => Promise<PaidMessage>, 
   const l = defaultLimits();
   l.deadlineHardMs = opts.hardMs ?? 5000;
   const gov = new RunGovernor(l, { signal: opts.signal });
-  const guard = new BudgetGuard(0.5, opts.guardLimits ?? { maxRequests: 12, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 5000, maxPromptTokens: 60000 });
+  const guard = new BudgetGuard(0.5, opts.guardLimits ?? { maxRequests: 12, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 6000, maxPromptTokens: 60000 });
   const paid = new PaidClient("test-key", guard, undefined, { countTokens: async () => 2000, send });
   return { llm: new GovernedLlm(paid, gov), gov, guard };
 }
@@ -46,7 +46,7 @@ test("tool configuration: search is domain-restricted, only the haiku model is u
   assert.ok(seen);
   const p = seen as PaidParams;
   assert.equal(p.model, "claude-haiku-5-5");
-  assert.ok(p.max_tokens <= 5000, "max_tokens is clipped to the run limit");
+  assert.ok(p.max_tokens <= 6000, "max_tokens is clipped to the run limit");
   const tools = p.tools as Array<Record<string, unknown>>;
   assert.equal(tools.length, 1);
   assert.equal(tools[0]!["name"], "web_search");
@@ -77,7 +77,7 @@ test("structured output and server tools in one request are refused client-side 
 
 test("per-run call and search caps are enforced and counted as refusals", async () => {
   let sent = 0;
-  const { llm, gov } = build(async () => { sent++; return msg(); }, { guardLimits: { maxRequests: 1, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 5000, maxPromptTokens: 60000 } });
+  const { llm, gov } = build(async () => { sent++; return msg(); }, { guardLimits: { maxRequests: 1, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 6000, maxPromptTokens: 60000 } });
   assert.equal((await llm.call({ purpose: "a", system: "s", user: "u", maxTokens: 500 })).ok, true);
   const second = await llm.call({ purpose: "b", system: "s", user: "u", maxTokens: 500 });
   assert.equal(second.ok, false);

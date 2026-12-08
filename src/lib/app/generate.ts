@@ -21,6 +21,7 @@ import { RUN_PLAN, STAGE_DEFAULTS, continuationLimits, defaultLimits, type RunLi
 import { runResearch } from "../research/run.ts";
 import type { ResearchPacket } from "../research/types.ts";
 import type { NoGuideCategory, Stage, StreamLine, TerminalLine } from "./protocol.ts";
+import type { TraceFactory } from "./trace.ts";
 
 type Section<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] };
 
@@ -40,6 +41,8 @@ export interface GenerateDeps {
   now?: () => Date;
   requestCutoffMs?: number;
   persistMs?: number;
+  /** Local diagnosis only (see trace.ts). */
+  trace?: TraceFactory;
 }
 
 const NO_GUIDE: Record<NoGuideCategory, string> = {
@@ -107,6 +110,8 @@ export async function generate(input: { query: string; visitor: string }, deps: 
   const runId = `web-${now().getTime().toString(36)}-${newShareId().slice(0, 6)}`;
   const guard = new BudgetGuard(RUN_PLAN.totalUsd, { maxRequests: RUN_PLAN.totalCalls, maxSearchUses: RUN_PLAN.totalSearches, maxFetchUses: RUN_PLAN.totalFetches, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: STAGE_DEFAULTS.maxTokens, maxPromptTokens: 60_000 }, { runId, ...(deps.spend ?? {}) });
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(cutoffMs)]);
+  const trace = deps.trace?.(runId);
+  const model = (g: RunGovernor): LlmPort => (trace ? trace.wrap(deps.llm(g, guard)) : deps.llm(g, guard));
   let status: "completed" | "failed" | "cancelled" = "failed";
   const cancelled = () => { status = "cancelled"; return end({ type: "cancelled", message: "The research run was cancelled. Nothing was saved." }); };
   try {
@@ -115,11 +120,12 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     const over = deps.researchLimits ?? {};
     const packet = await runResearch(query, {
       runId, secrets, signal: requestSignal, ...(deps.http ? { http: deps.http } : {}),
-      llm: (gov) => deps.llm(gov, guard),
+      llm: model,
       limits: { ...over, deadlineTargetMs: over.deadlineTargetMs ?? RUN_PLAN.researchTargetMs, deadlineHardMs: over.deadlineHardMs ?? RUN_PLAN.researchHardMs, claude: { maxCalls: RUN_PLAN.totalCalls - RUN_PLAN.ledgerCalls, ...over.claude } },
       onEvent: (e) => activity("research", e.kind, e.message),
     });
     guard.setHold({ usd: 0, requests: 0 });
+    trace?.save("packet", packet);
     if (signal.aborted) return cancelled();
 
     if (packet.identity.status === "ambiguous") {
@@ -137,7 +143,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     const stage = { ...STAGE_DEFAULTS, cutoffMs: cutoffMs - persistMs };
     const limits = continuationLimits(defaultLimits(), { elapsedMs: evidenceStart, claudeCalls: packet.metrics.claude.calls }, stage);
     const gov = new RunGovernor(limits, { signal: requestSignal });
-    const llm = new CappedLlm(deps.llm(gov, guard), limits.claude.maxCalls);
+    const llm = new CappedLlm(model(gov), limits.claude.maxCalls);
     const evaluationDate = new Date(now().getTime() + 5.5 * 3600_000).toISOString().slice(0, 10); // IST calendar date
     const events = new EventSink({ secrets, onEvent: (e) => activity("evidence", e.kind, e.message) });
     activity("evidence", "validation_started", "Checking every finding against the retrieved text before it can affect the guide");
@@ -145,6 +151,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     try {
       ledger = await buildLedger(packet, { llm, evaluationDate, ...(deps.human ? { human: deps.human } : {}), events, clock: gov, stage });
     } finally { gov.dispose(); }
+    trace?.save("ledger", ledger);
     if (signal.aborted) return cancelled();
 
     // ---- 5. deterministic guide, publish guard, frozen snapshot ----

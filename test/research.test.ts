@@ -210,3 +210,34 @@ test("hostile retrieved content cannot cause extra requests or tool use", async 
     assert.equal(r.packet.identity.status, "resolved");
   } finally { await r.done(); }
 });
+
+test("documentation the provider redirects to on another host becomes official under that path; one redirect does not", async () => {
+  const docs = "docs.lichessishapi.test";
+  const setup = (twice: boolean) => (s: Site) => {
+    s.set(HOST, "/docs/reference", { location: s.url(docs, "/api/reference") });
+    if (twice) s.set(HOST, "/docs/oauth-guide", { location: s.url(docs, "/api/oauth") });
+    s.set(docs, "/api/reference", { body: "<html><head><title>API reference</title></head><body><p>Lichessish API reference: apps must register a redirect URL.</p></body></html>" });
+    s.set(docs, "/api/oauth", { body: "<html><head><title>OAuth</title></head><body><p>Lichessish OAuth guide for the API.</p></body></html>" });
+  };
+  const urls = (s: Site, twice: boolean) => [s.url(HOST, "/docs/oauth"), s.url(HOST, "/docs/review"), s.url(HOST, "/docs/reference"), ...(twice ? [s.url(HOST, "/docs/oauth-guide")] : [])];
+  for (const twice of [true, false]) {
+    const site = await startSite();
+    buildProvider(site);
+    setup(twice)(site);
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: urls(site, twice) }));
+    try {
+      const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+      const docsSources = p.sources.filter((x) => new URL(x.finalUrl).hostname === docs);
+      assert.ok(docsSources.length >= 1, "the redirected pages were retained");
+      if (twice) {
+        assert.ok(p.identity.officialPathPrefixes.some((x) => x.host === docs && x.prefix === "/api"));
+        assert.ok(docsSources.every((x) => x.classification.class === "official" && x.classification.basis === "designated_documentation_path"));
+        assert.ok(p.identity.assumptions.some((a) => a.includes(`${docs}/api`) && /redirect there/.test(a)));
+        assert.ok(p.events.some((e) => e.kind === "docs_host_designated"));
+      } else {
+        assert.ok(!p.identity.officialPathPrefixes.some((x) => x.host === docs));
+        assert.ok(docsSources.every((x) => x.classification.class === "unverified"), "a single redirect proves navigation, not authority");
+      }
+    } finally { await site.close(); }
+  }
+});

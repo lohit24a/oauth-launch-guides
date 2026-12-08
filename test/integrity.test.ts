@@ -12,7 +12,7 @@ import type { Claim } from "../src/lib/evidence/ledger.ts";
 import { FakeLlm, reply } from "./helpers/llm.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
 import { mkLedger } from "./helpers/ledger.ts";
-import { gate, mc } from "./helpers/model.ts";
+import { asCited, gate, mc } from "./helpers/model.ts";
 import { SRC, makePacket, mkSource, unresolvedField } from "./helpers/packet.ts";
 
 beforeEach(() => resetClaimIds());
@@ -45,7 +45,7 @@ test("registration evidence about another product cannot establish the route", a
   ];
   const prompts: string[] = [];
   const llm = new FakeLlm((c) => {
-    if (c.purpose === "normalization") return reply({ text: JSON.stringify({ claims }) });
+    if (c.purpose === "normalization") return reply({ text: JSON.stringify({ claims: asCited(c.user, claims) }) });
     prompts.push(`${c.system}\n${c.user}`);
     // a checker can only judge product applicability if it is told which product is being assessed
     const told = /APPLICATION UNDER ASSESSMENT: Acme\b/.test(c.user);
@@ -84,13 +84,13 @@ test("requirement fields that were never assessed block a positive verdict inste
   assert.deepEqual(verdicts([cut("registration", "alternative_mechanisms")]), ["unknown", "unknown"]);
   assert.deepEqual(verdicts([cut("time", "effort_range")]), ["self_service", "self_service"], "a field that carries no requirement does not block");
   const g = own([credential(), exemption(), cut("testing", "test_blockers")]);
-  assert.match(g.routes[0]!.nextAction.text, /setup requirements were not assessed/i);
+  assert.match(g.routes[0]!.nextAction.text, /setup requirements were not fully assessed/i);
 });
 
 // ---- prerequisites are not lost: normalization ----
 test("a requirement beyond the claim limit is kept ahead of descriptive claims", async () => {
   const many = Array.from({ length: 14 }, (_, i) => mc({ key: `d${i}` }));
-  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ claims: [...many, mc({ key: "late", topic: "gate", gate: gate({ kind: "prerequisite", route: "any", requirement: "redirect_url" }) })] }) }));
+  const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ claims: asCited(c.user, [...many, mc({ key: "late", topic: "gate", gate: gate({ kind: "prerequisite", route: "any", requirement: "redirect_url" }) })]) }) }));
   const packet = makePacket();
   const r = await normalizePacket(packet, contextFromPacket(packet, [], "2026-12-08"), llm, { timeoutMs: 1000 });
   assert.equal(r.candidates.length, 12);

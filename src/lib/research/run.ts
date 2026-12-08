@@ -5,7 +5,8 @@ import type { LaneRules } from "../net/policy.ts";
 import type { TransportDeps } from "../net/transport.ts";
 import type { LlmPort } from "../claude/port.ts";
 import { SourceStore } from "../sources/store.ts";
-import { classifySource } from "../sources/classify.ts";
+import { classifySource, isSharedPlatformHost } from "../sources/classify.ts";
+import { designatedDocHosts } from "../sources/designation.ts";
 import { lookupComposio, type ComposioLookup, type ComposioOptions } from "../composio/metadata.ts";
 import { advertisedCandidates, documentedCandidates, standardOriginCandidates } from "../probes/derive.ts";
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
@@ -52,8 +53,16 @@ const QUERY: Partial<Record<FieldId, string>> = {
 };
 const POLICY_TOPIC = "developer changelog and policy changes with effective dates";
 const PROBE_SLOTS = 1; // three crowded out a Todoist approval page in a live run
+/** Documentation hosts outside the verified domain that the provider may designate in one run. */
+const MAX_DESIGNATED_HOSTS = 2;
 const SPEC_TOPIC = "the published OpenAPI specification or official documentation source of the API";
 const CONSEQUENTIAL = new Set<FieldId>(["production", "capabilities", "managed_oauth", "cost", "time"]);
+/** A setup field whose assessment was cut off can hide a requirement, so it is researched first. */
+const SETUP_FIELDS: FieldId[] = ["testing", "registration", "production"];
+export function roundTargets(fields: ReadonlyMap<FieldId, FieldAssessment>): FieldId[] {
+  const cut = SETUP_FIELDS.filter((f) => fields.get(f)?.gap?.reason.startsWith("assessment_unavailable"));
+  return [...new Set([...cut, ...PRIORITY.filter((f) => fields.get(f)?.status !== "supported")])].slice(0, 3);
+}
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0);
 
 export async function runResearch(raw: string, opts: ResearchOptions): Promise<ResearchPacket> {
@@ -122,6 +131,19 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
     if (String(obs.status).includes("limit_")) events.emit("limit_reached", `Limit reached during probe ${obs.id}`, { limit: String(obs.status) });
   };
   const ranUrls = () => new Set(observations.map((o) => o.target.replace(/\?.*$/, "")));
+  /** Documentation the provider itself redirects to on another host becomes official under that path (designation.ts). */
+  const designate = () => {
+    const id = state.identity;
+    const already = new Set(id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host));
+    const room = Math.max(0, MAX_DESIGNATED_HOSTS - already.size);
+    const found = designatedDocHosts(store.all(), scopeOf(id)).filter((d) => !already.has(d.host)).slice(0, room);
+    for (const d of found) {
+      for (const prefix of d.prefixes) id.officialPathPrefixes.push({ host: d.host, prefix });
+      id.assumptions.push(`Documentation under ${d.prefixes.map((p) => `${d.host}${p === "/" ? "" : p}`).join(", ")} is treated as official: the provider's own documentation addresses ${d.via.slice(0, 2).join(" and ")} redirect there.`);
+      events.emit("docs_host_designated", `Documentation on ${d.host} is treated as official: ${d.via.length} of the provider's own documentation addresses redirect there`, { host: d.host, via: d.via.length });
+    }
+    if (found.length) store.setScope(scopeOf(id));
+  };
 
   try {
     events.emit("run_started", "Research run started", { input_kind: "pending" });
@@ -166,6 +188,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       await Promise.allSettled(tasks);
       // pages that search found are only now available: follow their links before probing and assessing
       if (!gov.abortReason()) await crawlOfficial(state, "crawl-after-search");
+      designate();
       reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
       const ownHost = (u: URL) => classifySource(u, scopeOf(state.identity)).class === "official";
       // ---- 4. stage 2: dependent probes (the model selects from a code-built catalog) ----
@@ -194,6 +217,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         const base = first ? baseFields(state.identity, composio, official.filter((s) => s.classification.class === "official")) : [];
         const a = await assessFields({ identity: state.identity, sources: official, observations, fields: ids }, llm);
         if (!a.llmOk) { state.failures.push({ stage: "assessment", code: "assessment_unavailable", message: "the assessment call did not complete" }); events.emit("failure", "Field assessment did not complete; affected fields stay unresolved", { stage: "assessment" }); }
+        for (const i of a.citationIssues ?? []) events.emit("citation_rejected", `${FIELD_SPECS[i.field].title}: a cited passage could not be matched to the text shown (${i.reason})`, { field: i.field, reason: i.reason });
         for (const f of [...base, ...a.fields]) {
           const prev = fields.get(f.field);
           fields.set(f.field, prev ? mergeField(prev, f) : f);
@@ -209,7 +233,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         const maxRounds = limits.rounds.targeted + limits.rounds.gap;
         for (let n = 1; n <= maxRounds; n++) {
           if (announceAbort()) break;
-          const targets = PRIORITY.filter((f) => fields.get(f)?.status !== "supported").slice(0, 3);
+          const targets = roundTargets(fields);
           if (targets.length === 0) break; // adequate: stop early
           const kind = n === 1 ? "targeted" : "gap";
           const est = Math.max(25_000, 2 * median(callMs) + 4_000);
@@ -223,6 +247,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
           await searchOfficial(state, topics, `round-${n}`);
           await crawlOfficial(state, `round-${n}-crawl`);
+          designate();
           const fresh = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
           reconfirmObservations(observations, officialRecords(state).map((r) => r.text));

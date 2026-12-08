@@ -16,3 +16,18 @@ export class FakeLlm implements LlmPort {
   }
 }
 export const fence = (obj: unknown) => "Result:\n```json\n" + JSON.stringify(obj) + "\n```\n";
+
+/**
+ * The passage ids a careful model would cite for `needle` from one SOURCE block of the prompt: the single passage that
+ * contains it, else the shortest run of consecutive passages whose text contains it. Empty if the prompt never showed it.
+ */
+export function cite(user: string, sourceId: string, needle: string): string[] {
+  const block = user.split(/^### SOURCE /m).find((b) => b.startsWith(`${sourceId} `)) ?? "";
+  const lines = [...block.matchAll(/^\[(P\d+\.\d+)\] (.*)$/gm)].map((m) => ({ id: m[1]!, text: m[2]!.replace(/^## /, "") }));
+  const n = (s: string) => s.replace(/\s+/g, " ").trim();
+  for (let len = 1; len <= 6; len++) for (let i = 0; i + len <= lines.length; i++) {
+    const run = lines.slice(i, i + len);
+    if (n(run.map((l) => l.text).join(" ")).includes(n(needle))) return run.map((l) => l.id);
+  }
+  return [];
+}

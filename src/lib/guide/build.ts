@@ -12,11 +12,14 @@ export interface GuideOptions { mode?: "live" | "curated"; reviewed?: boolean }
 
 interface Core { test: RouteEval; prod: RouteEval; managedRes: ReturnType<typeof managedRouteResult>; managed: ReturnType<typeof evalManaged>; timelines: Guide["timelines"]; steps: Guide["steps"] }
 
-function buildSteps(ledger: Ledger, claims: Claim[], test: RouteEval, prod: RouteEval): Guide["steps"] {
+function buildSteps(ledger: Ledger, claims: Claim[], test: RouteEval, prod: RouteEval, mode: "live" | "curated"): Guide["steps"] {
   const steps: Guide["steps"] = [];
   const add = (text: string, owner: "agent" | "human", stage: "test_ready" | "production_ready" | "any", claimIds: string[]) => { if (claimIds.length) steps.push({ order: steps.length + 1, text, owner, stage, claimIds }); };
   for (const c of claims) if (c.label === "Tested" && c.topic === "probe_result" && c.validation.outcome === "validated" && c.evidence.some((e) => e.kind === "observation" && e.relation === "response")) add(`Checked by the agent: ${c.text}`, "agent", "any", [c.id]);
-  const reg = claims.find((c) => c.field === "registration" && c.component === "registration_path" && c.validation.outcome === "validated" && c.label !== "Unknown");
+  const usable = (c: Claim) => c.validation.outcome === "validated" && c.label !== "Unknown";
+  const reg = mode === "curated"
+    ? claims.find((c) => c.field === "registration" && c.component === "registration_path" && usable(c))
+    : claims.find((c) => c.gate?.kind === "route_available" && c.gate.mechanism !== "personal_token" && c.gate.mechanism !== "api_key" && c.policy.status === "current" && usable(c));
   if (reg) add(`Register the application: ${reg.text}`, "human", "test_ready", [reg.id]);
   for (const p of test.result.prerequisites) add(`Complete before testing: ${p.text}`, "human", "test_ready", p.claimIds);
   for (const p of prod.result.prerequisites) add(`Complete before production: ${p.text}`, "human", "production_ready", p.claimIds);
@@ -33,7 +36,7 @@ function evaluate(ledger: Ledger, claims: Claim[], rejected: Rejected[], s: Scen
   const test = evalOwnRoute(ledger, claims, rejected, "own_test", s, rules);
   const prod = evalOwnRoute(ledger, claims, rejected, "own_production", s, rules);
   const managed = evalManaged(ledger, claims, s);
-  return { test, prod, managed, managedRes: managedRouteResult(ledger, managed), timelines: { test_ready: timelineFor(ledger, "test_ready", test), production_ready: timelineFor(ledger, "production_ready", prod) }, steps: buildSteps(ledger, claims, test, prod) };
+  return { test, prod, managed, managedRes: managedRouteResult(ledger, managed), timelines: { test_ready: timelineFor(ledger, "test_ready", test), production_ready: timelineFor(ledger, "production_ready", prod) }, steps: buildSteps(ledger, claims, test, prod, mode) };
 }
 
 function fingerprint(core: Core, scopes: string[]): string {
@@ -164,7 +167,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   const blockers = [...core.test.blockers, ...core.prod.blockers].sort((a, b) => b.rank - a.rank || (a.route === "own_production" ? -1 : 1));
   let biggest: Ref | null = blockers[0] ? { text: `${routeLabel(blockers[0].route)}: ${blockers[0].text}`, claimIds: blockers[0].claimIds } : null;
   if (!biggest) {
-    const gaps = [core.test, core.prod].flatMap((e) => e.unresolved.map((u) => ({ route: e.result.route, u }))).sort((a, b) => b.u.rank - a.u.rank);
+    const gaps = [core.test, core.prod].flatMap((e) => (e.material ?? e.unresolved).map((u) => ({ route: e.result.route, u }))).sort((a, b) => b.u.rank - a.u.rank);
     const firstUnknown = [core.prod, core.test].find((e) => e.result.verdict === "unknown");
     if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind)}`, claimIds: gaps[0].u.claimIds };
     else if (firstUnknown) biggest = { text: `Not established (${routeLabel(firstUnknown.result.route)}): ${humanizeReason(firstUnknown.result.reasons[0] ?? "not_established")}`, claimIds: [] };
@@ -177,7 +180,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   const questions = questionsFor(ledger, claims, rejected, s, mode);
   const depends = mode === "curated" ? byAnswerFor(ledger, claims, rejected, s, core, questions) : null;
   const caps = capabilityOptions(ledger);
-  const assumptions = [{ id: "new_app", text: "Applies to a newly registered application (default)." }];
+  const assumptions = [{ id: "new_app", text: "Applies to a newly registered application (default)." }, ...(ledger.identity.assumptions ?? []).map((text, i) => ({ id: `identity_${i + 1}`, text }))];
   for (const k of ["capability", "audience", "data"] as const) {
     const dependent = claims.some((c) => (c.conditions?.when?.[k]?.length ?? 0) > 0) || (k === "capability" && caps.length > 0);
     if (s[k] === undefined && dependent) assumptions.push({ id: `${k}_unanswered`, text: `${k === "capability" ? "Capability" : k === "audience" ? "Audience" : "Data handling"} not selected: facts that depend on it stay uncertain and results show a supported range rather than an assumed answer.` });

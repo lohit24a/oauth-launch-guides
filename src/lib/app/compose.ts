@@ -10,6 +10,7 @@ import { collectSecrets } from "../evidence/sanitize.ts";
 import { SupabaseControl, visitorKey, type GenerationControl } from "../persist/control.ts";
 import { SupabaseStore, supabaseFromEnv, type SnapshotStore } from "../persist/store.ts";
 import type { GenerateDeps } from "./generate.ts";
+import { fileTrace } from "./trace.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -44,6 +45,8 @@ export function composeGeneration(env: Env, headers: Headers): { deps: GenerateD
     curated: productionCurated(),
     human: loadHumanObservations(path.join(process.cwd(), "experiments", "phase1", "human-observations"), secrets),
     secrets,
+    // local diagnosis only: never on Vercel
+    ...(env["GENERATION_TRACE"] === "true" && !env["VERCEL"] ? { trace: fileTrace(path.join(process.cwd(), ".research-runs", "trace"), secrets) } : {}),
   };
   return { deps, visitor: visitor ?? "unconfigured", enabled };
 }

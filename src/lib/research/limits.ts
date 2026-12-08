@@ -50,10 +50,10 @@ export const STAGE_DEFAULTS: StageLimits = {
   cutoffMs: 180_000,
   buildMaxCalls: 3,
   buildUsd: 0.1,
-  normalizationTimeoutMs: 35_000,
-  semanticTimeoutMs: 25_000,
+  normalizationTimeoutMs: 45_000,
+  semanticTimeoutMs: 30_000,
   maxPromptTokens: 40_000,
-  maxTokens: 6_000,
+  maxTokens: 8_000,
 };
 
 /**
@@ -76,7 +76,7 @@ export function defaultLimits(): RunLimits {
     deadlineTargetMs: 85_000,
     deadlineHardMs: 110_000,
     http: { maxRequests: 60, maxPerHost: 15, maxConcurrent: 4, docsTimeoutMs: 15_000, probeTimeoutMs: 10_000, docsMaxBytes: 2 * 1024 * 1024, probeMaxBytes: 1024 * 1024, maxRetries: 1 },
-    claude: { model: "claude-haiku-5-5", maxCalls: 12, maxSearches: 8, maxSearchesPerCall: 3, maxNativeFetches: 1, maxTokens: 5_000, maxPromptTokens: 60_000, callTimeoutMs: 60_000 },
+    claude: { model: "claude-haiku-5-5", maxCalls: 12, maxSearches: 8, maxSearchesPerCall: 3, maxNativeFetches: 1, maxTokens: 6_000, maxPromptTokens: 60_000, callTimeoutMs: 60_000 },
     cost: { perRunUsd: 0.5, taskUsd: 2.5 },
     text: { maxCharsPerSource: 150_000, maxCharsTotal: 1_000_000, maxSources: 40, maxLinksPerRound: 6 },
     rounds: { targeted: 1, gap: 2 },

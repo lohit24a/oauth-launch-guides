@@ -38,6 +38,12 @@ export function normalizeHost(h: string): string {
   return h.toLowerCase().replace(/\.+$/, "");
 }
 
+/** Reserved documentation placeholders (RFC 2606 / RFC 6761): never a real provider host. */
+export function isPlaceholderHost(host: string): boolean {
+  const h = normalizeHost(host);
+  return /(^|\.)(example|invalid)$/.test(h) || /(^|\.)example\.(com|net|org)$/.test(h);
+}
+
 export function isSharedPlatformHost(host: string): boolean {
   const h = normalizeHost(host);
   return SHARED_EXACT.has(h) || SHARED_SUFFIX.some((s) => h.endsWith(s));
@@ -95,6 +101,12 @@ export function classifySource(url: URL, scope: IdentityScope | null): Classific
       if (normalizeHost(p.host) === host && pathUnder(url.pathname, p.prefix)) return { class: "official", basis: "verified_application_path" };
     }
     return { class: "unverified", basis: "shared_platform_outside_verified_path" };
+  }
+  // documentation the provider itself designated on another host: only under the designated path (designation.ts)
+  for (const p of scope.officialPathPrefixes) {
+    if (normalizeHost(p.host) !== host || !pathUnder(url.pathname, p.prefix)) continue;
+    if (segments(url.pathname).some((s) => USER_CONTENT_FIRST_SEGMENT.test(s))) return { class: "unverified", basis: "user_content_path_on_official_host" };
+    return { class: "official", basis: "designated_documentation_path" };
   }
   const hostOfficial = scope.officialHosts.some((h) => normalizeHost(h) === host);
   const apexOfficial = scope.officialApexes.some((apex) => { const a = normalizeHost(apex); return !isSharedPlatformHost(a) && (host === a || host.endsWith("." + a)); });

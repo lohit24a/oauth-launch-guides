@@ -2,6 +2,7 @@
 // by RFC rules from a verified origin or a documented issuer, (b) a URL that appears literally in retained
 // OFFICIAL text, or (c) an endpoint advertised by metadata whose issuer is documented/confirmed.
 import { DISCOVERY_RULES, validateUrl, type LaneRules } from "../net/policy.ts";
+import { isPlaceholderHost } from "../sources/classify.ts";
 import type { ProbeCandidate, ProbeObservation } from "../research/types.ts";
 import { buildDummyAuthorizeUrl, wellKnownFor } from "./urls.ts";
 
@@ -46,6 +47,8 @@ export function documentedCandidates(texts: OfficialText[], opts: { cap?: number
     if (seen.has(key) || out.length >= cap) return;
     const v = validateUrl(c.url, rules);
     if (!v.ok) return;
+    // a documentation placeholder (example, invalid) is never a real destination (Mastodon docs: social.example)
+    if (isPlaceholderHost(v.url.hostname)) return;
     if (opts.ownHost && !opts.ownHost(v.url) && (c.kind === "console" || !declared(before))) return;
     seen.add(key);
     out.push(c);
@@ -112,6 +115,7 @@ export function advertisedCandidates(observations: ProbeObservation[]): { candid
     }
     let base: URL;
     try { base = new URL(ep); } catch { continue; }
+    if (isPlaceholderHost(base.hostname)) { skipped.push({ operation: `authorize-dummy via ${o.target}`, reason: "placeholder_host" }); continue; }
     candidates.push({ id: `A${++n}`, kind: "authorize-dummy", url: buildDummyAuthorizeUrl(`${base.origin}${base.pathname}`), purpose: "send one authorization request with a dummy client id to the endpoint advertised by confirmed metadata", basis: "advertised-by-confirmed-metadata", issuer: typeof o.metadata?.["issuer"] === "string" ? String(o.metadata["issuer"]) : undefined, issuerStatus: "not_applicable" });
   }
   return { candidates, skipped };

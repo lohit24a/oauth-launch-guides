@@ -137,11 +137,70 @@ export type Claim = z.infer<typeof ClaimSchema>;
 
 export const RejectedSchema = z.object({
   key: z.string(), field: z.enum(FIELD_IDS).optional(), topic: z.enum(TOPICS).optional(), text: z.string(),
-  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional(), approver: z.enum(APPROVERS).optional() }).optional(),
+  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional(), approver: z.enum(APPROVERS).optional(), optional: z.boolean().optional() }).optional(),
   conditions: ConditionsSchema.optional(),
+  /** The field credit the claim sought (an access statement is a credit, not a gate). */
+  component: z.string().optional(), componentStatus: z.enum(["satisfied", "not_applicable"]).optional(),
+  /** The pages its evidence came from, so a person can be pointed to them. */
+  sourceIds: z.array(z.string()).optional(),
+  /** Its exact evidence quotes, so coverage by a validated claim can be judged on the same text. */
+  quotes: z.array(z.string()).max(3).optional(),
   critical: z.boolean(), layer: z.number().int().min(1).max(5), reasons: z.array(z.string()),
 }).strict();
 export type Rejected = z.infer<typeof RejectedSchema>;
+
+/**
+ * What each gate fact establishes when a verdict reads it: the ONE definition the normalization prompt and the support
+ * check share, so a claim is typed and judged against the same meaning.
+ */
+export const GATE_ROLES: Record<GateKind, string> = {
+  route_available: "how a developer obtains credentials for their own OAuth app on this route: creating or registering an app, or (mechanism public_client) using OAuth without registering one. A personal token or API key is not this",
+  no_approval_required: "that the named review, certification or approval (requirement) is not needed on this route; with no requirement named, that no review or approval of any kind is needed. Silence is not this",
+  prerequisite: "a condition the developer must meet on this route, such as a redirect URL to configure, a required header, a privacy policy, a domain, or adding each tester or user to an allowlist the developer manages; not how to format requests",
+  mandatory_approval: "a review or approval that someone (the approver) must give before this route can be used",
+  security_assessment: "a security assessment that must be passed before this route can be used",
+  restricted_access: "a restriction on which developers or organisations may use this route: partners only, eligibility, product access granted by the provider, or organisations only. A list of testers or users that the developer manages themselves (an allowlist they add people to) is a prerequisite, not this",
+  route_unavailable: "that this route cannot be used",
+  wait_time: "how long a review or approval takes to come back (a stated duration); never a deadline, usage cap, threshold or token lifetime",
+  effort_time: "how long the developer's own setup work takes (a stated duration)",
+  cost: "a fee that must be paid",
+  paid_tier: "a paid plan that is required",
+  scope_mapping: "which scopes a capability needs, named in the evidence",
+  managed_property: "one property of an integration platform's shared app",
+  managed_limits: "operational limits of an integration platform's shared app",
+  managed_custody: "who stores and refreshes tokens for an integration platform's shared app",
+};
+/** Field credits a verdict reads as statements that access is open (and one it must not). */
+export const ACCESS_ROLES = {
+  open_use: "an ACCESS STATEMENT: that a developer may use the API in their own application and offer it to other people (use or distribution is open). A restriction, a requirement, advice, or a sentence that only explains how to register is not this",
+  test_access: "an ACCESS STATEMENT for testing: that a developer can test their own OAuth app (with their own account or invited testers) before any review. Advice ('should'), a restriction, or a personal or test token for one's own account is not this",
+  test_blocker: "a documented obstacle to testing, not evidence that testing is open",
+} as const;
+/** An access statement: open use for production, or test access for testing. */
+export const isAccessCredit = (c: { field: string; component?: string | undefined; componentStatus?: string | undefined }) =>
+  (c.field === "production" && c.component === "eligibility_gates" && c.componentStatus === "not_applicable") || (c.field === "testing" && c.component === "test_access");
+/** What a claim is used to establish, in the shared terms above (undefined for a plain description). */
+export function describeUse(c: { field: string; gate?: GateFact | undefined; component?: string | undefined; componentStatus?: string | undefined }): string | undefined {
+  const parts: string[] = [];
+  if (c.gate) parts.push(GATE_ROLES[c.gate.kind]);
+  if (c.field === "production" && c.component === "eligibility_gates" && c.componentStatus === "not_applicable") parts.push(ACCESS_ROLES.open_use);
+  else if (c.field === "testing" && c.component === "test_access") parts.push(ACCESS_ROLES.test_access);
+  else if (c.component === "test_blockers") parts.push(ACCESS_ROLES.test_blocker);
+  return parts.length ? parts.join("; and also ") : undefined;
+}
+
+/** Field credits a verdict reads: registration, access statements, approvals, eligibility, scopes and durations. */
+export const VERDICT_COMPONENTS: ReadonlySet<string> = new Set(["registration_path", "alternative_mechanisms", "test_access", "test_blockers", "mandatory_approval", "eligibility_gates", "connection_user_caps", "certifications", "paid_tiers", "registration_approval_costs", "mandatory_fees", "scope_mappings", "effort_range", "waiting_range"]);
+/** Any gate fact or verdict credit: losing it may hide a requirement or an eligibility condition. */
+export const isDecisionBearing = (c: { gate?: GateFact | undefined; component?: string | undefined }) => !!c.gate || VERDICT_COMPONENTS.has(c.component ?? "");
+
+/** Which credit a rejected claim sought, where its evidence came from, and that evidence (exact retained excerpts). */
+export function rejectionRefs(c: { component?: string | undefined; componentStatus?: "satisfied" | "not_applicable" | undefined; evidence?: ReadonlyArray<{ kind: string; sourceId?: string; quote?: string }> | undefined }): Pick<Rejected, "component" | "componentStatus" | "sourceIds" | "quotes"> {
+  const src = (c.evidence ?? []).filter((e) => e.kind === "source" && e.sourceId);
+  const ids = [...new Set(src.map((e) => e.sourceId!))];
+  const quotes = src.flatMap((e) => (e.quote ? [e.quote.slice(0, 600)] : [])).slice(0, 3);
+  return { ...(c.component ? { component: c.component, componentStatus: c.componentStatus ?? "satisfied" } : {}), ...(ids.length ? { sourceIds: ids } : {}), ...(quotes.length ? { quotes } : {}) };
+}
 
 const REQUIREMENT_GATES: ReadonlySet<string> = new Set(["prerequisite", "paid_tier", "mandatory_approval", "security_assessment", "restricted_access", "route_unavailable"]);
 
@@ -159,7 +218,7 @@ export const isRequirementGate = (kind: string | undefined) => REQUIREMENT_GATES
 export function assertedBy(c: { gate?: GateFact | undefined; conditions?: z.infer<typeof ConditionsSchema> | undefined }): Pick<Rejected, "gate" | "conditions"> {
   const g = c.gate;
   return {
-    ...(g ? { gate: { route: g.route, kind: g.kind, ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.requirement ? { requirement: g.requirement } : {}), ...(g.mechanism ? { mechanism: g.mechanism } : {}), ...(g.trigger ? { trigger: g.trigger } : {}), ...(g.approver ? { approver: g.approver } : {}) } } : {}),
+    ...(g ? { gate: { route: g.route, kind: g.kind, ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.requirement ? { requirement: g.requirement } : {}), ...(g.mechanism ? { mechanism: g.mechanism } : {}), ...(g.trigger ? { trigger: g.trigger } : {}), ...(g.approver ? { approver: g.approver } : {}), ...(g.optional ? { optional: true } : {}) } } : {}),
     ...(c.conditions ? { conditions: c.conditions } : {}),
   };
 }
@@ -198,7 +257,7 @@ export const LedgerSchema = z.object({
   packetStatus: z.string(),
   builtAt: z.string(), builtAtIst: z.string(),
   evaluationDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  identity: z.object({ status: z.enum(["resolved", "ambiguous", "unresolved", "rejected"]), canonicalName: z.string().optional(), provider: z.string().optional(), homepageUrl: z.string().optional(), entityKey: z.string().optional(), officialHosts: z.array(z.string()), candidates: z.array(z.string()) }).strict(),
+  identity: z.object({ status: z.enum(["resolved", "ambiguous", "unresolved", "rejected"]), canonicalName: z.string().optional(), provider: z.string().optional(), homepageUrl: z.string().optional(), entityKey: z.string().optional(), officialHosts: z.array(z.string()), candidates: z.array(z.string()), assumptions: z.array(z.string()).optional() }).strict(),
   claims: z.array(ClaimSchema),
   rejected: z.array(RejectedSchema),
   conflicts: z.array(ConflictSchema),

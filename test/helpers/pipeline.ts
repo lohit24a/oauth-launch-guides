@@ -16,8 +16,8 @@ export function pipelineModel(site: Site, o: Parameters<typeof scriptedModel>[1]
   const research = scriptedModel(site, o);
   return new FakeLlm(async (c: LlmCall) => {
     if (c.purpose === "normalization") {
-      const found = [...c.user.matchAll(/^FINDING (\S+) field=(\w+) [^\n]*\n  assessed text: ([^\n]*)\n  evidence: source (src_\w+) quote: "([^\n]*)"$/gm)];
-      const claims = found.map((m) => mc({ key: m[1], field: m[2], text: m[3], evidence: [{ kind: "source", sourceId: m[4], quote: m[5] }] }));
+      const found = [...c.user.matchAll(/^FINDING (\S+) field=(\w+) [^\n]*\n  assessed text: ([^\n]*)\n  cites: ([^\n]*)$/gm)];
+      const claims = found.map((m) => mc({ key: m[1], field: m[2], text: m[3], evidence: [{ passages: m[4]!.split(/,\s*/) }] }));
       return reply({ text: JSON.stringify({ claims }), usd: 0.003, usage: { inputTokens: 4000, outputTokens: 900, searches: 0, fetches: 0 } });
     }
     if (c.purpose === "semantic_check") {

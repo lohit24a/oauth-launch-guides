@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallbackCandidates, normalizePacket, observationCandidates } from "../src/lib/evidence/normalize.ts";
+import { buildNormalizationInput, fallbackCandidates, normalizePacket, observationCandidates } from "../src/lib/evidence/normalize.ts";
 import { contextFromPacket, validateCandidates } from "../src/lib/evidence/validate.ts";
 import { FakeLlm, reply } from "./helpers/llm.ts";
-import { SRC, T, makePacket, unresolvedField } from "./helpers/packet.ts";
+import { asCited } from "./helpers/model.ts";
+import { SRC, T, makePacket, mkSource, unresolvedField } from "./helpers/packet.ts";
 import type { ResearchPacket } from "../src/lib/research/types.ts";
 
 function withFindings(): ResearchPacket {
@@ -22,7 +23,7 @@ function withFindings(): ResearchPacket {
 const ctxOf = (p: ResearchPacket) => contextFromPacket(p, [], "2026-12-06");
 const none = { kind: "none", route: "any", requirement: "", optional: false, stage: "none", total: false, rangeMin: 0, rangeMax: 0, rangeUnit: "none", capabilityId: "", scopes: [], property: 0, value: "none" };
 const out = (over: Record<string, unknown> = {}) => ({ key: "n1", field: "production", topic: "gate", text: "A mandatory review precedes launch.", evidence: [{ kind: "source", sourceId: SRC.official, quote: T.review }], gate: { ...none, kind: "mandatory_approval", route: "own_production" }, component: "mandatory_approval", componentStatus: "satisfied", appliesTo: "", when: { capability: [], audience: [], data: [] }, policy: { status: "current", publishedAt: "", effectiveAt: "", supersededByKey: "" }, findingId: "F1", ...over });
-const call = (c: unknown[]) => new FakeLlm(() => reply({ text: JSON.stringify({ claims: c }), usage: { inputTokens: 1000, outputTokens: 400, searches: 0, fetches: 0 }, usd: 0.002 }));
+const call = (c: unknown[]) => new FakeLlm((x) => reply({ text: JSON.stringify({ claims: asCited(x.user, c) }), usage: { inputTokens: 1000, outputTokens: 400, searches: 0, fetches: 0 }, usd: 0.002 }));
 
 test("one bounded tool-less strict-JSON call; findings are offered as UNVALIDATED candidates; ids are restricted to retained non-unverified sources", async () => {
   const p = withFindings();
@@ -34,10 +35,10 @@ test("one bounded tool-less strict-JSON call; findings are offered as UNVALIDATE
   assert.ok(c.jsonSchema && !c.webSearch && !c.nativeFetch && c.timeoutMs === 35_000);
   assert.match(c.user, /FINDING F1 field=production/);
   assert.match(c.user, /unvalidated/i);
-  assert.match(c.user, /DATELINE src_aaaaaaaaaaaa: "Starting March 3, 2027/);
-  assert.ok(!c.user.includes("Some unverified page"), "unverified content never reaches the model as evidence");
+  assert.match(c.user, /^\[(P\d+\.\d+)\] Starting March 3, 2027/m, "dated passages are shown");
+  assert.match(c.user, /=== DATED PASSAGES[^\n]*\nP\d+\.\d+/);
+  assert.ok(!c.user.includes("Some unverified page") && !c.user.includes(SRC.unverified), "unverified content never reaches the model as evidence");
   const schema = JSON.stringify(c.jsonSchema);
-  assert.ok(schema.includes(SRC.official) && schema.includes(SRC.third) && !schema.includes(SRC.unverified));
   assert.ok(!/"observation"/.test(schema), "the model cannot author observation claims; probe facts are rendered by code");
   assert.equal(r.status, "ok");
   assert.equal(r.candidates.length, 1);
@@ -78,11 +79,14 @@ test("untrusted output cannot smuggle invented ids, wrong quotes or unsupported 
     out({ key: "a", evidence: [{ kind: "source", sourceId: "src_invented00000", quote: T.review }] }),
     out({ key: "b", evidence: [{ kind: "source", sourceId: SRC.official, quote: "Production apps require a mandatory review by the Zeta team." }] }),
     out({ key: "c", text: "Review takes 99 days.", topic: "descriptive", gate: none }),
+    out({ key: "d", evidence: [{ passages: ["src_aaaaaaaaaaaa"] }] }),
   ]);
   const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
+  // an invented source or a reworded quote cannot even be cited: there is no passage id for it
+  assert.deepEqual(r.modelRejections.filter((x) => x.reasons[0]?.startsWith("citation:")).map((x) => x.key).sort(), ["a", "b", "d"]);
   const v = validateCandidates(r.candidates, ctxOf(p));
   assert.equal(v.claims.length, 0);
-  assert.deepEqual(v.rejected.map((x) => x.layer).sort(), [2, 3, 3]);
+  assert.deepEqual(v.rejected.map((x) => [x.key, x.layer]), [["c", 3]], "an unsupported number is still caught by layer 3");
 });
 
 test("malformed items are dropped individually; the rest survive; the cap is enforced", async () => {
@@ -101,6 +105,7 @@ test("malformed items are dropped individually; the rest survive; the cap is enf
 
 test("model failure, refusal or unparseable output falls back; nothing paraphrased is promoted (S1)", async () => {
   const p = withFindings();
+  p.fields = p.fields.map((f) => (f.field === "human_handover" ? unresolvedField("human_handover") : f));
   for (const llm of [new FakeLlm(() => reply({ ok: false, text: "", error: "boom" })), new FakeLlm(() => reply({ ok: false, text: "", refused: "llm_calls" })), new FakeLlm(() => reply({ text: "not json" }))]) {
     const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
     assert.equal(r.status, "fallback");
@@ -124,10 +129,11 @@ test("model failure, refusal or unparseable output falls back; nothing paraphras
 
 test("a reply cut off at the token limit keeps its complete claims; the cut-off item is dropped, never repaired", async () => {
   const p = withFindings();
-  const good = JSON.stringify(out());
-  const second = JSON.stringify(out({ key: "n2", text: "Second claim." }));
-  const truncated = `{"claims":[${good},${second},{"key":"n3","field":"production","topic":"gate","text":"cut of`;
-  const llm = new FakeLlm(() => reply({ text: truncated, usage: { inputTokens: 1000, outputTokens: 6000, searches: 0, fetches: 0 } }));
+  const truncated = (user: string) => {
+    const [good, second] = asCited(user, [out(), out({ key: "n2", text: "Second claim." })]).map((x) => JSON.stringify(x));
+    return `{"claims":[${good},${second},{"key":"n3","field":"production","topic":"gate","text":"cut of`;
+  };
+  const llm = new FakeLlm((x) => reply({ text: truncated(x.user), usage: { inputTokens: 1000, outputTokens: 6000, searches: 0, fetches: 0 } }));
   const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
   assert.equal(r.status, "ok");
   assert.match(r.reason ?? "", /truncated_output_salvaged:2/);
@@ -135,6 +141,62 @@ test("a reply cut off at the token limit keeps its complete claims; the cut-off 
   const none2 = await normalizePacket(p, ctxOf(p), new FakeLlm(() => reply({ text: '{"claims":[{"key":"n3","fie' })), { timeoutMs: 1000 });
   assert.equal(none2.status, "fallback", "nothing complete to salvage falls back");
   assert.ok(!JSON.stringify(r.candidates).includes("cut of"));
+});
+
+// ---- passage citations: normalization cites what it was shown; code fills the quote ----
+const SECTIONED = [
+  "Using the API",
+  "We invite anyone to use our services so long as the licenses and our rules are followed.",
+  "Our services include API access and data exports.",
+  "You can use our services in your own applications, projects or research.",
+  "Account rules",
+  "Each person may hold one account.",
+  "Accounts may be closed for abuse.",
+  "Closed accounts lose API access.",
+].join("\n");
+
+function sectionedPacket(): ResearchPacket {
+  const p = makePacket({ sources: [mkSource(SRC.official, SECTIONED)] });
+  const prod = unresolvedField("production");
+  prod.findings = [{ id: "F1", text: "Anyone may use the services.", evidence: { kind: "source", sourceId: SRC.official, quote: "Our services include API access and data exports." } }];
+  prod.status = "partial";
+  p.fields = p.fields.map((f) => (f.field === "production" ? prod : f));
+  return p;
+}
+
+test("normalization shows each finding's passages with its section heading and neighbours, never the next section", () => {
+  const p = sectionedPacket();
+  const input = buildNormalizationInput(p, ctxOf(p));
+  assert.match(input.user, /^\[P1\.1\] ## Using the API$/m);
+  assert.match(input.user, /^\[P1\.2\] We invite anyone/m);
+  assert.match(input.user, /^\[P1\.4\] You can use our services/m);
+  assert.doesNotMatch(input.user, /Each person may hold one account/, "neighbours stop at the next heading");
+  assert.match(input.user, /FINDING F1 field=production[^\n]*\n  assessed text: [^\n]*\n  cites: P1\.3$/m);
+  assert.doesNotMatch(JSON.stringify(input.schema), /"quote"/, "the model never types a quotation");
+});
+
+test("normalization claims cite consecutive ids; code fills the exact quote with its qualifier", async () => {
+  const p = sectionedPacket();
+  const llm = call([out({ key: "open", topic: "descriptive", text: "Anyone may use the services, including API access, in their own applications if the rules are followed.", evidence: [{ passages: ["P1.2", "P1.3", "P1.4"] }], gate: none, component: "eligibility_gates", componentStatus: "not_applicable" })]);
+  const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
+  const c = r.candidates[0] as { evidence: Array<{ sourceId: string; quote: string }> };
+  assert.deepEqual(c.evidence, [{ kind: "source", sourceId: SRC.official, quote: "We invite anyone to use our services so long as the licenses and our rules are followed. Our services include API access and data exports. You can use our services in your own applications, projects or research." }]);
+  assert.equal(validateCandidates(r.candidates, ctxOf(p)).claims.length, 1);
+});
+
+test("an invalid citation is rejected: critical for a gate or an access statement, with what it asserted; not critical for a descriptive claim", async () => {
+  const p = sectionedPacket();
+  const llm = call([
+    out({ key: "gate-bad", evidence: [{ passages: ["P1.6"] }] }),
+    out({ key: "access-bad", topic: "descriptive", text: "Use is open.", evidence: [{ passages: ["P1.2", "P1.4"] }], gate: none, component: "eligibility_gates", componentStatus: "not_applicable" }),
+    out({ key: "plain-bad", topic: "descriptive", text: "Accounts exist.", evidence: [{ passages: ["P9.1"] }], gate: none, component: "" }),
+  ]);
+  const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
+  assert.equal(r.candidates.length, 0);
+  const by = (k: string) => r.modelRejections.find((x) => x.key === k)!;
+  assert.deepEqual([by("gate-bad").critical, by("gate-bad").gate?.kind, by("gate-bad").reasons[0]?.split(":").slice(0, 2).join(":")], [true, "mandatory_approval", "citation:unseen_passage"]);
+  assert.deepEqual([by("access-bad").critical, by("access-bad").component, by("access-bad").componentStatus, by("access-bad").reasons[0]?.split(":").slice(0, 2).join(":")], [true, "eligibility_gates", "not_applicable", "citation:gapped_citation"]);
+  assert.equal(by("plain-bad").critical, false);
 });
 
 test("nothing to normalize means no paid call", async () => {
@@ -154,4 +216,17 @@ test("probe observations become code-rendered Tested claims (response, stopping 
   assert.ok(v.claims.every((c) => c.label === "Tested" && c.validation.outcome === "validated"));
   assert.ok(v.claims.every((c) => !c.gate), "a probe response never carries a gate fact");
   assert.ok(v.claims.some((c) => /not evidence that OAuth is unsupported/.test(c.text)));
+});
+
+test("'up to N' arrives as a range starting at 0 (the reply schema needs a number); it is read as an upper bound, not a stated 0 (Spotify replay, 2026-12-08)", async () => {
+  const WAIT = "The app review team will test out your app and send you feedback by email. This review process can take up to six weeks.";
+  const p = makePacket({ sources: [mkSource(SRC.official, WAIT)] });
+  const time = unresolvedField("time");
+  time.findings = [{ id: "F1", text: "Review can take up to six weeks.", evidence: { kind: "source", sourceId: SRC.official, quote: WAIT } }];
+  p.fields = p.fields.map((f) => (f.field === "time" ? time : f));
+  const llm = call([out({ key: "w", field: "time", topic: "timeline", text: "The app review process can take up to six weeks.", evidence: [{ kind: "source", sourceId: SRC.official, quote: WAIT }], gate: { ...none, kind: "wait_time", route: "own_production", stage: "production_ready", total: true, rangeMin: 0, rangeMax: 6, rangeUnit: "weeks" }, component: "waiting_range", findingId: "F1" })]);
+  const r = await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
+  assert.deepEqual((r.candidates[0] as Record<string, any>).gate.range, { max: 6, unit: "weeks" });
+  const v = validateCandidates(r.candidates, ctxOf(p));
+  assert.equal(v.claims.length, 1, JSON.stringify(v.rejected));
 });

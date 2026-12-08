@@ -12,7 +12,7 @@ import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
 import { mkLedger } from "./helpers/ledger.ts";
 import { SRC, T, makePacket } from "./helpers/packet.ts";
 import { FakeLlm, reply } from "./helpers/llm.ts";
-import { mc, gate } from "./helpers/model.ts";
+import { asCited, mc, gate } from "./helpers/model.ts";
 
 beforeEach(() => resetClaimIds());
 
@@ -35,9 +35,14 @@ test("testing: a credential path plus a statement about test access is enough; a
   assert.deepEqual(verdicts([credential(), testAccess(), prerequisite()]), ["conditional", "unknown"]);
 });
 
-test("registration alone, or the same sentence counted twice, never establishes access", () => {
+test("registration alone never establishes access; one passage may support both once the access claim is validated (2026-12-08)", () => {
   assert.deepEqual(verdicts([credential()]), ["unknown", "unknown"]);
-  assert.deepEqual(verdicts([credential(), testAccess("create your app in the developer console")]), ["unknown", "unknown"]);
+  // live: the role-aware support check judged this claim as an access statement, so the same sentence may carry both
+  assert.deepEqual(verdicts([credential(), testAccess("create your app in the developer console")]), ["self_service", "unknown"]);
+  // reviewed guides keep the approved rule: a different passage from the registration sentence
+  const curated = buildGuide(mkLedger([credential(), testAccess("create your app in the developer console")]), {}, "2026-12-07", { mode: "curated" });
+  if (curated.kind !== "guide") throw new Error("no guide");
+  assert.equal(curated.guide.routes[0]!.verdict, "unknown");
 });
 
 test("a personal token or API key is not an OAuth app route", () => {
@@ -45,7 +50,8 @@ test("a personal token or API key is not an OAuth app route", () => {
     const g = build([credential(m), testAccess(), openToAll()]);
     assert.deepEqual(g.routes.slice(0, 2).map((r) => r.verdict), ["unknown", "unknown"], m);
     assert.ok(g.routes[0]!.reasons.includes("no_route_viability_evidence"));
-    assert.ok(!/Developers create an app/.test(g.verdict.nextAction.text), "the token route is not presented as registration");
+    assert.ok(!/Register your app/.test(g.verdict.nextAction.text), "the token route is not presented as registration");
+    assert.match(g.verdict.nextAction.text, /not an OAuth app that other people can authorize/);
   }
 });
 
@@ -83,7 +89,7 @@ test("access statements are decision claims: without the support check they cann
 
 test("normalization carries the credential mechanism and no longer treats a personal token as a route", async () => {
   const packet = makePacket();
-  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ claims: [mc({ field: "authentication", topic: "gate", gate: gate({ kind: "route_available", route: "any", mechanism: "personal_token" }) })] }) }));
+  const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ claims: asCited(c.user, [mc({ field: "authentication", topic: "gate", gate: gate({ kind: "route_available", route: "any", mechanism: "personal_token" }) })]) }) }));
   const r = await normalizePacket(packet, contextFromPacket(packet, [], "2026-12-07"), llm, { timeoutMs: 1000 });
   if (r.status === "skipped") return assert.fail("normalization was skipped");
   assert.equal((r.candidates[0] as { gate?: GateFact }).gate?.mechanism, "personal_token");
@@ -108,14 +114,14 @@ test("next action: register, prerequisite, authorization endpoint, then what to 
   assert.match(next, /Configure a redirect URL\./);
   assert.match(next, /https:\/\/app\.acme\.test\/oauth\/authorize(?![?])/);
   assert.match(next, /dummy client id/);
-  assert.match(next, /Before public launch, confirm with Acme Inc: /);
+  assert.match(next, /No page read says whether you may offer your app to other people\. Check \S+ or ask Acme Inc\./);
   assert.doesNotMatch(next, /check the provider's official documentation|will succeed|should work|\bdays?\b|\bweeks?\b/i);
 });
 
 test("next action: a public client needs no registration; with nothing established it says so and who to ask", () => {
   assert.match(withProbes([credential("public_client"), testAccess()]).routes[0]!.nextAction.text, /^No app registration is needed: /);
   const nothing = build([]).verdict.nextAction.text;
-  assert.match(nothing, /No way to create credentials was established/);
+  assert.match(nothing, /No way to create OAuth credentials was found in the pages read/);
   assert.match(nothing, /ask Acme Inc/i);
 });
 

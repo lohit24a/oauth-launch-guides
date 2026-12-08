@@ -26,7 +26,7 @@ export function launchLabel(audience?: string): string {
 }
 
 interface Fact { text: string; claimIds: string[] }
-interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }> }
+interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }>; blockers?: Fact[] }
 /** Known facts are stated even when the rest of that stage is not established. */
 const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string) => {
   if (f.verdict === "conditional" && f.conditional?.length) {
@@ -36,6 +36,9 @@ const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subjec
   }
   if (f.verdict !== "unknown") return templates[f.verdict];
   if (f.approvals.length) return `${subject} requires approval; its other requirements are not yet established.`;
+  // an established restriction or unavailability is stated even when something higher could not be verified
+  const limit = (f.blockers ?? [])[0];
+  if (limit) return `${subject} is limited: ${sentence(limit.text)} Its other requirements are not yet established.`;
   if (f.credential) return subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : `Whether review or other limits apply to ${lower(subject)} is not yet confirmed.`;
   return templates.unknown;
 };

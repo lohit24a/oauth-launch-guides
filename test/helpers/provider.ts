@@ -2,7 +2,7 @@
 // careful assessor: it only cites text that really exists on the fixture pages.
 import type { LlmCall, LlmReply } from "../../src/lib/claude/port.ts";
 import { page, type Site } from "./site.ts";
-import { reply, fence } from "./llm.ts";
+import { cite, reply, fence } from "./llm.ts";
 
 export const HOST = "lichessish.test";
 
@@ -38,7 +38,7 @@ const idOf = (user: string, urlSuffix: string): string | null => {
 };
 
 /** Model script: identity -> candidates; discovery -> result URLs; probe selection -> all; assessment -> grounded findings. */
-export function scriptedModel(site: Site, o: { stingy?: boolean; failAssessment?: boolean; unresolvedForever?: boolean; resultUrls?: string[] } = {}) {
+export function scriptedModel(site: Site, o: { stingy?: boolean; failAssessment?: boolean; unresolvedForever?: boolean; oneFinding?: boolean; resultUrls?: string[] } = {}) {
   const { origin, home } = { origin: site.url(HOST, "").replace(/\/$/, ""), home: site.url(HOST, "/") };
   let round = 0;
   return async (c: LlmCall): Promise<LlmReply> => {
@@ -57,7 +57,10 @@ export function scriptedModel(site: Site, o: { stingy?: boolean; failAssessment?
     }
     if (c.purpose === "field_assessment") {
       if (o.failAssessment) return reply({ ok: false, text: "", error: "model unavailable" });
-      if (o.unresolvedForever) return reply({ text: JSON.stringify({ fields: [] }), usd: 0.004 });
+      if (o.unresolvedForever) {
+        const docs = o.oneFinding ? idOf(c.user, "/docs/oauth") : null;
+        return reply({ text: JSON.stringify({ fields: docs ? [{ field: "registration", components: [], findings: [{ id: "r1", text: "No registration step is needed.", evidence: { kind: "source", passages: cite(c.user, docs, TEXT.registration) } }] }] : [] }), usd: 0.004 });
+      }
       const oauth = idOf(c.user, "/docs/oauth");
       const review = idOf(c.user, "/docs/review");
       const pricing = idOf(c.user, "/docs/pricing");
@@ -65,22 +68,22 @@ export function scriptedModel(site: Site, o: { stingy?: boolean; failAssessment?
       const miss = (id: string) => ({ id, status: "missing" as const, findingIds: [] as string[] });
       const fields: unknown[] = [];
       const want = (f: string) => c.user.includes(`FIELD ${f} `);
-      if (want("authentication") && oauth) fields.push({ field: "authentication", components: [sat("supported_methods", ["a1"])], findings: [{ id: "a1", text: "Tokens use the authorization code flow with PKCE.", evidence: { kind: "source", sourceId: oauth, quote: TEXT.tokens }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
-      if (want("capabilities") && oauth) fields.push({ field: "capabilities", components: [sat("scope_mappings", ["c1"])], findings: [{ id: "c1", text: "Scopes include challenge:read and board:play.", evidence: { kind: "source", sourceId: oauth, quote: TEXT.scopes }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
-      if (want("registration") && oauth) fields.push({ field: "registration", components: [sat("registration_path", ["r1"]), sat("alternative_mechanisms", ["r1"])], findings: [{ id: "r1", text: "No registration step is needed.", evidence: { kind: "source", sourceId: oauth, quote: TEXT.registration }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
+      if (want("authentication") && oauth) fields.push({ field: "authentication", components: [sat("supported_methods", ["a1"])], findings: [{ id: "a1", text: "Tokens use the authorization code flow with PKCE.", evidence: { kind: "source", passages: cite(c.user, oauth, TEXT.tokens) }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
+      if (want("capabilities") && oauth) fields.push({ field: "capabilities", components: [sat("scope_mappings", ["c1"])], findings: [{ id: "c1", text: "Scopes include challenge:read and board:play.", evidence: { kind: "source", passages: cite(c.user, oauth, TEXT.scopes) }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
+      if (want("registration") && oauth) fields.push({ field: "registration", components: [sat("registration_path", ["r1"]), sat("alternative_mechanisms", ["r1"])], findings: [{ id: "r1", text: "No registration step is needed.", evidence: { kind: "source", passages: cite(c.user, oauth, TEXT.registration) }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
       if (want("production") && review) {
         const done = round >= 2 && pricing;
         fields.push({
           field: "production",
           components: [sat("mandatory_approval", ["p1"]), sat("eligibility_gates", ["p2"]), miss("connection_user_caps"), miss("certifications"), done ? sat("paid_tiers", ["p3"]) : miss("paid_tiers")],
           findings: [
-            { id: "p1", text: "A mandatory review precedes launch.", evidence: { kind: "source", sourceId: review, quote: TEXT.review }, publishedAt: "", effectiveAt: "", appliesTo: "" },
-            { id: "p2", text: "No eligibility restrictions apply.", evidence: { kind: "source", sourceId: review, quote: TEXT.eligibility }, publishedAt: "", effectiveAt: "", appliesTo: "" },
-            ...(done ? [{ id: "p3", text: "No paid tier is required.", evidence: { kind: "source", sourceId: pricing!, quote: TEXT.free }, publishedAt: "", effectiveAt: "", appliesTo: "" }] : []),
+            { id: "p1", text: "A mandatory review precedes launch.", evidence: { kind: "source", passages: cite(c.user, review, TEXT.review) }, publishedAt: "", effectiveAt: "", appliesTo: "" },
+            { id: "p2", text: "No eligibility restrictions apply.", evidence: { kind: "source", passages: cite(c.user, review, TEXT.eligibility) }, publishedAt: "", effectiveAt: "", appliesTo: "" },
+            ...(done ? [{ id: "p3", text: "No paid tier is required.", evidence: { kind: "source", passages: cite(c.user, pricing!, TEXT.free) }, publishedAt: "", effectiveAt: "", appliesTo: "" }] : []),
           ],
         });
       }
-      if (want("cost") && pricing && round >= 2) fields.push({ field: "cost", components: [sat("registration_approval_costs", ["k1"]), sat("mandatory_fees", ["k1"])], findings: [{ id: "k1", text: "Registration is free and there are no usage fees.", evidence: { kind: "source", sourceId: pricing, quote: TEXT.free }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
+      if (want("cost") && pricing && round >= 2) fields.push({ field: "cost", components: [sat("registration_approval_costs", ["k1"]), sat("mandatory_fees", ["k1"])], findings: [{ id: "k1", text: "Registration is free and there are no usage fees.", evidence: { kind: "source", passages: cite(c.user, pricing, TEXT.free) }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });
       if (want("human_handover")) {
         const obsId = [...c.user.matchAll(/^(O-\d+): console probe/gm)][0]?.[1];
         if (obsId) fields.push({ field: "human_handover", components: [sat("stopping_points", ["h1"]), sat("next_action", ["h1"])], findings: [{ id: "h1", text: "The console stops at sign-in.", evidence: { kind: "observation", observationId: obsId }, publishedAt: "", effectiveAt: "", appliesTo: "" }] });

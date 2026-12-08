@@ -128,3 +128,9 @@ test("probe wording: an HTTP 200 page is never described as a rejection or a rea
   const meta = describeOutcome("rfc9728", 200, "application/json", "{}", "https://api.acme.com/.well-known/oauth-protected-resource", { resource: "https://api.acme.com" });
   assert.doesNotMatch(meta.nextHumanAction, /advertised endpoints/i);
 });
+
+test("a documentation placeholder host is never a probe destination (Mastodon docs: social.example)", () => {
+  const text = "Your server is the issuer: https://social.example and users are sent to https://social.example/oauth/authorize to approve. See also https://mastodon.example/oauth/authorize, https://api.example.com/oauth/authorize and https://x.invalid/oauth/authorize. The real authorization endpoint is https://real.acme.test/oauth/authorize.";
+  const hosts = documentedCandidates([{ id: "src_m", text }]).map((c) => new URL(c.url).hostname);
+  assert.ok(hosts.length > 0 && hosts.every((h) => h === "real.acme.test"), hosts.join(","));
+});

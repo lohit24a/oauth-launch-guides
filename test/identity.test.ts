@@ -88,12 +88,15 @@ test("one exact match among several verified candidates resolves with an explici
     const a = e.site.url("acme.test", "/"), b = e.site.url("acme-extras.test", "/");
     e.site.set("acme.test", "/", { body: page("Acme") });
     e.site.set("acme-extras.test", "/", { body: page("Acme Extras for Acme users") });
-    const llm = llmWith([cand("Acme", a), cand("Acme Extras", b, { matchStrength: "partial" })], [a, b]);
+    const llm = llmWith([cand("Acme", a, { likelihood: "primary" }), cand("Acme Extras", b, { matchStrength: "partial", likelihood: "unlikely" })], [a, b]);
     const r = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, llm });
     assert.equal(r.status, "resolved");
     assert.equal(r.canonicalName, "Acme");
     assert.ok(r.assumptions.some((s) => /Acme Extras/.test(s)));
     assert.equal(r.discarded.length, 1);
+    // a genuinely plausible alternative is asked about, even with a slightly different name (2026-12-08)
+    const plausible = llmWith([cand("Acme", a, { likelihood: "primary" }), cand("Acme Extras", b, { matchStrength: "partial", likelihood: "plausible" })], [a, b]);
+    assert.equal((await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, llm: plausible })).status, "ambiguous");
   } finally { await e.done(); }
 });
 
@@ -176,3 +179,109 @@ test("hostile input: internal candidate URLs are refused, injected page text cau
 });
 
 void ({} as Site);
+
+test("products sharing one domain: the exact name wins, whichever homepage answers first", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const main = e.site.url("www.acme.test", "/");
+    const sub = e.site.url("developer.acme.test", "/docs/acme-soloist");
+    e.site.set("www.acme.test", "/", { delayMs: 150, body: page("Acme", "<p>Acme for everyone.</p>") });
+    e.site.set("developer.acme.test", "/docs/acme-soloist", { body: page("Acme Soloist", "<p>Acme Soloist player.</p>") });
+    for (const order of [[cand("Acme", main, { likelihood: "primary" }), cand("Acme Soloist", sub, { matchStrength: "partial", likelihood: "unlikely" })], [cand("Acme Soloist", sub, { matchStrength: "partial", likelihood: "unlikely" }), cand("Acme", main, { likelihood: "primary" })]]) {
+      const store = new SourceStore({ fetcher: (url, o) => e.gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }) });
+      const r = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, store, llm: llmWith(order, [main]) });
+      assert.deepEqual([r.status, r.canonicalName], ["resolved", "Acme"]);
+    }
+    // distinct products on one site are never merged into one identity: when both are plausible, the person chooses
+    const store = new SourceStore({ fetcher: (url, o) => e.gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }) });
+    const both = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, store, llm: llmWith([cand("Acme", main, { likelihood: "primary" }), cand("Acme Soloist", sub, { matchStrength: "partial", likelihood: "plausible" })], [main]) });
+    assert.equal(both.status, "ambiguous");
+    assert.deepEqual(both.candidates.filter((c) => c.verified).map((c) => c.name), ["Acme", "Acme Soloist"]);
+  } finally { await e.done(); }
+});
+
+test("an ambiguous name's longer candidate list has room: a cut-off list is never salvaged", async () => {
+  const llm = llmWith([], []);
+  const e = await env(llm);
+  try {
+    await resolveIdentity(input("Mercury"), "Mercury", e.ctx);
+    assert.equal(llm.calls[0]!.maxTokens, 3000);
+  } finally { await e.done(); }
+});
+
+// ---- 2026-12-08: aliases, addresses and a bounded corroboration fallback ----
+test("aliases of one product are merged (case, punctuation, company suffix); a slightly different product on another site is asked about", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const a = e.site.url("mercuryish.test", "/"), alias = e.site.url("mercuryish.test", "/company"), g = e.site.url("mercuryish-global.test", "/");
+    e.site.set("mercuryish.test", "/", { body: page("Mercuryish | Banking", "<p>Mercuryish API</p>") });
+    e.site.set("mercuryish.test", "/company", { body: page("Mercuryish, Inc.", "<p>About Mercuryish</p>") });
+    e.site.set("mercuryish-global.test", "/", { body: page("Mercuryish Global", "<p>Mercuryish Global developer API</p>") });
+    const one = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e.ctx, llm: llmWith([cand("Mercuryish", a, { likelihood: "primary" }), cand("Mercuryish, Inc.", alias, { likelihood: "plausible" })], [a]) });
+    assert.deepEqual([one.status, one.canonicalName], ["resolved", "Mercuryish"], "an alias is the same product, not a choice");
+    const two = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e.ctx, llm: llmWith([cand("Mercuryish", a, { likelihood: "primary" }), cand("Mercuryish Global", g, { matchStrength: "partial", likelihood: "plausible" })], [a, g]) });
+    assert.equal(two.status, "ambiguous");
+    assert.equal(two.candidates[0]!.name, "Mercuryish", "the exact name is offered first");
+  } finally { await e.done(); }
+});
+
+test("an address resolves from its own page without a model call when the page names the product; otherwise one search-free lookup decides or no guide is made", async () => {
+  const listing = (cands: unknown[]) => new FakeLlm((c) => { assert.equal(c.webSearch, undefined, "no web search for an address"); return reply({ text: fence({ candidates: cands }) }); });
+  const e = await env(llmWith([], []));
+  try {
+    const home = e.site.url("hub.test", "/");
+    e.site.set("hub.test", "/", { body: page("Welcome", "<p>Tools for teams.</p>") });
+    e.site.set("hub.test", "/alpha", { body: page("Alpha", "<p>Alpha developer API</p>") });
+    e.site.set("hub.test", "/beta", { body: page("Beta", "<p>Beta developer API</p>") });
+    e.site.set("hub.test", "/beta/docs", { body: page("Beta docs", "<p>Beta API reference</p>") });
+    e.site.set("elsewhere.test", "/", { body: page("Gamma", "<p>Gamma</p>") });
+    const url = { ok: true as const, kind: "url" as const, url: home };
+    const alpha = e.site.url("hub.test", "/alpha"), beta = e.site.url("hub.test", "/beta");
+    const twoProducts = listing([cand("Alpha", alpha, { likelihood: "plausible" }), cand("Beta", beta, { likelihood: "plausible" }), cand("Gamma", e.site.url("elsewhere.test", "/"))]);
+    const asked = await resolveIdentity(url, home, { ...e.ctx, llm: twoProducts });
+    assert.equal(twoProducts.calls.length, 1);
+    assert.equal(asked.status, "ambiguous");
+    assert.deepEqual(asked.candidates.filter((c) => c.verified).map((c) => c.homepageUrl), [alpha, beta]);
+    assert.ok(asked.candidates.some((c) => c.name === "Gamma" && c.reason === "not_on_entered_site"));
+    const inside = await resolveIdentity({ ok: true, kind: "url", url: e.site.url("hub.test", "/beta/docs") }, "x", { ...e.ctx, llm: listing([cand("Alpha", alpha), cand("Beta", beta)]) });
+    assert.deepEqual([inside.status, inside.canonicalName], ["resolved", "Beta"], "a deep link inside one product");
+    const single = await resolveIdentity(url, home, { ...e.ctx, llm: listing([cand("Alpha", alpha, { likelihood: "primary" })]) });
+    assert.deepEqual([single.status, single.canonicalName], ["resolved", "Alpha"]);
+    const failed = await resolveIdentity(url, home, { ...e.ctx, llm: new FakeLlm(() => reply({ ok: false, text: "", error: "boom" })) });
+    assert.deepEqual([failed.status, failed.reason], ["unresolved", "address_lookup_failed"], "an uncertain address makes no guide");
+    const nothing = await resolveIdentity(url, home, { ...e.ctx, llm: listing([cand("Gamma", e.site.url("elsewhere.test", "/"))]) });
+    assert.deepEqual([nothing.status, nothing.reason], ["unresolved", "address_product_not_verified"]);
+  } finally { await e.done(); }
+});
+
+test("a name missing from the search results is checked against at most two result pages that link to it; never trusted on the model's word", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const home = e.site.url("joinfediish.test", "/");
+    e.site.set("joinfediish.test", "/", { body: page("Fediish - Decentralized social media", "<p>Fediish is free software.</p>") });
+    e.site.set("wiki.test", "/Fediish", { body: page("Fediish - Wiki", `<p>Fediish is a social network. <a href="${home}">Official website</a></p>`) });
+    e.site.set("news.test", "/a", { body: page("News", "<p>Fediish grows.</p>") });
+    e.site.set("blog.test", "/b", { body: page("Blog", `<p><a href="${home}">link</a></p>`) });
+    const results = [e.site.url("news.test", "/a"), e.site.url("wiki.test", "/Fediish"), e.site.url("blog.test", "/b")];
+    const found = await resolveIdentity(input("Fediish"), "Fediish", { ...e.ctx, llm: llmWith([cand("Fediish", home)], results.slice(0, 2)) });
+    assert.deepEqual([found.status, found.canonicalName], ["resolved", "Fediish"]);
+    assert.ok(found.assumptions.some((s) => /did not list/.test(s)));
+    const store = new SourceStore({ fetcher: (url, o) => e.gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }) });
+    const unlinked = await resolveIdentity(input("Fediish"), "Fediish", { ...e.ctx, store, llm: llmWith([cand("Fediish", home)], [e.site.url("news.test", "/a")]) });
+    assert.equal(unlinked.status, "unresolved", "no result page links to it");
+    const fetched = store.all().filter((r) => !r.finalUrl.includes("joinfediish")).length;
+    assert.ok(fetched <= 2, "at most two result pages are read");
+  } finally { await e.done(); }
+});
+
+test("a deeper page is named by its own heading or first title part, never by the site brand at the end of its title", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const deep = e.site.url("hub.test", "/products/gamma-tool");
+    e.site.set("hub.test", "/products/gamma-tool", { body: page("Gamma Tool | Hub", "<h1>Gamma Tool</h1><p>Gamma Tool developer API</p>") });
+    const llm = new FakeLlm(() => reply({ text: fence({ candidates: [cand("Gamma Tool", deep, { likelihood: "primary" })] }) }));
+    const r = await resolveIdentity({ ok: true, kind: "url", url: deep }, deep, { ...e.ctx, llm });
+    assert.deepEqual([r.status, r.canonicalName], ["resolved", "Gamma Tool"]);
+    assert.equal(llm.calls.length, 1, "the page did not establish its product by the host's name, so one lookup decided");
+  } finally { await e.done(); }
+});

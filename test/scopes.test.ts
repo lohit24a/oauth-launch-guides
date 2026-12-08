@@ -87,7 +87,7 @@ test("one compact support check: decision claims first, scope rows without long 
   const prompt = llm.calls[0]!.user;
   assert.ok(prompt.indexOf(gate.id) < prompt.indexOf(scopes[0]!.id), "decision claims come before scope rows");
   assert.ok(!prompt.slice(prompt.indexOf(scopes[0]!.id)).includes("context:"), "scope rows are sent compactly");
-  assert.equal(llm.calls[0]!.maxTokens, 6000);
+  assert.equal(llm.calls[0]!.maxTokens, 8000);
   assert.equal(r.status, "ok");
   assert.match(r.reason ?? "", /truncated_output_salvaged/);
   const applied = applySemantic([gate, ...scopes], r);

@@ -29,7 +29,7 @@ test("a packet becomes ONE validated ledger with two model calls (normalization 
   const l = await buildLedger(packetWithFindings(), { llm, evaluationDate: D, events });
   assert.deepEqual(llm.calls.map((c) => c.purpose), ["normalization", "semantic_check"]);
   assert.ok(llm.calls.every((c) => c.jsonSchema && !c.webSearch && !c.nativeFetch));
-  assert.deepEqual(llm.calls.map((c) => c.timeoutMs), [35_000, 25_000]);
+  assert.deepEqual(llm.calls.map((c) => c.timeoutMs), [45_000, 30_000]);
   assert.equal(LedgerSchema.safeParse(l).success, true);
   assert.equal(l.pipeline.normalization.status, "ok");
   assert.equal(l.pipeline.semantic.status, "ok");
@@ -156,7 +156,8 @@ test("an invented source id, a mismatched quote and an unsupported number never 
     mc({ key: "num", text: "The review takes 99 days.", evidence: [{ kind: "source", sourceId: SRC.official, quote: T.wait }] }),
   ];
   const l = await buildLedger(packetWithFindings(), { llm: ledgerModel({ claims }), evaluationDate: D });
-  assert.deepEqual(l.rejected.filter((r) => ["inv", "mis", "num"].includes(r.key)).map((r) => r.layer).sort(), [2, 3, 3]);
+  // an invented source or a reworded quote has no passage id at all; an unsupported number is still caught by layer 3
+  assert.deepEqual(l.rejected.filter((r) => ["inv", "mis", "num"].includes(r.key)).map((r) => [r.key, r.layer, r.reasons[0]!.split(":")[0]]).sort(), [["inv", 1, "citation"], ["mis", 1, "citation"], ["num", 3, "number_not_supported"]]);
   assert.ok(!l.claims.some((c) => ["inv", "mis", "num"].includes(c.key)));
   void standardClaims;
 });

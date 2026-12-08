@@ -1,7 +1,7 @@
 // Deterministic decision engine (Part 2C): TypeScript only, no AI call, no numeric scores, no rules framework.
 // It reads the validated ledger, the selected scenario and an explicit evaluation date, and computes per-route verdicts
 // (the six categories of master document §4), two-stage timelines and managed suitability from the SAME claims.
-import type { Claim, GateFact, GateKind, Ledger, Rejected, Route } from "../evidence/ledger.ts";
+import { isAccessCredit, type Claim, type GateFact, type GateKind, type Ledger, type Rejected, type Route } from "../evidence/ledger.ts";
 import { FIELD_SPECS } from "../research/types.ts";
 import { normalizeQuoteText } from "../evidence/text.ts";
 import { capabilityOptions, matchWhen, type Scenario } from "./scenario.ts";
@@ -12,9 +12,9 @@ const BLOCKER_RANK: Partial<Record<GateKind, number>> = { route_unavailable: 5, 
 const VERDICT_RANK: Record<Verdict, number> = { not_supported: 5, restricted_access: 4, approval_required: 3, conditional: 2, self_service: 1, unknown: 0 };
 const rank = (k: GateKind | undefined) => (k ? BLOCKER_RANK[k] ?? 0 : 0);
 
-export interface Unresolved { reason: string; kind?: GateKind; rank: number; claimIds: string[]; rejected?: Rejected }
+export interface Unresolved { reason: string; kind?: GateKind; rank: number; claimIds: string[]; rejected?: Rejected; claim?: Claim; access?: boolean }
 interface Blocker extends Ref { rank: number; route: Route }
-export interface RouteEval { result: RouteResult; active: Claim[]; blockers: Blocker[]; unresolved: Unresolved[] }
+export interface RouteEval { result: RouteResult; active: Claim[]; blockers: Blocker[]; unresolved: Unresolved[]; /** What can change the result (reviewed guides: all unresolved). */ material?: Unresolved[] }
 
 const ref = (c: Claim): Ref => ({ text: c.text, claimIds: [c.id], ...(c.gate?.approver ? { approver: c.gate.approver } : {}), ...(c.gate?.trigger ? { trigger: c.gate.trigger } : {}) });
 /** Gate kinds that state a requirement or restriction (as opposed to viability, timing, scope or managed facts). */
@@ -33,16 +33,20 @@ function registrationClaim(ledger: Ledger): Claim | undefined {
  * and (for testing only) a statement about test access. The sentence that explains how to register, or one about a
  * personal token, never counts as proof that the result may be used.
  */
-function accessStatements(claims: Claim[], route: "own_test" | "own_production", s: Scenario): Claim[] {
+function accessStatements(claims: Claim[], route: "own_test" | "own_production", s: Scenario, live = false): Claim[] {
   const quotes = (c: Claim) => c.evidence.flatMap((e) => (e.kind === "source" ? [normalizeQuoteText(e.quote)] : []));
-  const registration = new Set(claims.filter((c) => c.gate?.kind === "route_available").flatMap(quotes));
+  // reviewed guides: a different passage than the registration sentence. Live guides: the role-aware support check has
+  // judged the claim as an access statement, so one passage may support both when it explicitly says so (2026-12-08).
+  const registration = new Set(live ? [] : claims.filter((c) => c.gate?.kind === "route_available").flatMap(quotes));
   return claims.filter((c) => {
     if (c.validation.outcome !== "validated" || c.label === "Unknown" || c.policy.status !== "current") return false;
     const exemption = c.gate?.kind === "no_approval_required";
     if (matchWhen(c.conditions?.when, s) !== "match" || (c.gate && (!onRoute(c.gate, route) || (c.gate.optional && !exemption) || c.gate.trigger))) return false;
     const openUse = c.field === "production" && c.component === "eligibility_gates" && c.componentStatus === "not_applicable";
-    const testing = route === "own_test" && c.field === "testing" && (c.component === "test_access" || c.component === "test_blockers");
-    if (!exemption && !openUse && !testing) return false;
+    // a documented test blocker is not a statement that testing is open (live guides; reviewed guides as approved)
+    const testing = route === "own_test" && c.field === "testing" && (c.component === "test_access" || (!live && c.component === "test_blockers"));
+    // a requirement says what you must do, never that the route is open
+    if ((c.gate && REQUIREMENT_KINDS.has(c.gate.kind)) || (!exemption && !openUse && !testing)) return false;
     const own = quotes(c);
     return own.length === 0 || own.some((q) => !registration.has(q));
   });
@@ -59,7 +63,7 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** A URL the agent actually requested (query removed), from the logged probe of that kind. */
 const probed = (ledger: Ledger, kind: "console" | "authorize-dummy") => ledger.observationRefs.find((o) => o.recordedBy === "code" && o.kind === kind && typeof o.status === "number" && o.target)?.target?.replace(/\?.*$/, "");
 
-interface ActionParts { credential?: Claim; prereqs: Claim[]; open: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[] }
+interface ActionParts { reviewed: boolean; credential?: Claim; prereqs: Claim[]; open: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[]; material?: Unresolved[]; hasAccess?: boolean }
 
 /** What the developer can do now, built only from validated claims and logged probes. */
 function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", verdict: Verdict, parts: ActionParts): Ref {
@@ -67,8 +71,10 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
   if (verdict === "restricted_access") return { text: `Request the restricted or partner access this route requires: ${parts.restricted[0]!.text}`, claimIds: [parts.restricted[0]!.id] };
   if (verdict === "not_supported") return { text: `This route is not supported (${parts.unavailable[0]?.text ?? "evidenced unavailability"}); use another route if one is established.`, claimIds: parts.unavailable[0] ? [parts.unavailable[0].id] : [] };
 
+  if (verdict === "unknown" && !parts.reviewed) return liveUnknownAction(ledger, route, parts);
   const provider = ledger.identity.provider ?? ledger.identity.canonicalName ?? "the provider";
-  const credential = parts.credential ?? registrationClaim(ledger);
+  // a reviewed registration note was checked by a person; live, only a credential route says how to register
+  const credential = parts.credential ?? (parts.reviewed ? registrationClaim(ledger) : undefined);
   const steps: string[] = [];
   const ids: string[] = [];
   if (credential) {
@@ -87,6 +93,43 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
     const open = [...new Set(parts.reasons.filter((r) => r !== "no_route_viability_evidence").map((r) => humanizeReason(r, parts.unresolved[0]?.kind)))].slice(0, 2);
     if (open.length) steps.push(`Before ${route === "own_test" ? "relying on this for testing" : "public launch"}, confirm with ${provider}: ${open.join("; ")}.`);
   }
+  return { text: steps.join(" "), claimIds: [...new Set(ids)] };
+}
+
+/** Live Unknown: what is established, the one open item that matters most, and the page to check (no model call). */
+function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production", parts: ActionParts): Ref {
+  const provider = ledger.identity.provider ?? ledger.identity.canonicalName ?? "the provider";
+  const steps: string[] = [];
+  const ids: string[] = [];
+  const usable = (c: Claim) => c.validation.outcome === "validated" && c.label !== "Unknown" && c.policy.status === "current";
+  if (parts.credential) {
+    const consoleUrl = probed(ledger, "console");
+    steps.push(parts.credential.gate?.mechanism === "public_client" ? `No app registration is needed: ${sentence(parts.credential.text)}` : `Register your app: ${sentence(parts.credential.text)}${consoleUrl ? ` Console: ${consoleUrl}.` : ""}`);
+    ids.push(parts.credential.id);
+  } else {
+    // an API key or personal token is access to one's own account: say so instead of inventing an OAuth route
+    const alt = ledger.claims.find((c) => usable(c) && (c.gate?.mechanism === "api_key" || c.gate?.mechanism === "personal_token"));
+    if (alt) { steps.push(`The pages read describe ${alt.gate!.mechanism === "api_key" ? "API keys" : "personal access tokens"}, which reach your own account, not an OAuth app that other people can authorize: ${sentence(alt.text)}`); ids.push(alt.id); }
+    else steps.push("No way to create OAuth credentials was found in the pages read.");
+  }
+  for (const b of [...parts.unavailable, ...parts.restricted, ...parts.approvals]) { steps.push(`Established: ${sentence(b.text)}`); ids.push(b.id); }
+  if (parts.prereqs.length) { steps.push(`Meet the documented requirement${parts.prereqs.length > 1 ? "s" : ""}: ${parts.prereqs.map((p) => sentence(p.text)).join(" ")}`); ids.push(...parts.prereqs.map((p) => p.id)); }
+  for (const c of parts.open) { steps.push(`If ${c.gate!.trigger}: ${sentence(c.text)}`); ids.push(c.id); }
+  const authorize = parts.credential ? probed(ledger, "authorize-dummy") : undefined;
+  if (authorize) steps.push(`Send your authorization request to ${authorize} (the agent only tried it with a dummy client id).`);
+  const pageOf = (sourceIds: string[] | undefined) => (sourceIds ?? []).map((id) => ledger.sourceRefs.find((r) => r.id === id)?.url).find((u) => !!u && u.startsWith("https://"));
+  const terms = ledger.sourceRefs.find((r) => r.class === "official" && r.url.startsWith("https://") && /terms|polic|guideline|agreement|licen/i.test(r.url))?.url;
+  const clip = (t: string) => (t.length > 220 ? `${t.slice(0, 220).replace(/\s\S*$/, "")}…` : t);
+  const top = [...(parts.material ?? [])].sort((a, b) => b.rank - a.rank)[0];
+  let open: string | undefined;
+  let where: string | undefined;
+  if (top?.rejected) { open = `Not verified: "${sentence(clip(top.rejected.text))}"`; where = pageOf(top.rejected.sourceIds); }
+  // a validated statement whose condition is unanswered is established; only whether it applies is open
+  else if (top?.claim) { open = top.claim.validation.outcome === "validated" ? `Established, but whether it applies depends on your case: "${sentence(clip(top.claim.text))}"` : `Not verified: "${sentence(clip(top.claim.text))}"`; where = pageOf(top.claim.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : []))); }
+  else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";
+  else if (parts.reasons.some((r) => r.startsWith("coverage_missing:"))) open = "The permissions this capability needs were not established.";
+  else if (!parts.hasAccess) { open = route === "own_test" ? "No page read says whether you can test your own app before any review." : "No page read says whether you may offer your app to other people."; where = terms; }
+  if (open) steps.push(`${open} Check ${where ?? bestOfficialPage(ledger)} or ask ${provider}.`);
   return { text: steps.join(" "), claimIds: [...new Set(ids)] };
 }
 
@@ -141,18 +184,61 @@ function concerns(ledger: Ledger, s: Scenario, gate: { kind: GateKind; capabilit
 function unresolvedFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: Route, uncertain: Claim[], conflicted: Claim[], s: Scenario, rules: RuleOptions): Unresolved[] {
   // a reviewed claim's conditions were written and checked by a person; a model-proposed one is not trusted live
   const elsewhere = (r: Rejected) => !!rules.openConditions && matchWhen(r.conditions?.when, s) === "no_match";
+  // how long an optional or exempted process takes cannot change whether the route is open
+  const notNeeded = new Set(claims.filter((c) => c.validation.outcome === "validated" && onRoute(c.gate, route) && (c.gate!.optional || c.gate!.kind === "no_approval_required") && matchWhen(c.conditions?.when, s) === "match").flatMap((c) => c.gate!.requirement ?? []));
+  const idle = (g: { kind: GateKind; requirement?: string | undefined }) => (g.kind === "wait_time" || g.kind === "effort_time") && !!g.requirement && notNeeded.has(g.requirement);
   const out: Unresolved[] = [];
   // ordinary user consent is never an approval requirement, so an unproven statement about it cannot hide one
-  for (const c of claims) if (c.validation.outcome !== "validated" && onRoute(c.gate, route) && c.gate!.approver !== "end_user" && concerns(ledger, s, c.gate!)) out.push({ reason: `unvalidated:${c.validation.reasons[0] ?? "layer5"}`, kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id] });
-  for (const r of rejected) if (r.critical && r.gate && !elsewhere(r) && r.gate.approver !== "end_user" && (r.gate.route === route || r.gate.route === "any") && concerns(ledger, s, r.gate)) out.push({ reason: `rejected_layer_${r.layer}:${r.reasons[0] ?? "rejected"}`, kind: r.gate.kind, rank: rank(r.gate.kind), claimIds: [], rejected: r });
+  for (const c of claims) if (c.validation.outcome !== "validated" && onRoute(c.gate, route) && c.gate!.approver !== "end_user" && !idle(c.gate!) && concerns(ledger, s, c.gate!)) out.push({ reason: `unvalidated:${c.validation.reasons[0] ?? "layer5"}`, kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id], claim: c });
+  for (const r of rejected) if (r.critical && r.gate && !elsewhere(r) && !idle(r.gate) && r.gate.approver !== "end_user" && (r.gate.route === route || r.gate.route === "any") && concerns(ledger, s, r.gate)) out.push({ reason: `rejected_layer_${r.layer}:${r.reasons[0] ?? "rejected"}`, kind: r.gate.kind, rank: rank(r.gate.kind), claimIds: [], rejected: r });
   for (const c of conflicted.filter((x) => concerns(ledger, s, x.gate!))) out.push({ reason: "conflicted", kind: c.gate!.kind, rank: Math.max(rank(c.gate!.kind), ...c.policy.conflictsWith?.map((id) => rank(claims.find((x) => x.id === id)?.gate?.kind)) ?? [0]), claimIds: [c.id] });
   for (const cf of ledger.conflicts) {
     if (cf.status !== "unresolved_applicability") continue;
     const cs = cf.claimIds.map((id) => claims.find((c) => c.id === id)).filter((c): c is Claim => !!c && onRoute(c.gate, route) && concerns(ledger, s, c.gate!));
     if (cs.length) out.push({ reason: "unresolved_applicability", kind: cs[0]!.gate!.kind, rank: Math.max(...cs.map((c) => rank(c.gate!.kind))), claimIds: cs.map((c) => c.id) });
   }
-  for (const c of uncertain.filter((x) => concerns(ledger, s, x.gate!))) out.push({ reason: "applicability_unresolved", kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id] });
+  for (const c of uncertain.filter((x) => concerns(ledger, s, x.gate!))) out.push({ reason: "applicability_unresolved", kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id], claim: c });
   return out;
+}
+
+/** Live guides: rejected or unvalidated statements that sought an access credit on this route; they may hide a condition. */
+function unverifiedAccess(claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production"): Unresolved[] {
+  const field = route === "own_test" ? "testing" : "production";
+  const out: Unresolved[] = [];
+  for (const c of claims) if (c.field === field && !c.gate && c.validation.outcome === "unvalidated" && isAccessCredit(c)) out.push({ reason: `unvalidated_access:${c.validation.reasons[0] ?? "layer5"}`, rank: 0, claimIds: [c.id], claim: c, access: true });
+  for (const r of rejected) if (r.critical && !r.gate && r.field === field && isAccessCredit({ field: r.field, component: r.component, componentStatus: r.componentStatus })) out.push({ reason: `rejected_access_layer_${r.layer}:${r.reasons[0] ?? "rejected"}`, rank: 0, claimIds: [], rejected: r, access: true });
+  return out;
+}
+
+/** The kinds that name a process a duration can belong to. */
+const PROCESS_KINDS = new Set<GateKind>(["mandatory_approval", "security_assessment", "prerequisite", "paid_tier", "restricted_access", "no_approval_required"]);
+const SAME_KEYS = ["requirement", "mechanism", "trigger", "capabilityId"] as const;
+type FactLike = { kind: GateKind; requirement?: string | undefined; mechanism?: string | undefined; trigger?: string | undefined; capabilityId?: string | undefined; optional?: boolean | undefined };
+
+/**
+ * Live guides (user decision 2026-12-08): an unresolved item stops blocking only when a validated, current claim on
+ * this route establishes the EQUIVALENT fact (kind, requirement, mechanism, trigger, capability, optional,
+ * applicability), or, for a duration, when validated evidence establishes its process with the same capability and
+ * applicability (it then affects timing only). An unverified access statement is covered only by a validated one with
+ * the same credit and applicability whose evidence contains all of its quoted text. Sharing a passage, a process name or
+ * a credential route is never enough; conflicts and unresolved conditions are never covered.
+ */
+function coveredLive(u: Unresolved, claims: Claim[], route: Route): boolean {
+  if (u.reason === "conflicted" || u.reason === "unresolved_applicability" || u.reason === "applicability_unresolved") return false;
+  const established = claims.filter((c) => c.validation.outcome === "validated" && c.label !== "Unknown" && c.policy.status === "current");
+  const conditions = u.rejected ? u.rejected.conditions : u.claim?.conditions;
+  if (u.access) {
+    const field = route === "own_test" ? "testing" : "production";
+    const component = u.rejected?.component ?? u.claim?.component;
+    const status = u.rejected?.componentStatus ?? u.claim?.componentStatus ?? "satisfied";
+    const quotes = (u.rejected?.quotes ?? u.claim?.evidence.flatMap((e) => (e.kind === "source" ? [e.quote] : [])) ?? []).map(normalizeQuoteText).filter(Boolean);
+    return quotes.length > 0 && established.some((v) => v.field === field && v.component === component && (v.componentStatus ?? "satisfied") === status && applicability(v.conditions) === applicability(conditions) && quotes.every((q) => v.evidence.some((e) => e.kind === "source" && normalizeQuoteText(e.quote).includes(q))));
+  }
+  const f: FactLike | undefined = u.rejected?.gate ?? u.claim?.gate;
+  if (!f) return false;
+  const onThis = established.filter((c) => onRoute(c.gate, route));
+  if (f.kind === "wait_time" || f.kind === "effort_time") return !!f.requirement && onThis.some((c) => c.gate!.requirement === f.requirement && (PROCESS_KINDS.has(c.gate!.kind) || !!c.gate!.optional) && (c.gate!.capabilityId ?? "") === (f.capabilityId ?? "") && applicability(c.conditions) === applicability(conditions));
+  return onThis.some((c) => c.gate!.kind === f.kind && SAME_KEYS.every((k) => (c.gate![k] ?? "") === (f[k] ?? "")) && !!c.gate!.optional === !!f.optional && applicability(c.conditions) === applicability(conditions));
 }
 
 const applicability = (c: Claim["conditions"]) => JSON.stringify([c?.appliesTo ?? "", ...(["capability", "audience", "data"] as const).map((k) => [...(c?.when?.[k] ?? [])].sort())]);
@@ -166,7 +252,9 @@ function sameFact(r: Rejected, c: Claim): boolean {
 
 export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production", s: Scenario, rules: RuleOptions = {}): RouteEval {
   const { active, uncertain, conflicted, optionalPath, open, aside } = applicable(claims, route, s, rules);
-  const unresolved = unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted, s, rules);
+  // reviewed guides keep their approved rules; live guides use the 2026-12-08 coverage and access rules
+  const live = !rules.openConditions;
+  const unresolved = [...unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted, s, rules), ...(live ? unverifiedAccess(claims, rejected, route) : [])];
   const required = active.filter((c) => !c.gate!.optional && c.gate!.approver !== "end_user"); // optional gates and user consent never block
   const of = (...kinds: GateKind[]) => required.filter((c) => kinds.includes(c.gate!.kind));
   const unavailable = of("route_unavailable"), restricted = of("restricted_access");
@@ -179,7 +267,7 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   const prereqs = of("prerequisite", "paid_tier");
   const credential = of("route_available").filter(appRoute);
   const exemptions = active.filter((c) => c.gate!.kind === "no_approval_required"); // an exemption cannot be "optional"
-  const access = accessStatements(claims, route, s);
+  const access = accessStatements(claims, route, s, live);
   const hasAvail = credential.length > 0;
   // a field that carries requirements and was never assessed may hide one: no positive verdict then
   const requirementFields = new Set(["registration", route === "own_test" ? "testing" : "production"]);
@@ -200,15 +288,18 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     if (!hasAvail) reasons.push("no_route_viability_evidence");
     if (!access.length) reasons.push(route === "own_test" ? "no_testing_access_statement" : "no_public_use_statement");
   }
-  // uncertainty only where it could change the outcome; a positive verdict needs NO unresolved critical candidate
-  // a rejected claim is not a blocker only when validated evidence on this route states the same fact
-  const material = unresolved.filter((u) => !(u.rejected && [...credential, ...exemptions].some((c) => sameFact(u.rejected!, c))));
+  // uncertainty only where it could change the outcome; a positive verdict needs NO material unresolved candidate.
+  // Reviewed guides: a rejected claim is not a blocker when validated evidence states the same availability or exemption.
+  // Live guides: an item stops blocking only when validated evidence establishes the equivalent fact (coveredLive).
+  const material = live ? unresolved.filter((u) => !coveredLive(u, claims, route)) : unresolved.filter((u) => !(u.rejected && [...credential, ...exemptions].some((c) => sameFact(u.rejected!, c))));
   if ((verdict === "self_service" || verdict === "conditional") && material.length) { reasons.push(`unresolved_critical_candidate:${material[0]!.kind ?? material[0]!.reason}`); verdict = "unknown"; }
   else if (verdict !== "unknown" && verdict !== "self_service" && verdict !== "conditional") {
-    const higher = unresolved.filter((u) => u.rank > VERDICT_RANK[verdict]);
+    // an established approval or restriction stays unless an applicable, material, HIGHER requirement is unverified
+    const higher = (live ? material : unresolved).filter((u) => u.rank > VERDICT_RANK[verdict]);
     if (higher.length) { reasons.push(`higher_severity_unresolved:${higher[0]!.kind ?? higher[0]!.reason}`); verdict = "unknown"; }
   }
-  if (verdict === "unknown") for (const u of unresolved) reasons.push(`unresolved:${u.reason}:${u.kind ?? "fact"}`);
+  const shown = live ? material : unresolved;
+  if (verdict === "unknown") for (const u of shown) reasons.push(`unresolved:${u.reason}:${u.kind ?? "fact"}`);
   const blockers: Blocker[] = [...unavailable, ...restricted, ...approvals].map((c) => ({ ...ref(c), rank: rank(c.gate!.kind), route }));
   const specific = exemptions.filter((c) => c.gate!.requirement);
   const general = exemptions.find((c) => !c.gate!.requirement);
@@ -220,10 +311,10 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
     conditional: conditional.map(ref), userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
-    nextAction: nextActionFor(ledger, route, verdict, { ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved }),
+    nextAction: nextActionFor(ledger, route, verdict, { reviewed: !!rules.openConditions, ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved, material, hasAccess: access.length > 0 }),
     claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access].map((c) => c.id))],
   };
-  return { result, active, blockers, unresolved };
+  return { result, active, blockers, unresolved, material: shown };
 }
 
 // ---- managed OAuth suitability (six internal properties verbatim; three customer checks) ----

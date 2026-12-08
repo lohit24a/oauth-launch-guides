@@ -50,15 +50,27 @@ export function mkIdentity(over: Partial<Identity> = {}): Identity {
   return { status: "resolved", input: { raw: "Acme", kind: "name" }, canonicalName: "Acme", provider: "Acme Inc", homepageUrl: "https://acme.test/", entityKey: "acme.test", officialHosts: ["acme.test"], officialApexes: ["acme.test"], officialPathPrefixes: [], oauthEvidence: "found", assumptions: [], candidates: [], discarded: [], evidence: [SRC.official], ...over };
 }
 
+/**
+ * The default provider's official sentences and the third-party report as research findings, as a real assessment would
+ * hand them on: normalization cites only passages it was shown (KB-GROUND-01), so the fixture must show them.
+ */
+function evidenceFindings(sources: PacketSource[]): FieldAssessment {
+  const f = unresolvedField("human_handover");
+  let n = 0;
+  const findings = sources.filter((s) => s.classification.class !== "unverified" && s.id !== SRC.other).flatMap((s) => s.text.split(/(?<=\.)\s+(?=[A-Z])/).filter(Boolean).map((q) => ({ id: `E${++n}`, text: q, evidence: { kind: "source" as const, sourceId: s.id, quote: q } })));
+  return { ...f, status: "partial", findings, gap: { reason: "components_missing:stopping_points,next_action", detail: "Not yet established: stopping points; next action." } };
+}
+
 export function makePacket(over: { status?: ResearchPacket["status"]; identity?: Partial<Identity>; sources?: PacketSource[]; observations?: ProbeObservation[]; composio?: ResearchPacket["structured"]["composio"]; elapsedMs?: number; claudeCalls?: number } = {}): ResearchPacket {
   const sources = over.sources ?? [mkSource(SRC.official, OFFICIAL_TEXT), mkSource(SRC.other, "Unrelated page about billing and invoices for enterprise customers only."), mkSource(SRC.third, T.third, "third-party", "https://blog.example/acme-review"), mkSource(SRC.unverified, "Some unverified page says Acme needs no review at all.", "unverified", "https://forum.example/acme")];
+  const fields = FIELD_IDS.map((f) => (f === "human_handover" && !over.sources ? evidenceFindings(sources) : unresolvedField(f)));
   const packet = {
     schemaVersion: 1 as const, runId: "run-test", status: over.status ?? "partial", provisional: true as const,
     startedAt: "2026-12-06T10:00:00.000Z", startedAtIst: "2026-12-06 15:30 IST", finishedAt: "2026-12-06T10:02:00.000Z",
     identity: mkIdentity(over.identity), sources, leads: [],
     observations: over.observations ?? [mkObservation("O-1", "rfc8414", 404, "https://acme.test/.well-known/oauth-authorization-server"), mkObservation("O-2", "oidc", 404, "https://acme.test/.well-known/openid-configuration")],
     structured: { composio: over.composio ?? { status: "disabled" as const, reason: "disabled_by_default_reuse_rights_unresolved" }, agentReadable: [] },
-    fields: FIELD_IDS.map((f) => unresolvedField(f)), gaps: [], failures: [], skipped: [], rounds: [], policy: [],
+    fields, gaps: [], failures: [], skipped: [], rounds: [], policy: [],
     metrics: { elapsedMs: over.elapsedMs ?? 60_000, http: { total: 10, retries: 0, byHost: {}, maxInFlight: 2, dedupHits: 0 }, claude: { calls: over.claudeCalls ?? 6, searches: 5, nativeFetches: 0, inputTokens: 1, outputTokens: 1, estimatedUsd: 0.05, refused: 0 }, composioRequests: 0, limits: {} },
     events: [],
   };

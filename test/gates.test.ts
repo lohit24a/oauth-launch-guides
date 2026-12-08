@@ -77,7 +77,7 @@ test("3a the real passage states the requirement: quoting the MUST sentence keep
   const g = buildGuide(ledger, {}, D);
   assert.equal(g.kind, "guide");
   if (g.kind === "guide") assert.ok(g.guide.routes[0]!.prerequisites.some((p) => /User-Agent/.test(p.text)), "an explicit requirement stays a requirement");
-  assert.match(llm.calls[0]!.system, /quote the sentence that states the obligation/i);
+  assert.match(llm.calls[0]!.system, /cite the passage that states the obligation/i);
   assert.match(llm.calls.find((c) => c.purpose === "semantic_check")!.system, /the quoted passage itself must state/i);
 });
 

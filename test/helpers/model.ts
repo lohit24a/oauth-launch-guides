@@ -1,7 +1,19 @@
 // A scripted model for the ledger pipeline: normalization returns model-shaped claims; the semantic check judges by claim id.
 import type { LlmCall, LlmReply } from "../../src/lib/claude/port.ts";
-import { FakeLlm, reply } from "./llm.ts";
+import { FakeLlm, cite, reply } from "./llm.ts";
 import { SRC, T } from "./packet.ts";
+
+/**
+ * Claims written with readable quotes, turned into what a careful model now returns: the ids of the passages the
+ * prompt showed for each quote. A quote the prompt never showed becomes an empty citation (and is rejected by code).
+ */
+export function asCited(user: string, claims: unknown[]): unknown[] {
+  return claims.map((c) => {
+    const o = c as { evidence?: Array<{ sourceId?: string; quote?: string; passages?: string[] }> };
+    if (!Array.isArray(o.evidence)) return c;
+    return { ...o, evidence: o.evidence.map((e) => (Array.isArray(e.passages) ? e : { passages: cite(user, e.sourceId ?? "", e.quote ?? "") })) };
+  });
+}
 
 export const NONE_GATE = { kind: "none", route: "any", requirement: "", optional: false, stage: "none", total: false, rangeMin: 0, rangeMax: 0, rangeUnit: "none", capabilityId: "", scopes: [] as string[], property: 0, value: "none" };
 export const gate = (over: Record<string, unknown>) => ({ ...NONE_GATE, ...over });
@@ -41,7 +53,7 @@ export function ledgerModel(s: ModelScript = {}) {
     if (c.purpose === "normalization") {
       if (s.normalize === "fail") return reply({ ok: false, text: "", error: "boom" });
       if (s.normalize === "garbage") return reply({ text: "not json" });
-      return reply({ text: JSON.stringify({ claims: s.claims ?? standardClaims() }), usage: { inputTokens: 9000, outputTokens: 2500, searches: 0, fetches: 0 }, usd: 0.003, elapsedMs: 4000 });
+      return reply({ text: JSON.stringify({ claims: asCited(c.user, s.claims ?? standardClaims()) }), usage: { inputTokens: 9000, outputTokens: 2500, searches: 0, fetches: 0 }, usd: 0.003, elapsedMs: 4000 });
     }
     if (c.purpose === "semantic_check") {
       if (s.semantic === "fail") return reply({ ok: false, text: "", error: "timeout" });

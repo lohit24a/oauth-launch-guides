@@ -5,7 +5,7 @@ import { validateUrl } from "../net/policy.ts";
 import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
 import type { SourceStore, SourceRecord } from "../sources/store.ts";
-import { classifySource, normalizeHost } from "../sources/classify.ts";
+import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import { scopeOf } from "./identity.ts";
 import type { Identity } from "./types.ts";
@@ -87,7 +87,8 @@ const SEARCH_SYSTEM = "You locate official developer documentation. Search resul
 /** One native-search call restricted to official domains; retains official results, records the rest as leads. */
 export async function searchOfficial(s: RunState, topics: string, requestedBy: string): Promise<{ retrieved: number }> {
   const id = s.identity;
-  const domains = [...new Set([...id.officialApexes, ...id.officialHosts])];
+  // a documentation host the provider designated is an official domain too (only its designated path classifies official)
+  const domains = [...new Set([...id.officialApexes, ...id.officialHosts, ...id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host)])];
   const name = id.canonicalName ?? id.input.raw;
   const r = await s.llm.call({
     purpose: "official_discovery",
@@ -118,27 +119,48 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
 
 // Whole path words only ("zapier" is not "api"). Pages that decide a launch (authorization, approval, terms, the
 // published specification) outrank general developer pages.
-const AUTH_WORD = /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|scopes?|permissions?|regist\w*|verif\w*|reviews?|consent|approv\w*|certif\w*|submi\w*|publish\w*|market\w*|listings?|distribut\w*|terms|tos|openapi|swagger)$/;
+const AUTH_WORD = /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|scopes?|permissions?|regist\w*|verif\w*|reviews?|consent|approv\w*|certif\w*|submi\w*|publish\w*|market(?:place)?|listings?|distribut\w*|terms|tos|openapi|swagger)$/;
 const DOC_WORD = /^(?:apps?|apis?|developers?|security|polic\w*|changelog|releases?|pricing|rates?|limits?|introduction|overview)$/;
 /** One directory (typically a catalog of listings) may not take every slot of a round. */
 const MAX_PER_DIRECTORY = 3;
 const SIGN_IN_PAGE = /\/(?:log[-_]?in|sign[-_]?(?:in|up)|log[-_]?out|account)(?:\/|$)/i;
 /** OAuth protocol endpoints and metadata are probed, never crawled as documentation. */
 const PROTOCOL_ENDPOINT = /\/\.well-known\/|\/oauth2?\/(?:v\d+\/)?(?:authorize|token|access_token|register|revoke|userinfo)\/?$/i;
-const LOCALE_SEGMENT = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i;
+const LOCALE_SEGMENT = /^\/[a-z]{2}(?:[-_][a-z]{2})?(?=\/)/i;
+
+/** A listing in an app catalog describes someone's integration, not the platform's rules. */
+const CATALOG_ENTRY = /^((?:\/[^/]+)*?)\/(?:(?:app-)?integrations|marketplace|directory)\/(?:apps\/)?([^/]+)\/?$/i;
+const DOCS_SEGMENT = /\/(?:developers?|docs?|api|reference|guides?|help)(?=\/|$)/i;
+const SETUP_WORD = /^(?:developers?|api|setup|build|create)$/;
+function otherListing(u: URL): boolean {
+  const m = CATALOG_ENTRY.exec(u.pathname);
+  if (!m || /^(?:developers?|docs?|api)\./i.test(u.hostname) || DOCS_SEGMENT.test(m[1]!)) return false;
+  const name = m[2]!.toLowerCase();
+  return name !== "apps" && !name.split(/[^a-z0-9]+/).some((w) => AUTH_WORD.test(w) || SETUP_WORD.test(w));
+}
 
 const linkScore = (u: URL) => u.pathname.toLowerCase().split(/[^a-z0-9]+/).reduce((n, w) => n + (AUTH_WORD.test(w) ? 3 : DOC_WORD.test(w) ? 1 : 0), 0);
 /** The same page in another language has the same key. */
 const pageKey = (u: URL) => `${u.host}${u.pathname.replace(LOCALE_SEGMENT, "")}`.replace(/\/$/, "").toLowerCase();
 
+/** A three-letter first segment (fil, ast, ckb) is a locale only when the same page exists without it; never a path word. */
+const THREE_LETTER = /^\/([a-z]{3})(?=\/)/;
+const PATH_WORDS = new Set(["api", "app", "dev", "doc", "faq", "web", "cdn", "img", "www", "sdk", "cli", "rss", "pdf", "new", "get", "set", "top", "hub", "lab", "pro", "pay", "use", "how", "why", "the", "all", "our", "you", "own", "via", "map", "log", "tag", "tos", "aup"]);
+
 /** Pick the most relevant links: highest score first, one copy per page (untranslated preferred), none already read. */
 export function rankLinks(links: readonly string[], retrieved: readonly string[], cap: number): string[] {
   const parse = (l: string) => { try { return new URL(l); } catch { return null; } };
-  const seen = new Set(retrieved.flatMap((l) => { const u = parse(l); return u ? [pageKey(u)] : []; }));
+  const plain = new Set([...links, ...retrieved].flatMap((l) => { const u = parse(l); return u ? [pageKey(u)] : []; }));
+  const keyOf = (u: URL): { key: string; translated: boolean } => {
+    const m = THREE_LETTER.exec(u.pathname);
+    const rest = m && !PATH_WORDS.has(m[1]!) ? `${u.host}${u.pathname.slice(4)}`.replace(/\/$/, "").toLowerCase() : null;
+    return rest && plain.has(rest) ? { key: rest, translated: true } : { key: pageKey(u), translated: LOCALE_SEGMENT.test(u.pathname) };
+  };
+  const seen = new Set(retrieved.flatMap((l) => { const u = parse(l); return u ? [keyOf(u).key] : []; }));
   const ranked = links.flatMap((url, order) => {
     const u = parse(url);
-    const score = u && !SIGN_IN_PAGE.test(u.pathname) && !PROTOCOL_ENDPOINT.test(u.pathname) && !u.searchParams.has("client_id") ? linkScore(u) : 0;
-    return u && score > 0 ? [{ url, order, score, key: pageKey(u), translated: LOCALE_SEGMENT.test(u.pathname) }] : [];
+    const score = u && !SIGN_IN_PAGE.test(u.pathname) && !PROTOCOL_ENDPOINT.test(u.pathname) && !u.searchParams.has("client_id") && !otherListing(u) ? linkScore(u) : 0;
+    return u && score > 0 ? [{ url, order, score, ...keyOf(u) }] : [];
   }).sort((a, b) => b.score - a.score || Number(a.translated) - Number(b.translated) || a.order - b.order);
   const out: string[] = [];
   const perDirectory = new Map<string, number>();
