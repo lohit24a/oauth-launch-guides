@@ -39,9 +39,13 @@ export interface SnapshotOptions {
   pipeline: Record<string, number | string>;
   curated?: { slug: string; version: number };
   review?: { reviewer: string; reviewedAt: string; recheckAt: string };
+  /** Largest stored size; above it the scenario variants are left out rather than failing the save. */
+  maxBytes?: number;
 }
 
 export type SnapshotResult = { kind: "snapshot"; snapshot: Snapshot } | { kind: "no_guide"; message: string };
+
+const storedBytes = (s: unknown) => Buffer.byteLength(JSON.stringify(s));
 
 export function buildSnapshot(ledgerIn: Ledger, o: SnapshotOptions): SnapshotResult {
   const ledger = sanitizeLedger(ledgerIn);
@@ -71,6 +75,9 @@ export function buildSnapshot(ledgerIn: Ledger, o: SnapshotOptions): SnapshotRes
     identity: { canonicalName: id.canonicalName, ...(id.provider ? { provider: id.provider } : {}), homepageUrl: id.homepageUrl, officialHosts: id.officialHosts, entityKey: id.entityKey },
     ledger, evidence: base.guide.evidence, variants, pipeline: o.pipeline,
   };
+  if (storedBytes(snapshot) > (o.maxBytes ?? SNAPSHOT_MAX_BYTES)) {
+    snapshot.variants = { "": { ...snapshot.variants[""]!, questions: [] } };
+  }
   return { kind: "snapshot", snapshot: SnapshotSchema.parse(snapshot) };
 }
 

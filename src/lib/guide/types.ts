@@ -28,6 +28,12 @@ export const RouteResultSchema = z.object({
   userConsent: z.array(Ref),
   unresolved: z.array(z.object({ reason: z.string(), claimIds: z.array(z.string()) }).strict()),
   nextAction: Ref, claimIds: z.array(z.string()),
+  /** The documented way to obtain credentials for the developer's own app (never a personal token). */
+  credential: Ref.optional(),
+  /** Specific exemptions ("certification is not required"), shown as themselves and never generalised. */
+  exemptions: z.array(Ref).optional(),
+  /** Only when a source says no review or approval of any kind is needed on this route. */
+  noApprovalStated: Ref.optional(),
 }).strict();
 export type RouteResult = z.infer<typeof RouteResultSchema>;
 

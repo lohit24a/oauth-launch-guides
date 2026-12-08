@@ -80,3 +80,16 @@ test("sharing a reviewed guide stores one frozen reviewed snapshot per content, 
   assert.equal(snap.reviewStatus, "reviewed");
   assert.deepEqual(snap.curated, { slug: "slack", version: 1 });
 });
+
+test("the task spend cap is wired into the web composition, and an unusable value refuses research", async () => {
+  const env = { GENERATION_ENABLED: "true", ANTHROPIC_API_KEY: "KEY-NOT-REAL", SUPABASE_URL: "https://abcdefgh.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_not_real", VISITOR_HASH_SECRET: "v".repeat(64) };
+  const on = composeGeneration({ ...env, GENERATION_TASK_CAP_USD: "0.45" }, new Headers());
+  assert.equal(on.enabled, true);
+  assert.equal(on.deps.spend?.taskCapUsd, 0.45);
+  assert.equal(composeGeneration(env, new Headers()).deps.spend, undefined, "unset in normal operation");
+  for (const bad of ["O.45", "0", "-1", ""]) {
+    const off = composeGeneration({ ...env, GENERATION_TASK_CAP_USD: bad }, new Headers());
+    assert.equal(off.enabled, false, JSON.stringify(bad));
+    assert.deepEqual(await off.deps.control.reserve("x"), { ok: false, reason: "generation_disabled" });
+  }
+});

@@ -8,6 +8,7 @@ export function summarizeMetadata(body: string): Record<string, unknown> | null 
     for (const k of pick) if (k in j) out[k] = j[k];
     for (const k of ["scopes_supported", "response_types_supported", "grant_types_supported", "code_challenge_methods_supported", "token_endpoint_auth_methods_supported"]) if (Array.isArray(j[k])) out[`${k}_count`] = (j[k] as unknown[]).length;
     if (Array.isArray(j["scopes_supported"])) out["scopes_supported_sample"] = (j["scopes_supported"] as string[]).slice(0, 12);
+    if (Array.isArray(j["authorization_servers"])) out["authorization_servers"] = (j["authorization_servers"] as unknown[]).slice(0, 4);
     if ("registration_endpoint" in j) out["registration_endpoint_advertised"] = true;
     out["keys"] = Object.keys(j).slice(0, 40);
     return out;

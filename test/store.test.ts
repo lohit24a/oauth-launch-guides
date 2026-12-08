@@ -110,3 +110,31 @@ test("an injected fetcher (governor) is the only network path and receives the c
   assert.equal(r[0].id, r[1].id);
   assert.deepEqual(r[0].links, ["https://q.test/z"]);
 });
+
+// A long OpenAPI description must not lose its security scheme to the retention cap (live: Lichess scopes at 533k of 1.2M).
+const filler = (n: number) => Array.from({ length: n }, (_, i) => `  /path${i}:\n    get:\n      summary: filler operation number ${i}`).join("\n");
+const SCHEME = `  securitySchemes:\n    OAuth2:\n      type: oauth2\n      flows:\n        authorizationCode:\n          authorizationUrl: https://acme.test/oauth\n          scopes:\n            games:read: Read your games\n            games:write: Create and change games`;
+
+test("a cut OpenAPI source keeps its security scheme verbatim, within the same cap", async () => {
+  const spec = `openapi: 3.1.0\ninfo:\n  title: Acme\npaths:\n${filler(400)}\ncomponents:\n${SCHEME}\n  schemas:\n    Game:\n      type: object\n`;
+  const f = await fixture((_q, r) => { r.setHeader("content-type", "text/yaml"); r.end(spec); });
+  try {
+    const rec = await new SourceStore({ rules, deps, maxTextBytes: 6_000 }).fetch(`http://p.test:${f.port}/openapi.yaml`);
+    assert.equal(rec.truncated, true);
+    assert.ok(rec.textBytes <= 6_000, `stays within the cap (${rec.textBytes})`);
+    assert.ok(rec.text.startsWith("openapi: 3.1.0"), "the beginning is still retained");
+    assert.ok(rec.text.includes(SCHEME), "the security scheme is retained exactly as published");
+    assert.ok(!rec.text.includes("type: object"), "only the security scheme is appended, not what follows it");
+  } finally { await f.close(); }
+});
+
+test("a cut JSON OpenAPI source keeps its securitySchemes object verbatim", async () => {
+  const scheme = '"securitySchemes":{"OAuth2":{"type":"oauth2","flows":{"authorizationCode":{"scopes":{"games:read":"Read your games"}}}}}';
+  const spec = `{"openapi":"3.0.0","paths":{${Array.from({ length: 300 }, (_, i) => `"/p${i}":{"get":{"summary":"filler ${i}"}}`).join(",")}},"components":{${scheme},"schemas":{}}}`;
+  const f = await fixture((_q, r) => { r.setHeader("content-type", "application/json"); r.end(spec); });
+  try {
+    const rec = await new SourceStore({ rules, deps, maxTextBytes: 4_000 }).fetch(`http://p.test:${f.port}/openapi.json`);
+    assert.ok(rec.textBytes <= 4_000);
+    assert.ok(rec.text.includes(scheme));
+  } finally { await f.close(); }
+});

@@ -26,7 +26,14 @@ export function matchWhen(when: When | undefined, s: Scenario): Applicability {
   return unresolved ? "unresolved" : "match";
 }
 
-export interface CapabilityOption { id: string; scopes: string[]; claimIds: string[]; text: string }
+export interface CapabilityOption { id: string; scopes: string[]; claimIds: string[]; text: string; label: string }
+
+/** The provider's own description of the scope where code read it, otherwise the capability id in words. */
+function labelFor(id: string, scope: string, text: string): string {
+  const prefix = `Scope ${scope}: `;
+  const words = text.startsWith(prefix) ? text.slice(prefix.length).replace(/\.$/, "") : id.replace(/_/g, " ");
+  return words.length > 80 ? `${words.slice(0, 77).replace(/\s+\S*$/, "")}…` : words;
+}
 
 /** Capability-to-scope mappings that survived validation and are currently effective. */
 export function capabilityOptions(ledger: Ledger): CapabilityOption[] {
@@ -35,7 +42,7 @@ export function capabilityOptions(ledger: Ledger): CapabilityOption[] {
     const g = c.gate;
     if (!g || g.kind !== "scope_mapping" || !g.capabilityId || !g.scopes?.length) continue;
     if (c.validation.outcome !== "validated" || c.policy.status !== "current") continue;
-    const o = by.get(g.capabilityId) ?? { id: g.capabilityId, scopes: [], claimIds: [], text: c.text };
+    const o = by.get(g.capabilityId) ?? { id: g.capabilityId, scopes: [], claimIds: [], text: c.text, label: labelFor(g.capabilityId, g.scopes[0]!, c.text) };
     o.scopes = [...new Set([...o.scopes, ...g.scopes])].sort();
     o.claimIds.push(c.id);
     by.set(g.capabilityId, o);

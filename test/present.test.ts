@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { buildGuide } from "../src/lib/guide/build.ts";
-import { formatRange, managedSummary, safeSourceUrl, timingLine, uncertainties, whoHasToSayYes } from "../src/lib/guide/present.ts";
+import { formatRange, managedSummary, permissionsLine, safeSourceUrl, timingLine, uncertainties, uniqueClaimIds, whoHasToSayYes } from "../src/lib/guide/present.ts";
 import type { Guide } from "../src/lib/guide/types.ts";
 import type { Claim } from "../src/lib/evidence/ledger.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
@@ -28,7 +28,7 @@ test("hands-on effort and external waiting time are always separate; unknown nev
   assert.equal(c, "hands-on effort unknown · external wait unknown");
   for (const line of [a, b, c]) assert.doesNotMatch(line, NEVER);
   const ss = timingLine(guide([...testingCoverage(), gateClaim("route_available", "own_test"), gateClaim("no_approval_required", "own_test")]).timelines.test_ready);
-  assert.equal(ss, "hands-on effort unknown · no approval wait applies, per the cited evidence");
+  assert.equal(ss, "hands-on effort unknown · external wait unknown", "self-service never implies there is no wait");
   assert.equal(timingLine(guide([gateClaim("route_unavailable", "own_production")]).timelines.production_ready), "not applicable: this route is not supported");
 });
 
@@ -77,7 +77,7 @@ test("only https source links are ever rendered", () => {
 });
 
 test("an unresolved result is worded for the reader and points at an official page to check", () => {
-  const ledger = mkLedger([], { rejected: [{ key: "r1", text: "", critical: true, layer: 1, reasons: ["capability_and_scopes_required"], gate: { route: "own_test", kind: "scope_mapping" } }] });
+  const ledger = mkLedger([], { rejected: [{ key: "r1", text: "", critical: true, layer: 1, reasons: ["schema:gate"], gate: { route: "own_test", kind: "prerequisite" } }] });
   ledger.sourceRefs = [
     { id: "src_1", url: "https://acme.test/pricing", class: "official", retrievedAt: "2026-12-07T00:00:00Z", sha256: "0" },
     { id: "src_2", url: "https://other.example/oauth", class: "unverified", retrievedAt: "2026-12-07T00:00:00Z", sha256: "0" },
@@ -88,6 +88,14 @@ test("an unresolved result is worded for the reader and points at an official pa
   const g = r.guide;
   const shown = [g.verdict.biggestBlocker?.text, g.verdict.nextAction.text, ...uncertainties(g).flatMap((u) => [...u.notEstablished, u.nextAction])].join(" | ");
   assert.doesNotMatch(shown, /layer|rejected|unresolved critical|_/i);
-  assert.match(g.verdict.biggestBlocker!.text, /permissions/i);
+  assert.match(g.verdict.biggestBlocker!.text, /prerequisite/i);
   assert.match(g.verdict.nextAction.text, /https:\/\/developer\.acme\.test\/api\/v1\/authorization\.md/);
+});
+
+test("the selected capability's permissions are stated, and one excerpt credited twice is listed once", () => {
+  const send = gateClaim("scope_mapping", "any", { capabilityId: "send", scopes: ["mail.send"] }, { field: "capabilities" });
+  assert.equal(permissionsLine(guide([send], { capability: "send" })), "Permissions to request: mail.send");
+  assert.equal(permissionsLine(guide([send])), null);
+  const twice = [mkClaim({ field: "application_identity", component: "provider", text: "Same excerpt." }), mkClaim({ field: "application_identity", component: "domain", text: "Same excerpt." })];
+  assert.deepEqual(uniqueClaimIds(twice), [twice[0]!.id]);
 });

@@ -2,8 +2,11 @@
 // because look-alike words and translated copies of one page took the crawl slots.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankLinks } from "../src/lib/research/discovery.ts";
-import { documentedCandidates } from "../src/lib/probes/derive.ts";
+import { rankLinks, isShell } from "../src/lib/research/discovery.ts";
+import type { SourceRecord } from "../src/lib/sources/store.ts";
+import { documentedCandidates, advertisedCandidates } from "../src/lib/probes/derive.ts";
+import { summarizeMetadata } from "../src/lib/probes/observe.ts";
+import type { ProbeObservation } from "../src/lib/research/types.ts";
 import { extractLinks } from "../src/lib/sources/store.ts";
 import { normalizeQuoteText } from "../src/lib/evidence/text.ts";
 import { runResearch } from "../src/lib/research/run.ts";
@@ -82,4 +85,82 @@ test("a quote of the readable words matches a Markdown source that has a link in
   assert.ok(normalizeQuoteText(source).includes(normalizeQuoteText(quote)));
   assert.ok(normalizeQuoteText(source).includes(normalizeQuoteText("create their applications in the [App Management Console]")), "a quote that keeps only the link brackets");
   assert.ok(!normalizeQuoteText(source).includes(normalizeQuoteText("create their applications in the Admin Console")), "the words must still match exactly");
+});
+
+// Live finding: approval and terms pages were linked but scored zero, so they were never read.
+test("link ranking: certification, terms, specification and introduction pages are read before catalog pages", () => {
+  const picked = rankLinks([
+    `${www}/integrations/apps/alpha`, `${www}/integrations/apps/beta`, `${www}/integrations/apps/gamma`, `${www}/integrations/apps/delta`, `${www}/integrations/apps/epsilon`, `${www}/integrations/apps/zeta`,
+    `${www}/help/articles/market-your-integration`, `${www}/terms-of-service`, `${dev}/openapi.json`, `${dev}/api/v1/introduction.md`, `${dev}/api/v1/sync.md`,
+  ], [], 6);
+  for (const must of [`${www}/help/articles/market-your-integration`, `${www}/terms-of-service`, `${dev}/openapi.json`, `${dev}/api/v1/introduction.md`]) assert.ok(picked.includes(must), `${must} in ${picked.join(" ")}`);
+});
+
+test("link ranking: one directory cannot take every slot", () => {
+  const picked = rankLinks(Array.from({ length: 8 }, (_, i) => `${www}/integrations/apps/app${i}`), [], 6);
+  assert.equal(picked.length, 3);
+});
+
+test("a tiny script-only page is a shell, a small page with real text is not", () => {
+  assert.equal(isShell({ sourceType: "html", textBytes: 20, bodyBytes: 575, textToBodyRatio: 0.035 } as SourceRecord), true);
+  assert.equal(isShell({ sourceType: "html", textBytes: 140, bodyBytes: 460, textToBodyRatio: 0.3 } as SourceRecord), false);
+});
+
+test("when an official reference is a shell, the next search asks for the published specification", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    site.set(HOST, "/docs/api", { body: `<html><head><title>API Docs</title><script type="module" src="/assets/index-abc123def456.js"></script><link rel="stylesheet" href="/assets/index-abc123def456.css"><style>html,body{margin:unset}</style><meta name="viewport" content="width=device-width, initial-scale=1.0"><link id="favicon" rel="icon" type="image/svg+xml" href="./assets/favicon-abc123def456.svg"><link rel="preconnect" href="https://lichessish.test" crossorigin></head><body><div id="app"></div></body></html>` });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/api`] }));
+    await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const later = llm.calls.filter((c) => c.purpose === "official_discovery").slice(1);
+    assert.ok(later.length > 0, "a gap round ran");
+    assert.match(later[0]!.user, /OpenAPI specification/);
+  } finally { await site.close(); }
+});
+
+// Affiliation: another host is probed only when official content declares it; an OAuth-looking path is not enough.
+test("probe candidates: an OAuth-looking path on another host without a declaration is not probed", () => {
+  const text = "Many services use the same flow; compare https://accounts.other-vendor.com/o/oauth2/auth for an example of authorization. Metadata examples live at https://other-vendor.com/.well-known/openid-configuration .";
+  assert.deepEqual(documentedCandidates([{ id: "src_1", text }], { ownHost: ownAcme }), []);
+});
+
+test("probe candidates: a published API description declares the authorization server, own or external", () => {
+  const own = documentedCandidates([{ id: "src_1", text: "flows:\n  authorizationCode:\n    authorizationUrl: https://acme.com/oauth\n    tokenUrl: https://acme.com/api/token" }], { ownHost: ownAcme });
+  assert.ok(own.some((c) => c.kind === "authorize-dummy" && c.url.startsWith("https://acme.com/oauth?")), "a documented endpoint with any path");
+  const ext = documentedCandidates([{ id: "src_1", text: '{"flows":{"authorizationCode":{"authorizationUrl":"https://tenant.identity-vendor.com/authorize"}}}' }], { ownHost: ownAcme });
+  assert.ok(ext.some((c) => c.url.startsWith("https://tenant.identity-vendor.com/authorize?")), "a declared shared identity provider");
+});
+
+test("probe candidates: authorization servers listed by the application's own metadata are followed", () => {
+  const meta = summarizeMetadata(JSON.stringify({ resource: "https://api.acme.com", authorization_servers: ["https://login.identity-vendor.com"] }))!;
+  const obs = { id: "O-1", kind: "rfc9728", target: "https://api.acme.com/.well-known/oauth-protected-resource", issuerStatus: "documented", metadata: meta } as unknown as ProbeObservation;
+  assert.ok(advertisedCandidates([obs]).candidates.some((c) => c.kind === "rfc8414" && c.url === "https://login.identity-vendor.com/.well-known/oauth-authorization-server"));
+});
+
+test("probe candidates: 'create their applications in the <console>' offers a console probe", () => {
+  const text = "Before getting started, developers need to create their applications in the [App Management Console](https://app.acme.com/settings/app-management) and configure a redirect URL.";
+  assert.ok(documentedCandidates([{ id: "src_1", text }], { ownHost: ownAcme }).some((c) => c.kind === "console" && c.url === "https://app.acme.com/settings/app-management"));
+});
+
+test("link ranking: protocol endpoints and account pages are not documentation (probes handle endpoints)", () => {
+  assert.deepEqual(rankLinks([
+    `${dev}/oauth/authorize?client_id=0123&response_type=code`, `${dev}/oauth/access_token`, `${dev}/oauth/register`, `${dev}/.well-known/oauth-protected-resource`,
+    `${www}/account/oauth/token`, `${www}/account/oauth/token/create`, `${dev}/api/v1/introduction.md`, `${www}/docs/oauth`,
+  ], [], 6), [`${www}/docs/oauth`, `${dev}/api/v1/introduction.md`]);
+});
+
+test("documentation retrieval leaves room on each host for the safety probes", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    // more official pages on one host than the per-host limit allows
+    const pages = Array.from({ length: 20 }, (_, i) => `/docs/review-${i}`);
+    for (const p of pages) site.set(HOST, p, { body: page("Review", `<p>Review notes ${p}.</p>`) });
+    site.set(HOST, "/docs/index", { body: page("Index", pages.map((p) => `<a href="${p}">review</a>`).join(" ")) });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/index`, `${origin}/docs/oauth`, ...pages.slice(0, 6).map((p) => `${origin}${p}`)] }));
+    const packet = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const probe = packet.observations.find((o) => o.kind === "authorize-dummy");
+    assert.ok(probe && typeof probe.status === "number", `the authorization probe ran (${probe?.status})`);
+  } finally { await site.close(); }
 });

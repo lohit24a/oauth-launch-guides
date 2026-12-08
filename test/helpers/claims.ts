@@ -24,5 +24,7 @@ export function mkClaim(over: Partial<Omit<Claim, "gate" | "policy">> & { gate?:
 /** A validated gate claim for a route. */
 export function gateClaim(kind: GateFact["kind"], route: GateFact["route"], extra: Partial<GateFact> = {}, over: Parameters<typeof mkClaim>[0] = {}): Claim {
   const topic = kind === "wait_time" || kind === "effort_time" ? "timeline" : kind === "cost" || kind === "paid_tier" ? "cost" : kind === "scope_mapping" ? "scope_mapping" : kind.startsWith("managed_") ? "managed_property" : "gate";
-  return mkClaim({ topic, text: `${kind} for ${route}`, gate: { kind, route, ...extra }, ...over });
+  // a registration statement is a different passage from a statement about access or approval
+  const registration = kind === "route_available" ? { evidence: [{ kind: "source" as const, sourceId: SRC.official, quote: T.register, retrievedAt: "2026-12-06T10:00:00.000Z" }] } : {};
+  return mkClaim({ topic, text: `${kind} for ${route}`, gate: { kind, route, ...extra }, ...registration, ...over });
 }

@@ -3,7 +3,7 @@
 // supersession; future requirements never apply to today's verdict; different requirements, scopes, audiences or
 // stated applicability are never conflicts.
 import { extractMaterialNumbers } from "./numbers.ts";
-import type { Claim, GateFact, GateKind, Rejected, When } from "./ledger.ts";
+import { assertedBy, type Claim, type GateFact, type GateKind, type Rejected, type When } from "./ledger.ts";
 
 export function effectiveDate(s: string): { iso: string; precision: "day" | "month" } | null {
   const keys = extractMaterialNumbers(s);
@@ -14,7 +14,7 @@ export function effectiveDate(s: string): { iso: string; precision: "day" | "mon
 }
 
 function rejectedFrom(c: Claim, layer: 3, reasons: string[]): Rejected {
-  return { key: c.key, field: c.field, topic: c.topic, text: c.text.slice(0, 300), ...(c.gate ? { gate: { route: c.gate.route, kind: c.gate.kind } } : {}), critical: c.critical, layer, reasons };
+  return { key: c.key, field: c.field, topic: c.topic, text: c.text.slice(0, 300), ...assertedBy(c), critical: c.critical, layer, reasons };
 }
 
 /** Date-based current/upcoming classification, legacy applicability and supersession reference resolution. */

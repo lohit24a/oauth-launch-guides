@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluateField, assessFields, baseFields, mergeField, type ModelFieldOut } from "../src/lib/research/assess.ts";
-import { FIELD_SPECS, type Identity, type PacketSource, type ProbeObservation } from "../src/lib/research/types.ts";
+import { FIELD_IDS, FIELD_SPECS, type Identity, type PacketSource, type ProbeObservation } from "../src/lib/research/types.ts";
 import { FakeLlm, reply, fence } from "./helpers/llm.ts";
 
 const sources = new Map<string, string>([
@@ -115,6 +115,7 @@ test("assessFields: one tool-less strict-JSON call; retained text is framed as u
   assert.equal(call.nativeFetch, undefined);
   assert.ok(call.jsonSchema);
   assert.equal(call.effort, "low", "thinking must not use up the output allowance");
+  assert.match(call.user, /no review or certification is needed, or who may use or share/, "access statements must reach normalization");
   assert.match(call.user, /must contain the scope or permission name itself/, "a scope finding without its scope name cannot become a capability");
   assert.match(call.system, /untrusted/i);
   assert.ok(call.user.includes(FIELD_SPECS.production.condition), "the verbatim completion condition is in the prompt");
@@ -153,4 +154,38 @@ test("assessFields: a cut-off reply keeps the complete fields and never reports 
   assert.equal(cost.gap?.reason, "assessment_unavailable:truncated_output");
   assert.equal(cost.checked, false);
   assert.equal(r.llmOk, false, "the incomplete assessment stays visible as a failure");
+});
+
+test("source choice for assessment: a page about certification and terms is not crowded out", async () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [] } satisfies Identity;
+  const mk = (id: string, text: string) => ({ id, finalUrl: `https://x.test/${id}`, httpStatus: 200, text, classification: { class: "official", basis: "verified_apex" } }) as unknown as PacketSource;
+  const sources = [...Array.from({ length: 10 }, (_, i) => mk(`src_api${i}`, "oauth is mentioned once here")), mk("src_cert", "Certification is optional. Submitting is not required. See the terms.")];
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  await assessFields({ identity, sources, observations: [], fields: ["production"] }, llm);
+  assert.ok(llm.calls[0]!.user.includes("SOURCE src_cert "));
+});
+
+test("the identity excerpt is cut at word boundaries", () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, canonicalName: "X", provider: "X Inc", apiProduct: { value: "Acme API", verified: false }, officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: ["src_h"] } satisfies Identity;
+  const home = { id: "src_h", finalUrl: "https://x.test/", httpStatus: 200, text: "Collaboration platform documentation explains how the Acme API handles information securely for everyone.", pageMeta: {}, classification: { class: "official", basis: "verified_apex" } } as unknown as PacketSource;
+  const f = baseFields(identity, { status: "disabled", reason: "r" }, [home]).find((x) => x.field === "application_identity")!;
+  const quote = (f.findings.find((x) => x.id === "id2")!.evidence as { quote: string }).quote;
+  assert.ok(home.text.includes(quote));
+  assert.match(quote, /^(?:\S+\s)*\S+$/);
+  assert.ok(home.text.split(/\s+/).includes(quote.split(/\s+/)[0]!), "starts on a whole word");
+  assert.ok(home.text.split(/\s+/).includes(quote.split(/\s+/).at(-1)!), "ends on a whole word");
+});
+
+test("assessment spends its reply on launch decisions first; scope lists are left to code", async () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [] } satisfies Identity;
+  const official = [{ id: "src_aaa", finalUrl: "https://x.test/a", httpStatus: 200, text: sources.get("src_aaa")!, classification: { class: "official", basis: "verified_apex" } } as unknown as PacketSource];
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  await assessFields({ identity, sources: official, observations: [], fields: [...FIELD_IDS] }, llm);
+  const call = llm.calls[0]!;
+  const at = (f: string) => call.user.indexOf(`FIELD ${f} `);
+  assert.ok(at("production") < at("testing") && at("testing") < at("registration") && at("capabilities") > at("human_handover"));
+  assert.match(call.user, /redirect URL/);
+  assert.match(call.user, /limits/);
+  assert.match(call.user, /scope lists are read separately/);
+  assert.equal(call.maxTokens, 5000);
 });

@@ -29,6 +29,7 @@ export const GATE_TOPIC_KINDS: Partial<Record<Topic, readonly GateKind[]>> = {
 };
 export const UNITS = ["minutes", "hours", "days", "business_days", "weeks", "usd"] as const;
 export const APPROVERS = ["provider", "customer_admin", "end_user"] as const;
+export const MECHANISMS = ["oauth_app", "public_client", "personal_token", "api_key"] as const;
 export const AUDIENCES = ["developer", "organization", "public"] as const;
 export const DATA_MODES = ["server", "client_only"] as const;
 export const PROBE_ABOUT = ["rfc8414", "oidc", "rfc9728", "authorize-dummy", "console", "human"] as const;
@@ -57,6 +58,8 @@ export const GateFactSchema = z.object({
   trigger: z.string().min(1).max(200).optional(),
   /** Who has to say yes. `end_user` is ordinary authorization (consent), never a formal approval. */
   approver: z.enum(APPROVERS).optional(),
+  /** How credentials are obtained. A personal token or API key is access to one's own account, not an OAuth app route. */
+  mechanism: z.enum(MECHANISMS).optional(),
 }).strict();
 export type GateFact = z.infer<typeof GateFactSchema>;
 
@@ -130,10 +133,32 @@ export type Claim = z.infer<typeof ClaimSchema>;
 
 export const RejectedSchema = z.object({
   key: z.string(), field: z.enum(FIELD_IDS).optional(), topic: z.enum(TOPICS).optional(), text: z.string(),
-  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS) }).optional(),
+  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional() }).optional(),
+  conditions: ConditionsSchema.optional(),
   critical: z.boolean(), layer: z.number().int().min(1).max(5), reasons: z.array(z.string()),
 }).strict();
 export type Rejected = z.infer<typeof RejectedSchema>;
+
+const REQUIREMENT_GATES: ReadonlySet<string> = new Set(["prerequisite", "paid_tier", "mandatory_approval", "security_assessment", "restricted_access", "route_unavailable"]);
+
+/** A reply item that claims a requirement but cannot be parsed stays an unresolved requirement, never a silent loss. */
+export function unparsedRequirement(raw: unknown): Pick<Rejected, "gate" | "critical"> {
+  const g = (raw as { gate?: { kind?: unknown; route?: unknown } } | null)?.gate;
+  const kind = String(g?.kind ?? "");
+  if (!REQUIREMENT_GATES.has(kind)) return { critical: false };
+  const route = (GATE_ROUTES as readonly string[]).includes(String(g?.route)) ? (g!.route as (typeof GATE_ROUTES)[number]) : "any";
+  return { critical: true, gate: { kind: kind as (typeof GATE_KINDS)[number], route } };
+}
+export const isRequirementGate = (kind: string | undefined) => REQUIREMENT_GATES.has(kind ?? "");
+
+/** What a rejected claim asserted and under which conditions: enough to tell a duplicate from a different claim. */
+export function assertedBy(c: { gate?: GateFact | undefined; conditions?: z.infer<typeof ConditionsSchema> | undefined }): Pick<Rejected, "gate" | "conditions"> {
+  const g = c.gate;
+  return {
+    ...(g ? { gate: { route: g.route, kind: g.kind, ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.requirement ? { requirement: g.requirement } : {}), ...(g.mechanism ? { mechanism: g.mechanism } : {}), ...(g.trigger ? { trigger: g.trigger } : {}) } } : {}),
+    ...(c.conditions ? { conditions: c.conditions } : {}),
+  };
+}
 
 export const ObservationRefSchema = z.object({
   id: z.string(), recordedBy: z.enum(["code", "human"]), kind: z.enum(PROBE_ABOUT),

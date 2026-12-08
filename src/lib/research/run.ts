@@ -51,6 +51,8 @@ const QUERY: Partial<Record<FieldId, string>> = {
   human_handover: "developer account sign-in and identity requirements for creating an app",
 };
 const POLICY_TOPIC = "developer changelog and policy changes with effective dates";
+const PROBE_SLOTS = 1; // three crowded out a Todoist approval page in a live run
+const SPEC_TOPIC = "the published OpenAPI specification or official documentation source of the API";
 const CONSEQUENTIAL = new Set<FieldId>(["production", "capabilities", "managed_oauth", "cost", "time"]);
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0);
 
@@ -86,7 +88,8 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
     },
   };
   const store = new SourceStore({
-    fetcher: (url, o) => gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }),
+    // the per-host limit is unchanged; documentation may not use the last slots, which the setup probes need
+    fetcher: (url, o) => gov.fetch(url, { kind: "docs", reserve: Math.min(PROBE_SLOTS, Math.floor(limits.http.maxPerHost / 4)), timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }),
     maxSources: limits.text.maxSources, maxTotalChars: limits.text.maxCharsTotal, maxTextBytes: limits.text.maxCharsPerSource, restrictedHosts: ["composio.dev"],
   });
   const emptyIdentity = (status: Identity["status"], reason: string): Identity => ({ status, input: { raw: redact(raw, secrets).slice(0, 200), kind: null }, officialHosts: [], officialApexes: [], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [], reason });
@@ -215,10 +218,12 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           if (cc.calls + 2 > limits.claude.maxCalls || cc.searches + 1 > limits.claude.maxSearches) { skip("limit_reached:claude"); events.emit("limit_reached", "Limit reached: claude calls or searches", { limit: "claude" }); break; }
           const r0 = { http: gov.counters().http.total, calls: cc.calls, t: gov.elapsedMs() };
           events.emit("round_started", `Round ${n} (${kind}): researching ${targets.join(", ")}`, { round: n, fields: targets.join(",") });
-          const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : [])].join("; ");
+          // an official reference that could not be read in full: ask the same search for its published source
+          const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
+          const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
           await searchOfficial(state, topics, `round-${n}`);
           await crawlOfficial(state, `round-${n}-crawl`);
-          const fresh = documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }).filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
+          const fresh = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
           reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
           if (gov.abortReason()) { announceAbort(); break; }

@@ -66,3 +66,19 @@ test("a DNS lookup is also interrupted by cancellation", { timeout: 4000 }, asyn
     (e: unknown) => e instanceof NetworkPolicyError && e.reason === "cancelled",
   );
 });
+
+// The redirect target is an https URL whose name resolves to a private address. The fixtures have no TLS, so the first
+// hop is plain http; the address check on the second hop is the same code and runs before any connection.
+test("a redirect to an https host that resolves to a private address is refused before connecting", async () => {
+  const f = await fixture((_q, r) => { r.statusCode = 302; r.setHeader("location", "https://internal.test/secret"); r.end(); });
+  const resolved: string[] = [];
+  const deps: TransportDeps = { resolve: async (h) => { resolved.push(h); return h === "internal.test" ? ["10.0.0.5"] : ["127.0.0.1"]; }, addressAllowed: (ip) => ip === "127.0.0.1" };
+  try {
+    await assert.rejects(
+      transportFetch(`http://public.test:${f.port}/start`, { timeoutMs: 2000 }, { ...DISCOVERY_RULES, schemes: ["http:", "https:"], ports: "any" }, deps),
+      (e: unknown) => e instanceof NetworkPolicyError && e.reason === "address_not_allowed",
+    );
+    assert.deepEqual(resolved, ["public.test", "internal.test"], "the target was resolved, rejected and never contacted");
+    assert.equal(f.hits(), 1);
+  } finally { await f.close(); }
+});

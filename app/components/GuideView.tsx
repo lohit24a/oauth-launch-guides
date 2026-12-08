@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { Snapshot } from "../../src/lib/persist/snapshot.ts";
 import type { Guide, Ref } from "../../src/lib/guide/types.ts";
-import { managedSummary, safeSourceUrl, timingLine, uncertainties, whoHasToSayYes } from "../../src/lib/guide/present.ts";
+import { managedSummary, permissionsLine, safeSourceUrl, timingLine, uncertainties, uniqueClaimIds, whoHasToSayYes } from "../../src/lib/guide/present.ts";
 import { VERDICT_NAMES } from "../../src/lib/guide/types.ts";
 import { routeLabel } from "../../src/lib/guide/render.ts";
 import { ShareButton } from "./ShareButton.tsx";
@@ -88,7 +88,7 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
           </div>
         </div>
       ))}
-      {guide.capabilities.selected ? <p>Showing: <strong>{guide.capabilities.selected.replace(/_/g, " ")}</strong></p> : null}
+      {guide.capabilities.selected ? <p>Showing: <strong>{guide.questions.find((q) => q.id === "capability")?.options.find((o) => o.id === guide.capabilities.selected)?.label ?? guide.capabilities.selected.replace(/_/g, " ")}</strong>{permissionsLine(guide) ? <> · {permissionsLine(guide)}</> : null}</p> : null}
 
       <p className="verdict">{guide.verdict.sentence}</p>
       <dl>
@@ -157,7 +157,7 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
       <h2>Details</h2>
       <Section title="Scopes and permissions">
         {guide.capabilities.options.length
-          ? <ul>{guide.capabilities.options.map((o) => <li key={o.id}><strong>{o.id.replace(/_/g, " ")}</strong>: {o.scopes.join(", ")}{ev(o.claimIds)}</li>)}</ul>
+          ? <><ul>{guide.capabilities.options.map((o) => <li key={o.id}><strong>{o.scopes.join(", ")}</strong>: {guide.evidence.claims.find((c) => c.id === o.claimIds[0])?.text.replace(/^Scope \S+: /, "") ?? o.id.replace(/_/g, " ")}{ev(o.claimIds)}</li>)}</ul><p className="muted">A listed scope is documented as available; it is not approval to use it.</p></>
           : <p>No capability-to-scope mapping was established.</p>}
       </Section>
       <Section title="Approval gates and prerequisites">
@@ -196,7 +196,7 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
       <Section title="What is not established">
         <ul>{guide.evidence.unresolvedGaps.map((g) => <li key={`${g.field}.${g.component}`}>{g.field.replace(/_/g, " ")}: {g.component.replace(/_/g, " ")}</li>)}</ul>
       </Section>
-      <Section title="All evidence">{ev(guide.evidence.claims.filter((c) => c.label !== "Unknown").map((c) => c.id))}</Section>
+      <Section title="All evidence">{ev(uniqueClaimIds(guide.evidence.claims.filter((c) => c.label !== "Unknown")))}</Section>
       <Section title="Assumptions">
         <ul>{guide.assumptions.map((a) => <li key={a.id}>{a.text}</li>)}</ul>
       </Section>

@@ -34,3 +34,13 @@ test("the Supabase apikey header is a credential: the uncredentialed discovery l
   assert.deepEqual(findCredentialHeaders({ apikey: "x" }), ["apikey"]);
   await assert.rejects(transportFetch("https://example.com/", { method: "GET", headers: { apikey: "sb_secret_not_real" }, timeoutMs: 1000, maxBytes: 1000 }, DISCOVERY_RULES), /credential_header_not_allowed/);
 });
+
+test("a task-wide cap refuses calls once earlier runs have used it, whatever the per-run cap allows", async () => {
+  const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path");
+  const { CostLedger } = await import("../src/lib/claude/ledger.ts");
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cap-")), "ledger.jsonl");
+  const call = { model: "claude-haiku-5-5", promptTokens: 1000, maxTokens: 1000, searchUses: 1, fetchUses: 0, maxContentTokens: 0 };
+  assert.ok(new BudgetGuard(0.5, {}, { ledger: new CostLedger(file), taskCapUsd: 0.02, runId: "a" }).reserve(call).ok);
+  const second = new BudgetGuard(0.5, {}, { ledger: new CostLedger(file), taskCapUsd: 0.02, runId: "b" }).reserve(call);
+  assert.deepEqual(second, { ok: false, reason: "would_exceed_task_cap" });
+});

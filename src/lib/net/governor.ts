@@ -16,6 +16,8 @@ export class LimitError extends Error {
 export type FetchKind = "docs" | "probe" | "service";
 export interface GovFetchInit {
   kind: FetchKind;
+  /** Per-host slots this request must leave unused (documentation leaves room for the safety probes). */
+  reserve?: number;
   method?: string;
   headers?: Record<string, string>;
   body?: string;
@@ -131,7 +133,7 @@ export class RunGovernor {
       try {
         this.assertOpen();
         if (this.httpTotal >= this.limits.http.maxRequests) throw new LimitError("http_requests", `${this.limits.http.maxRequests}`);
-        if ((this.byHost.get(host) ?? 0) >= this.limits.http.maxPerHost) throw new LimitError("http_per_host", host);
+        if ((this.byHost.get(host) ?? 0) >= this.limits.http.maxPerHost - (init.reserve ?? 0)) throw new LimitError("http_per_host", host);
         const remaining = this.remainingToHardMs();
         if (remaining <= 0) throw new LimitError("deadline");
         const defaultTimeout = init.kind === "probe" ? this.limits.http.probeTimeoutMs : this.limits.http.docsTimeoutMs;

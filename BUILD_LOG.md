@@ -210,3 +210,59 @@ Phase 2D estimated spend: about $0.39 of the $1.00 allowance (four runs $0.375 c
 
 ### Phase 2 completion
 Recorded 2026-12-07 IST. The user accepted Phase 2D as technically complete. The customer-usefulness condition (an actionable guide from a live search) is NOT met and carries into Phase 3 with the accuracy limitations above. The master document is committed as Repository Edition v1.4.1. Live generation is switched off in the database (`generation_limits.enabled = false`, set by the user). Nothing was deployed.
+
+---
+
+## 2026-12-08 - Phase 3A: research accuracy and decision usefulness (implementation; live runs pending)
+
+Recorded 2026-12-08 10:00 IST. Nothing committed, pushed or deployed. No paid call so far in Phase 3A. Database generation was still disabled.
+
+### Causes found (saved artifacts, free fetches of official pages)
+- Lichess: the specification was retrieved but cut at 150,000 of 1,214,253 characters; its 24 scopes and authorize/token URLs sit near 533,000. The terms of service (API use in your own applications) were linked but never fetched.
+- Todoist: the crawl gave "Market your integration" and terms pages a score of zero; the former states certification is optional and not required to develop and share. The normalizer prompt treated a personal token as route availability. Scope rows were re-quoted without their names.
+- Decision rule: positive verdicts required a documented statement about every field component.
+
+### Changed (test first)
+- Cut API descriptions keep their security scheme verbatim; crawl ranks approval, terms, specification pages, skips protocol endpoints and account pages, at most 3 links per directory; tiny script shells recognised.
+- Scopes read by code from OpenAPI scope maps and Markdown permission tables; one compact support check (6,000-token allowance, keeps complete results from a cut-off reply).
+- Optional gate `mechanism`; evidence-sufficiency verdict rule (user decision); specific exemptions never generalised; waits never inferred; uncertainty scoped to affected route and capability; next actions composed from facts; probes to other hosts need a declaration; local cumulative spend cap `GENERATION_TASK_CAP_USD`.
+- Pre-run review: obligation labels are no longer sent for access, availability or scope facts; a failed duplicate of an established fact no longer blocks; an exemption flagged optional is not hidden.
+- Existing tests changed because the rule changed: five asserting the old coverage requirement or "no approval wait", one wording test that relied on a rejected scope claim; registration fixtures use their own quote.
+
+### Verified offline (not evidence of live guide quality)
+- 277 root and 125 Phase 1 tests, all typechecks with no diagnostics, build, audit 9/9.
+- Real pages: 24/24 Lichess and 6/6 Todoist scopes extracted and passing layers 1-4; snapshot with 25 variants 346 KB; simulated crawl reaches the Todoist certification page and both terms pages.
+
+### Phase 3A live runs (2026-12-08 10:10-10:30 IST, local production build, real database, spend cap $0.45 active)
+
+The user enabled generation and raised the ceiling to $1.20. A rejected claim is now ignored only when validated evidence states the same fact (kind, process, mechanism, trigger, capability, conditions); an unusable cap value refuses research.
+
+| Run | Verdicts test / launch | Scopes | Total | Calls | Searches | HTTP | Tokens in / out | Est. cost |
+|---|---|---|---|---|---|---|---|---|
+| Lichess | Unknown / Unknown | 23 of 24 | 82.4 s | 8 | 8 | 15 | 165,430 / 15,583 | $0.1043 |
+| Todoist | Self-service / Self-service (wrong category) | 6 of 6 | 103.2 s | 9 | 7 | 32 | 172,605 / 18,316 | $0.0964 |
+| Todoist (corrective) | Unknown / Unknown | 6 of 6 | 102.8 s | 9 | 7 | 29 | 168,643 / 19,192 | $0.0965 |
+
+Spend: $0.2972 of $0.45 (task ledger: 26 reservations, all reconciled; the database counts the same; cumulative database total $0.6724). One batched support check per run (29, 12 and 15 claims; 9.2-11.7 s).
+
+Outcome:
+- Improved: scopes (from at most 1 to 23 and 6), a capability choice, next actions built from facts (registration, redirect URL, authorization endpoint, what to confirm), no personal-token route.
+- **Usefulness condition not met.** No run produced a correct confident verdict. Run 1 of Todoist omitted the redirect URL requirement and a token limit (should be Conditional); the corrective run captured both but lost the certification exemption because a probe-slot reservation added between runs crowded that page out (reduced from 3 to 1 afterwards, unverified live). Lichess missed the terms-of-service access statement and the `User-Agent` requirement.
+- Fixes after run 1, unverified except as noted: assessment orders launch fields first, asks for setup requirements and limits, leaves scope lists to code (verified in the corrective run for Todoist); documentation retrieval leaves one slot per host for probes.
+- Personalization: choosing a capability changes the permissions shown, not the verdicts. The 23-option Lichess question pushes the verdict below the first phone screen (Phase 4 presentation item).
+- Shares: reload identical, unsupported value refused, the Phase 2 snapshot unchanged, no run or spend added by opening shares.
+- Final: 282 root and 125 Phase 1 tests, three typechecks with no diagnostics, build, audit. Server stopped. Samples: `sample-checks/lichess-2026-12-06.md` (appended), `sample-checks/todoist-2026-12-08.md`.
+
+### Phase 3A checkpoint (2026-12-08 IST)
+
+The user accepted Phase 3A as implemented: better scope coverage, personalization and next actions. **The live verdict usefulness and accuracy conditions are not met.** No further paid runs. Generation is disabled in the database (confirmed read-only) and no local server is running. Nothing deployed.
+
+Offline integrity tests found six defects (support check not told the product; positive verdict despite unassessed requirement fields; requirements lost to the claim limit, malformed replies or Markdown code marks; only two prerequisites in the next action). All corrected, test first; 289 root tests. One existing cap test changed because over-limit requirements are now recorded. The other-product protection rests on the AI check's judgement and is unverified live. Correction record: `sample-checks/todoist-2026-12-08.md`.
+
+Carried into Phase 3C:
+- Field-assessment replies are still sometimes cut off.
+- Approval evidence is retrieved inconsistently between runs (per-host limit, page selection).
+- The one-slot-per-host probe reservation is unverified live.
+- Unnecessary Unknowns (Lichess access and `User-Agent` requirement; the Todoist certification exemption in the corrective run).
+- Also open: the support check's product-applicability judgement; the long capability question above the verdict on phones (Phase 4).
+

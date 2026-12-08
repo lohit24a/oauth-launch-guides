@@ -18,14 +18,13 @@ const rejectedGate = (kind: Rejected["gate"] extends infer G ? (G extends { kind
 
 const productionCoverage = (): Claim[] => ["mandatory_approval", "eligibility_gates", "connection_user_caps", "certifications", "paid_tiers"].map((c) => cover("production", c));
 
-test("R9 Conditional is a positive verdict: it needs the same viability, no-approval evidence and field coverage as Self-service", () => {
+test("R9 Conditional is a positive verdict: it needs the same viability and access evidence as Self-service", () => {
   const prereq = gateClaim("prerequisite", "own_production", { requirement: "user_agent" });
   const onlyPrereq = guide([gateClaim("route_available", "own_production"), prereq]).routes.find((r) => r.route === "own_production")!;
   assert.equal(onlyPrereq.verdict, "unknown", "a prerequisite plus a usable route says nothing about approval or restrictions");
-  assert.ok(onlyPrereq.reasons.includes("no_evidence_that_no_approval_is_needed"));
-  const noCoverage = guide([gateClaim("route_available", "own_production"), gateClaim("no_approval_required", "own_production"), prereq]).routes.find((r) => r.route === "own_production")!;
-  assert.equal(noCoverage.verdict, "unknown");
-  assert.ok(noCoverage.reasons.some((x) => x.startsWith("coverage_missing:production.")));
+  assert.ok(onlyPrereq.reasons.includes("no_public_use_statement"));
+  const sufficient = guide([gateClaim("route_available", "own_production"), gateClaim("no_approval_required", "own_production"), prereq]).routes.find((r) => r.route === "own_production")!;
+  assert.equal(sufficient.verdict, "conditional", "caps, certifications and paid plans need no statement when nothing raises them");
   const full = guide([gateClaim("route_available", "own_production"), gateClaim("no_approval_required", "own_production"), prereq, ...productionCoverage()]).routes.find((r) => r.route === "own_production")!;
   assert.equal(full.verdict, "conditional");
   const unresolved = guide([gateClaim("route_available", "own_production"), gateClaim("no_approval_required", "own_production"), prereq, ...productionCoverage()], {}, { rejected: [rejectedGate("mandatory_approval", "own_production")] }).routes.find((r) => r.route === "own_production")!;
@@ -56,11 +55,11 @@ test("R2 evidenced unavailability/restriction needs no viability evidence; viabi
   assert.ok(noApprovalOnly.reasons.includes("no_route_viability_evidence"));
 });
 
-test("R2 Self-service needs adequate coverage, not just the absence of an identified approval", () => {
+test("R2 Self-service needs an affirmative access statement, not just the absence of an identified approval", () => {
   const base = [gateClaim("route_available", "own_test"), gateClaim("no_approval_required", "own_test")];
-  const noCoverage = guide(base).routes.find((r) => r.route === "own_test")!;
-  assert.equal(noCoverage.verdict, "unknown");
-  assert.ok(noCoverage.reasons.some((x) => x.startsWith("coverage_missing:testing.")));
+  const silent = guide([gateClaim("route_available", "own_test")]).routes.find((r) => r.route === "own_test")!;
+  assert.equal(silent.verdict, "unknown");
+  assert.ok(silent.reasons.includes("no_testing_access_statement"));
   const withUnresolved = guide([...base, ...testingCoverage()], {}, { rejected: [rejectedGate("mandatory_approval", "own_test")] }).routes.find((r) => r.route === "own_test")!;
   assert.equal(withUnresolved.verdict, "unknown", "a rejected critical candidate propagates uncertainty to the route");
   const unvalidated = { ...gateClaim("restricted_access", "own_test"), validation: { layers: { schema: "pass", source: "pass", quote_numeric: "pass", observation: "n/a", semantic: "not_run" }, outcome: "unvalidated", reasons: ["semantic_failed"] } } as Claim;
@@ -156,7 +155,7 @@ test("timelines: ranges come only from validated stage-total claims; waits are n
   assert.equal(differing.status, "unknown");
 });
 
-test("R7 Not supported routes get not_applicable timelines even with stray duration claims; self-service has no approval wait", () => {
+test("R7 Not supported routes get not_applicable timelines even with stray duration claims; self-service never implies zero wait", () => {
   const unavailable = gateClaim("route_unavailable", "own_production");
   const stray = gateClaim("wait_time", "own_production", { stage: "production_ready", total: true, range: { min: 5, max: 10, unit: "days" } }, { field: "time" });
   const t = guide([unavailable, stray]).timelines.production_ready;
@@ -164,7 +163,7 @@ test("R7 Not supported routes get not_applicable timelines even with stray durat
   assert.equal(t.providerWait.status, "not_applicable");
   assert.equal(t.handsOn.status, "not_applicable");
   const ss = guide([...testingCoverage(), gateClaim("route_available", "own_test"), gateClaim("no_approval_required", "own_test")]).timelines.test_ready;
-  assert.equal(ss.providerWait.status, "not_applicable");
+  assert.equal(ss.providerWait.status, "unknown");
 });
 
 test("measured human time, probe elapsed time and provider waiting time stay distinct", () => {

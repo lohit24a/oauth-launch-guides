@@ -57,7 +57,7 @@ function questionsFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], s: 
     return prints.size >= 2;
   };
   if (caps.length >= 2 && material(caps.map((o) => ({ ...s, capability: o.id })))) {
-    out.push({ id: "capability", prompt: "What does your agent need to do?", reason: "Different capabilities map to different scopes, prerequisites, approvals, steps or timelines in the validated evidence.", options: caps.map((o) => ({ id: o.id, label: o.id.replace(/_/g, " "), claimIds: o.claimIds })) });
+    out.push({ id: "capability", prompt: "What does your agent need to do?", reason: "Different capabilities map to different scopes, prerequisites, approvals, steps or timelines in the validated evidence.", options: caps.map((o) => ({ id: o.id, label: o.label, claimIds: o.claimIds })) });
   }
   if (mode === "curated") {
     const used = <K extends "audience" | "data">(k: K, all: readonly string[]) => all.filter((v) => claims.some((c) => (c.conditions?.when?.[k] as string[] | undefined)?.includes(v)));

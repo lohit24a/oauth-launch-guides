@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { normalizeQuoteText } from "./text.ts";
 import { extractMaterialNumbers, numKey, quoteKeySet } from "./numbers.ts";
-import { CandidateSchema, GATE_TOPIC_KINDS, componentIds, type Candidate, type Claim, type GateFact, type Label, type ObservationRef, type Rejected } from "./ledger.ts";
+import { assertedBy, unparsedRequirement, CandidateSchema, GATE_TOPIC_KINDS, componentIds, type Candidate, type Claim, type GateFact, type Label, type ObservationRef, type Rejected } from "./ledger.ts";
 import { refFromProbe, renderObservationText } from "./observations.ts";
 import type { ResearchPacket } from "../research/types.ts";
 
@@ -25,6 +25,9 @@ const LEAD_RE = /^L\d+$/;
 const CRITICAL_TERMS = /approv|\breview|verif|restrict|assessment|eligib|certif|audit|security/i;
 const UNIT_RE = { minutes: /\bmin(?:ute)?s?\b/i, hours: /\b(?:hours?|hrs?)\b/i, days: /\bdays?\b/i, business_days: /business\s+days?/i, weeks: /\bweeks?\b/i, usd: /\$|\busd\b|\bdollars?\b/i } as const;
 const HUMAN_GATE_KINDS = new Set(["route_available", "no_approval_required", "prerequisite"]);
+
+/** Components whose claims can support a positive verdict, so they always need the support check. */
+const DECISION_COMPONENTS = new Set(["test_access", "test_blockers", "eligibility_gates"]);
 
 /** Every claim carrying a structured decision input is critical; descriptive claims are critical only on approval-like wording. */
 export function isCritical(c: { gate?: GateFact | undefined; text: string; quotes: string[] }): boolean {
@@ -78,7 +81,7 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
     const key = typeof guess?.key === "string" ? guess.key : "(unknown)";
     const textGuess = typeof guess?.text === "string" ? guess.text.slice(0, 300) : "";
     const reject = (layer: 1 | 2 | 3 | 4, reasons: string[], c?: Candidate) => {
-      rejected.push({ key, text: c ? c.text.slice(0, 300) : textGuess, ...(c ? { field: c.field, topic: c.topic } : {}), ...(c?.gate ? { gate: { route: c.gate.route, kind: c.gate.kind } } : {}), critical: c ? isCritical({ gate: c.gate, text: c.text, quotes: c.evidence.flatMap((e) => (e.kind === "source" ? [e.quote] : [])) }) : false, layer, reasons });
+      rejected.push({ key, text: c ? c.text.slice(0, 300) : textGuess, ...(c ? { field: c.field, topic: c.topic } : {}), ...(c ? assertedBy(c) : {}), ...(c ? { critical: isCritical({ gate: c.gate, text: c.text, quotes: c.evidence.flatMap((e) => (e.kind === "source" ? [e.quote] : [])) }) } : unparsedRequirement(item)), layer, reasons });
     };
 
     // ---- layer 1: typed schema ----
@@ -162,7 +165,7 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
     const id = claimId(c);
     if (seen.has(id)) { reject(1, ["duplicate_claim"], c); continue; }
     seen.add(id);
-    const critical = c.topic !== "unknown_gap" && isCritical({ gate: c.gate, text: c.text, quotes: srcEv.map((e) => e.quote) }); // a gap asserts nothing
+    const critical = c.topic !== "unknown_gap" && (isCritical({ gate: c.gate, text: c.text, quotes: srcEv.map((e) => e.quote) }) || DECISION_COMPONENTS.has(c.component ?? "")); // a gap asserts nothing
     const codeOnly = obsEv.length > 0 && !c.gate && obsEv.every((e) => ctx.observations.get(e.observationId)?.recordedBy === "code");
     // identity components verified by Phase 2A's deterministic retrieval + brand match are code-verified, not AI-judged
     const codeVerifiedIdentity = c.topic === "identity" && c.origin === "phase2a_finding" && !c.gate;

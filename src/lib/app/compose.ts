@@ -2,6 +2,7 @@
 // otherwise the same pipeline runs with a control that refuses, so curated matches and disambiguation still work.
 import path from "node:path";
 import { PaidClient } from "../claude/client.ts";
+import { CostLedger } from "../claude/ledger.ts";
 import { GovernedLlm } from "../claude/port.ts";
 import { productionCurated } from "../curated/registry.ts";
 import { loadHumanObservations } from "../evidence/humanObs.ts";
@@ -25,8 +26,17 @@ export function composeGeneration(env: Env, headers: Headers): { deps: GenerateD
   const supabase = supabaseFromEnv(env);
   const key = env["ANTHROPIC_API_KEY"];
   const visitor = visitorKey(headers, env);
-  const enabled = env["GENERATION_ENABLED"] === "true" && !!key && !!supabase && !!visitor;
+  // a cap that was set but cannot be read refuses research rather than running without it
+  const rawCap = env["GENERATION_TASK_CAP_USD"];
+  const cap = Number(rawCap);
+  const capUnusable = rawCap !== undefined && !(cap > 0);
+  const enabled = env["GENERATION_ENABLED"] === "true" && !!key && !!supabase && !!visitor && !capUnusable;
+  // local controlled testing only: a task-wide cap on top of the per-run guard and the database limits
+  const ledger = cap > 0 ? new CostLedger(path.join(process.cwd(), ".research-data", "phase3a-ledger.jsonl")) : null;
+  if (ledger) console.log(JSON.stringify({ spendCap: "active", taskCapUsd: cap, recordedUsd: Number(ledger.totals().totalUsd.toFixed(6)) }));
+  const spend = ledger ? { spend: { ledger, taskCapUsd: cap } } : {};
   const deps: GenerateDeps = {
+    ...spend,
     provenance: "production",
     llm: (gov, guard) => new GovernedLlm(new PaidClient(key ?? "", guard), gov),
     store: snapshotStore(env),

@@ -3,6 +3,7 @@
 // One deadline and one spend guard cover the whole request; research can never consume the validation allowance.
 import { BudgetGuard } from "../claude/budgetGuard.ts";
 import { CappedLlm, type LlmPort } from "../claude/port.ts";
+import type { CostLedger } from "../claude/ledger.ts";
 import { resolveCatalog } from "../curated/catalog.ts";
 import type { CuratedRegistry } from "../curated/registry.ts";
 import { buildLedger } from "../evidence/build.ts";
@@ -32,6 +33,8 @@ export interface GenerateDeps {
   curated: CuratedRegistry;
   human?: HumanObservation[];
   secrets?: string[];
+  /** Optional cumulative cap across runs (write-ahead ledger). It can only restrict spending. */
+  spend?: { ledger: CostLedger; taskCapUsd: number };
   http?: { rules?: LaneRules; deps?: TransportDeps };
   researchLimits?: Section<RunLimits>;
   now?: () => Date;
@@ -102,7 +105,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
   if (!reservation.ok) return end({ type: "refused", reason: reservation.reason, message: REFUSED[reservation.reason] ?? "Research was refused by the usage limits." });
 
   const runId = `web-${now().getTime().toString(36)}-${newShareId().slice(0, 6)}`;
-  const guard = new BudgetGuard(RUN_PLAN.totalUsd, { maxRequests: RUN_PLAN.totalCalls, maxSearchUses: RUN_PLAN.totalSearches, maxFetchUses: RUN_PLAN.totalFetches, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: STAGE_DEFAULTS.maxTokens, maxPromptTokens: 60_000 }, { runId });
+  const guard = new BudgetGuard(RUN_PLAN.totalUsd, { maxRequests: RUN_PLAN.totalCalls, maxSearchUses: RUN_PLAN.totalSearches, maxFetchUses: RUN_PLAN.totalFetches, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: STAGE_DEFAULTS.maxTokens, maxPromptTokens: 60_000 }, { runId, ...(deps.spend ?? {}) });
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(cutoffMs)]);
   let status: "completed" | "failed" | "cancelled" = "failed";
   const cancelled = () => { status = "cancelled"; return end({ type: "cancelled", message: "The research run was cancelled. Nothing was saved." }); };

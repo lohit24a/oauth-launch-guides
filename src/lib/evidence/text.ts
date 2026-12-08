@@ -5,6 +5,7 @@ export function normalizeQuoteText(s: string): string {
     // a Markdown link reads as its text (applied to source and quote alike)
     .replace(/\[([^\[\]]*)\]\((?:[^()\s]|\([^()\s]*\))*\)/g, "$1")
     .replace(/[\[\]]/g, "") // a quote may keep a link's brackets without its address
+    .replace(/`/g, "") // Markdown code marks are not words (applied to source and quote alike)
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”‟]/g, '"')
     .replace(/[‐-―−]/g, "-")

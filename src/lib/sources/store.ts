@@ -8,6 +8,7 @@ import { defaultDeps, transportFetch, type TransportDeps, type TransportResult }
 import { LimitError } from "../net/governor.ts";
 import { istTimestamp } from "../evidence/sanitize.ts";
 import { classifySource, normalizeHost, type Classification, type IdentityScope } from "./classify.ts";
+import { cutKeepingScheme } from "./specSections.ts";
 
 export type SourceType = "html" | "json" | "markdown" | "text" | "other";
 
@@ -191,10 +192,11 @@ export class SourceStore {
     const raw = res.body.toString("utf8");
     let text = sourceType === "html" ? htmlToText(raw) : raw;
     let truncated = res.truncated;
-    if (Buffer.byteLength(text) > this.maxText) { text = Buffer.from(text).subarray(0, this.maxText).toString("utf8"); truncated = true; }
     const remaining = this.maxTotalChars - this.totalChars;
     if (remaining < 1000) throw new LimitError("retained_chars", `${this.maxTotalChars}`);
-    if (text.length > remaining) { text = text.slice(0, remaining); truncated = true; }
+    // one cut to whichever cap is tighter (characters never exceed bytes), keeping an API description's security scheme
+    const cap = Math.min(this.maxText, remaining);
+    if (Buffer.byteLength(text) > cap) { text = cutKeepingScheme(text, cap); truncated = true; }
     this.totalChars += text.length;
     const now = new Date();
     const host = normalizeHost(finalUrl.hostname);

@@ -13,6 +13,7 @@ import { loadHumanObservations as _load, humanCandidates, matchesIdentity, refFr
 import { LedgerSchema, SEMANTIC_DISCLAIMER, type Candidate, type Claim, type Ledger, type Rejected } from "./ledger.ts";
 import { fallbackCandidates, normalizePacket, observationCandidates, type NormalizationResult } from "./normalize.ts";
 import { classifyPolicy, conflictCandidates } from "./policy.ts";
+import { scopeCandidates } from "./scopes.ts";
 import { applySemantic, resolveConflicts, semanticCheck, type SemanticReport } from "./semantic.ts";
 import { contextFromPacket, validateCandidates } from "./validate.ts";
 import { refFromProbe } from "./observations.ts";
@@ -72,7 +73,11 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     ev?.emit("normalization_finished", `Normalization ${norm.status}${norm.reason ? ` (${norm.reason})` : ""}: ${norm.candidates.length} candidate claims`, { status: norm.status, candidates: norm.candidates.length });
 
     // ---- layers 1-4 (deterministic) ----
-    const all: unknown[] = [...norm.candidates, ...identityCandidates(packet), ...observationCandidates(packet), ...human.flatMap(humanCandidates)];
+    // scope definitions come from code; a model mapping that only repeats them is dropped, never counted against anything
+    const scopes = scopeCandidates(packet);
+    const named = new Set(scopes.flatMap((c) => c.gate?.scopes ?? []));
+    const repeats = (c: unknown) => { const g = (c as Candidate).gate; return g?.kind === "scope_mapping" && !!g.scopes?.length && g.scopes.every((s) => named.has(s)); };
+    const all: unknown[] = [...norm.candidates.filter((c) => !repeats(c)), ...scopes, ...identityCandidates(packet), ...observationCandidates(packet), ...human.flatMap(humanCandidates)];
     const v = validateCandidates(all, ctx);
     rejected = [...norm.modelRejections, ...v.rejected];
     const pol = classifyPolicy(v.claims, opts.evaluationDate);
@@ -82,7 +87,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
 
     // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
     if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
-    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 40, maxChars: 90_000 });
+    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
     const applied = applySemantic(claims, report);
     rejected.push(...applied.rejected);
     const rc = resolveConflicts(applied.claims, pairs, report);

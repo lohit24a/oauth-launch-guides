@@ -91,8 +91,12 @@ test("malformed items are dropped individually; the rest survive; the cap is enf
   const r = await normalizePacket(p, ctxOf(p), call([{ nonsense: true }, ...many]), { timeoutMs: 1000, maxClaims: 24 });
   assert.equal(r.status, "ok");
   assert.equal(r.candidates.length, 24);
-  assert.equal(r.modelRejections.length, 1);
-  assert.equal(r.modelRejections[0]!.layer, 1);
+  const malformed = r.modelRejections.filter((x) => !x.reasons.includes("claim_limit"));
+  assert.equal(malformed.length, 1);
+  assert.equal(malformed[0]!.layer, 1);
+  const overLimit = r.modelRejections.filter((x) => x.reasons.includes("claim_limit"));
+  assert.equal(overLimit.length, 16, "requirement claims over the limit stay visible as unresolved");
+  assert.ok(overLimit.every((x) => x.critical && x.gate?.kind === "mandatory_approval"));
 });
 
 test("model failure, refusal or unparseable output falls back; nothing paraphrased is promoted (S1)", async () => {

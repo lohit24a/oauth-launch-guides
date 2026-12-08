@@ -50,7 +50,7 @@ test("the ledger drives route verdicts, timelines, policy and the capability que
   assert.equal(GuideSchema.safeParse(g).success, true);
   assert.deepEqual(verdicts(g), { own_test: "self_service", own_production: "approval_required", managed: "unknown" });
   assert.equal(g.timelines.production_ready.providerWait.status, "range");
-  assert.equal(g.timelines.test_ready.providerWait.status, "not_applicable");
+  assert.equal(g.timelines.test_ready.providerWait.status, "unknown", "no verdict establishes that there is no wait");
   assert.equal(g.upcomingPolicy?.length, 1, "the announced security assessment is shown separately");
   assert.equal(g.routes[1]!.prerequisites.length, 1);
   assert.deepEqual(g.questions.map((x) => x.id), ["capability"]);

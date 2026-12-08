@@ -15,9 +15,8 @@ export function effortText(t: Timeline): string {
 
 export function waitText(t: Timeline): string {
   const w = t.providerWait;
-  if (w.status === "range") return `${formatRange(w.min, w.max, w.unit)} of external waiting`;
-  // "not_applicable" is only set when validated evidence establishes that no approval gates the route
-  return w.status === "not_applicable" ? "no approval wait applies, per the cited evidence" : "external wait unknown";
+  // only a validated duration is ever shown; no evidence establishes "no wait"
+  return w.status === "range" ? `${formatRange(w.min, w.max, w.unit)} of external waiting` : "external wait unknown";
 }
 
 export function timingLine(t: Timeline): string {
@@ -49,7 +48,9 @@ export interface Uncertainty { stage: "Testing" | "Public launch"; established: 
 
 const REASON: Array<[RegExp, string]> = [
   [/^no_route_viability_evidence/, "whether this route can be used at all"],
-  [/^no_evidence_that_no_approval_is_needed/, "whether any approval is needed (the sources do not say either way)"],
+  [/^setup_requirements_not_assessed/, "whether any setup requirement was missed (part of the assessment did not run)"],
+  [/^no_testing_access_statement/, "whether testing is open to your app (the sources do not say)"],
+  [/^no_public_use_statement/, "who may use your app publicly and whether review applies (the sources do not say)"],
   [/^prerequisite_without_viability_evidence/, "whether the route is usable once the prerequisite is met"],
   [/^coverage_missing:\w+\.(\w+)/, "$1"],
   [/^(higher_severity_unresolved|unresolved_critical_candidate)/, "a possible requirement that could not be validated"],
@@ -94,6 +95,23 @@ export function managedSummary(g: Guide): { headline: string; checks: Array<{ qu
     return c.state === "not_available" ? "Not covered, per the cited evidence" : "Not established";
   };
   return { headline, checks: g.managed.checks.map((c) => ({ question: c.question, answer: answer(c), claimIds: c.claimIds })) };
+}
+
+/** The permissions for the selected capability, or null when none is selected. Listing a scope is not approval to use it. */
+export function permissionsLine(g: Guide): string | null {
+  const scopes = g.capabilities.options.find((o) => o.id === g.capabilities.selected)?.scopes;
+  return scopes?.length ? `Permissions to request: ${scopes.join(", ")}` : null;
+}
+
+/** One excerpt credited to several components is one piece of evidence to a reader. */
+export function uniqueClaimIds(claims: Array<{ id: string; text: string; evidence: Array<{ kind: string; quote?: string; observationId?: string; relation?: string }> }>): string[] {
+  const seen = new Set<string>();
+  return claims.filter((c) => {
+    const key = JSON.stringify([c.text, c.evidence.map((e) => e.quote ?? `${e.observationId}:${e.relation}`)]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map((c) => c.id);
 }
 
 export function safeSourceUrl(sourceId: string, sources: Array<{ id: string; url: string }>): string | null {

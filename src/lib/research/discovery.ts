@@ -26,9 +26,9 @@ export interface RunState {
 const errCode = (e: unknown): string => (e instanceof LimitError ? `limit_${e.code}` : (e as { reason?: string }).reason ?? "error");
 const pathOf = (u: string) => { try { const x = new URL(u); return `${x.host}${x.pathname}`; } catch { return "invalid-url"; } };
 
-/** A large HTML body with almost no readable text: a JavaScript shell or empty page. Not retained as evidence. */
+/** An HTML body with almost no readable text: a JavaScript shell or empty page. Not retained as evidence. */
 export function isShell(r: SourceRecord): boolean {
-  return r.sourceType === "html" && r.textBytes < 300 && r.bodyBytes > 3000;
+  return r.sourceType === "html" && r.textBytes < 300 && (r.bodyBytes > 3000 || (r.bodyBytes > 400 && r.textToBodyRatio < 0.1));
 }
 
 export function officialRecords(s: RunState): SourceRecord[] {
@@ -116,10 +116,15 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
   return { retrieved: results.filter(Boolean).length };
 }
 
-// Whole path words only ("zapier" is not "api"). Pages about authorization itself outrank general developer pages.
-const AUTH_WORD = /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|scopes?|permissions?|regist\w*|verif\w*|reviews?|consent)$/;
-const DOC_WORD = /^(?:apps?|apis?|developers?|security|polic\w*|changelog|releases?|pricing|rates?|limits?|marketplace)$/;
-const SIGN_IN_PAGE = /\/(?:log[-_]?in|sign[-_]?(?:in|up)|log[-_]?out)(?:\/|$)/i;
+// Whole path words only ("zapier" is not "api"). Pages that decide a launch (authorization, approval, terms, the
+// published specification) outrank general developer pages.
+const AUTH_WORD = /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|scopes?|permissions?|regist\w*|verif\w*|reviews?|consent|approv\w*|certif\w*|submi\w*|publish\w*|market\w*|listings?|distribut\w*|terms|tos|openapi|swagger)$/;
+const DOC_WORD = /^(?:apps?|apis?|developers?|security|polic\w*|changelog|releases?|pricing|rates?|limits?|introduction|overview)$/;
+/** One directory (typically a catalog of listings) may not take every slot of a round. */
+const MAX_PER_DIRECTORY = 3;
+const SIGN_IN_PAGE = /\/(?:log[-_]?in|sign[-_]?(?:in|up)|log[-_]?out|account)(?:\/|$)/i;
+/** OAuth protocol endpoints and metadata are probed, never crawled as documentation. */
+const PROTOCOL_ENDPOINT = /\/\.well-known\/|\/oauth2?\/(?:v\d+\/)?(?:authorize|token|access_token|register|revoke|userinfo)\/?$/i;
 const LOCALE_SEGMENT = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i;
 
 const linkScore = (u: URL) => u.pathname.toLowerCase().split(/[^a-z0-9]+/).reduce((n, w) => n + (AUTH_WORD.test(w) ? 3 : DOC_WORD.test(w) ? 1 : 0), 0);
@@ -132,13 +137,18 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
   const seen = new Set(retrieved.flatMap((l) => { const u = parse(l); return u ? [pageKey(u)] : []; }));
   const ranked = links.flatMap((url, order) => {
     const u = parse(url);
-    const score = u && !SIGN_IN_PAGE.test(u.pathname) ? linkScore(u) : 0;
+    const score = u && !SIGN_IN_PAGE.test(u.pathname) && !PROTOCOL_ENDPOINT.test(u.pathname) && !u.searchParams.has("client_id") ? linkScore(u) : 0;
     return u && score > 0 ? [{ url, order, score, key: pageKey(u), translated: LOCALE_SEGMENT.test(u.pathname) }] : [];
   }).sort((a, b) => b.score - a.score || Number(a.translated) - Number(b.translated) || a.order - b.order);
   const out: string[] = [];
+  const perDirectory = new Map<string, number>();
   for (const c of ranked) {
     if (out.length >= cap) break;
     if (seen.has(c.key)) continue;
+    const dir = c.key.slice(0, c.key.lastIndexOf("/"));
+    const isRoot = !dir.includes("/");
+    if (!isRoot && (perDirectory.get(dir) ?? 0) >= MAX_PER_DIRECTORY) continue;
+    perDirectory.set(dir, (perDirectory.get(dir) ?? 0) + 1);
     seen.add(c.key);
     out.push(c.url);
   }
