@@ -1,0 +1,1930 @@
+{
+ "schemaVersion": 1,
+ "slug": "github-oauth-apps",
+ "version": 1,
+ "review": {
+  "reviewer": "lohit24a",
+  "reviewedAt": "2026-12-08",
+  "recheckAt": "2027-01-04"
+ },
+ "evaluationDate": "2026-12-08",
+ "approval": {
+  "ledgerSha": "84c4a1c2a0b6e8c43c513f9fb511e82bbac1616749d1fcded58f84e81636b203",
+  "contentSha": "013164b1e4352061226fb417fc5c41db8f6b04771d3dbc20f3ff429eea613649"
+ },
+ "ledger": {
+  "schemaVersion": 1,
+  "ledgerId": "L-69cc57b225",
+  "packetRunId": "curated-github-oauth-apps",
+  "packetStatus": "partial",
+  "builtAt": "2026-12-08T07:57:08.366Z",
+  "builtAtIst": "2026-12-08 13:27:08 IST",
+  "evaluationDate": "2026-12-08",
+  "identity": {
+   "status": "resolved",
+   "canonicalName": "GitHub OAuth Apps",
+   "provider": "GitHub",
+   "homepageUrl": "https://docs.github.com/en/apps/oauth-apps",
+   "entityKey": "github.com",
+   "officialHosts": [
+    "docs.github.com",
+    "github.blog",
+    "blog.github.com"
+   ],
+   "candidates": []
+  },
+  "claims": [
+   {
+    "id": "C-aaf8e81e",
+    "key": "identity",
+    "field": "application_identity",
+    "topic": "identity",
+    "text": "You can create and register an OAuth app on GitHub under a personal or organization account.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "You can create and register an OAuth app under your personal account or under any organization you have administrative access to.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     }
+    ],
+    "component": "api_product",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-7b46fac8",
+    "key": "auth",
+    "field": "authentication",
+    "topic": "auth_method",
+    "text": "Browser-based apps use the web application flow; headless apps use the device flow.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ce29d52054f5",
+      "quote": "web application flow: Used to authorize users for standard OAuth apps that run in the browser.",
+      "retrievedAt": "2026-12-08T06:39:11.473Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ce29d52054f5",
+      "quote": "device flow: Used for headless apps, such as CLI tools.",
+      "retrievedAt": "2026-12-08T06:39:11.473Z"
+     }
+    ],
+    "component": "supported_methods",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-dd621b12",
+    "key": "register",
+    "field": "registration",
+    "topic": "gate",
+    "text": "Create and register an OAuth app under your personal account or an organization you administer.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "You can create and register an OAuth app under your personal account or under any organization you have administrative access to.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     }
+    ],
+    "gate": {
+     "kind": "route_available",
+     "route": "any",
+     "mechanism": "oauth_app"
+    },
+    "component": "registration_path",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-2417fc06",
+    "key": "callback",
+    "field": "registration",
+    "topic": "registration_path",
+    "text": "When registering, you enter your app's homepage URL and its authorization callback URL.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "In \"Homepage URL\", type the full URL to your app's website.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "In \"Authorization callback URL\", type the callback URL of your app.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-14704ed7",
+    "key": "github-apps",
+    "field": "registration",
+    "topic": "descriptive",
+    "text": "GitHub Apps are a different kind of app with fine-grained permissions; GitHub suggests considering one instead of an OAuth app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "Consider building a GitHub App instead of an OAuth app.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "GitHub Apps use fine-grained permissions, give the user more control over which repositories the app can access",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     }
+    ],
+    "component": "alternative_mechanisms",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-67ebafd6",
+    "key": "scope-profile",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope read:user: Read a user's profile data.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f0d89c2d1756",
+      "quote": "| read:user | Grants access to read a user's profile data.",
+      "retrievedAt": "2026-12-08T06:39:11.778Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "read_profile",
+     "scopes": [
+      "read:user"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-83686682",
+    "key": "scope-public",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope public_repo: Read and write public repositories.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f0d89c2d1756",
+      "quote": "| public_repo | Limits access to public repositories. That includes read/write access to code",
+      "retrievedAt": "2026-12-08T06:39:11.778Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "public_repositories",
+     "scopes": [
+      "public_repo"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-ded8eef8",
+    "key": "scope-repo",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope repo: Full access to public and private repositories.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f0d89c2d1756",
+      "quote": "| repo | Grants full access to public and private repositories including read and write access to code",
+      "retrievedAt": "2026-12-08T06:39:11.778Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "private_repositories",
+     "scopes": [
+      "repo"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-532f7330",
+    "key": "no-readonly-code",
+    "field": "testing",
+    "topic": "descriptive",
+    "text": "Access to source code cannot be limited to read-only.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2d69e569e586",
+      "quote": "Currently, you can't scope source code access to read-only.",
+      "retrievedAt": "2026-12-08T06:39:12.667Z"
+     }
+    ],
+    "component": "test_blockers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-6bb3bf31",
+    "key": "open-use",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "People can connect their GitHub identity to third-party applications using OAuth.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2d69e569e586",
+      "quote": "You can connect your GitHub identity to third-party applications using OAuth.",
+      "retrievedAt": "2026-12-08T06:39:12.667Z"
+     }
+    ],
+    "component": "eligibility_gates",
+    "componentStatus": "not_applicable",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-b9ce7d01",
+    "key": "consent",
+    "field": "human_handover",
+    "topic": "descriptive",
+    "text": "When the user accepts your authorization request, GitHub returns a temporary code to your app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ce29d52054f5",
+      "quote": "If the user accepts your request, GitHub redirects back to your site with a temporary code",
+      "retrievedAt": "2026-12-08T06:39:11.473Z"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-5b6e8b6e",
+    "key": "verified-email",
+    "field": "production",
+    "topic": "gate",
+    "text": "Each person connecting must verify their email address before they can authorize an OAuth app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2d69e569e586",
+      "quote": "You can connect your GitHub identity to third-party applications using OAuth.",
+      "retrievedAt": "2026-12-08T06:39:12.667Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_2d69e569e586",
+      "quote": "You must verify your email address before you can authorize an OAuth app.",
+      "retrievedAt": "2026-12-08T06:39:12.667Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "any",
+     "requirement": "verified_email",
+     "approver": "end_user"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-4c912e21",
+    "key": "org-approval",
+    "field": "production",
+    "topic": "gate",
+    "text": "Members cannot authorize the app for organization resources until an organization owner approves it.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_703198c0e045",
+      "quote": "When OAuth app access restrictions are enabled, organization members and outside collaborators cannot authorize OAuth app access to organization resources. Users can request owner approval for OAuth apps they'd like to use",
+      "retrievedAt": "2026-12-08T06:39:12.332Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_703198c0e045",
+      "quote": "API access to private organization resources is not available for unapproved OAuth apps.",
+      "retrievedAt": "2026-12-08T06:39:12.332Z"
+     }
+    ],
+    "gate": {
+     "kind": "mandatory_approval",
+     "route": "any",
+     "requirement": "organization_approval",
+     "trigger": "your app needs an organization's resources, not only your personal account's, and that organization has enabled OAuth app access restrictions",
+     "approver": "customer_admin",
+     "asideFor": [
+      "developer"
+     ]
+    },
+    "component": "mandatory_approval",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:ai_batch_check_supported"
+     ]
+    }
+   },
+   {
+    "id": "C-b0490b08",
+    "key": "org-default",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "OAuth app access restrictions are on by default in a newly created organization.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_703198c0e045",
+      "quote": "When you create a new organization, OAuth app access restrictions are enabled by default.",
+      "retrievedAt": "2026-12-08T06:39:12.332Z"
+     }
+    ],
+    "conditions": {
+     "when": {
+      "audience": [
+       "organization",
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-dbd820e9",
+    "key": "paid-listing",
+    "field": "production",
+    "topic": "gate",
+    "text": "To publish a paid plan on GitHub Marketplace, your app must be owned by an organization that is a verified publisher.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_d4182ed96e23",
+      "quote": "To publish a paid plan for your app on the GitHub Marketplace, your app must be owned by an organization that is a verified publisher.",
+      "retrievedAt": "2026-12-08T06:39:14.122Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "publisher_verification",
+     "trigger": "you publish a paid plan for your app on GitHub Marketplace"
+    },
+    "component": "certifications",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-bc14e772",
+    "key": "paid-users",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "For a paid GitHub Marketplace listing, OAuth apps should have a minimum of 200 users.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_d4182ed96e23",
+      "quote": "To publish a paid app (or an app that offers a paid plan), you must also meet the following requirements:",
+      "retrievedAt": "2026-12-08T06:39:14.122Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_d4182ed96e23",
+      "quote": "OAuth apps should have a minimum of 200 users.",
+      "retrievedAt": "2026-12-08T06:39:14.122Z"
+     }
+    ],
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-60a875b3",
+    "key": "token-requests",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "OAuth apps are limited to 2,000 access token requests per hour.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_06a481f5ad9f",
+      "quote": "OAuth apps are subject to a rate limit of 2,000 access token requests per hour.",
+      "retrievedAt": "2026-12-08T06:39:13.209Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-db567cbc",
+    "key": "ten-tokens",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "There is a limit of ten tokens per user, application and scope combination.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2d69e569e586",
+      "quote": "There is a limit of ten tokens that are issued per user/application/scope combination",
+      "retrievedAt": "2026-12-08T06:39:12.667Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-9adb6f4b",
+    "key": "app-limit",
+    "field": "testing",
+    "topic": "descriptive",
+    "text": "A user or organization can own up to 100 OAuth apps.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_996a4496ed25",
+      "quote": "A user or organization can own up to 100 OAuth apps.",
+      "retrievedAt": "2026-12-08T06:39:11.109Z"
+     }
+    ],
+    "component": "test_blockers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-1ab06f20",
+    "key": "expiring-tokens",
+    "field": "authentication",
+    "topic": "policy_change",
+    "text": "Starting January 5, 2027, newly registered OAuth apps on GitHub.com support only expiring user access tokens.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2ec16d68dcce",
+      "quote": "Starting January 5, 2027, newly registered GitHub Apps and OAuth apps support only expiring user access tokens. Tokens issued before then aren't affected.",
+      "retrievedAt": "2026-12-08T06:39:13.561Z"
+     }
+    ],
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "January 5, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-1fccca78",
+    "key": "fragments",
+    "field": "authentication",
+    "topic": "policy_change",
+    "text": "Starting February 1, 2027, GitHub rejects OAuth authorization requests whose redirect URI contains a URL fragment.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_98a4915b5edd",
+      "quote": "Starting February 1, 2027, GitHub will reject OAuth authorization requests that use a redirect URI containing a URL fragment.",
+      "retrievedAt": "2026-12-08T06:39:13.845Z"
+     }
+    ],
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "February 1, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-0bd9ce47",
+    "key": "obs:O-1:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-1 (GET github.com/login/oauth/authorize) at 2026-12-08 12:09:14 IST: observed: HTTP 200 final=https://github.com/login; visible text is a sign-in page. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "authorize-dummy",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-f1a9bc3f",
+    "key": "obs:O-1:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-1 stopping point: the request reached a sign-in page before any client check was shown",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "authorize-dummy",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-f6b18452",
+    "key": "obs:O-1:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-1: Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "authorize-dummy",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9f1e6cac",
+    "key": "obs:O-2:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-2 (GET github.com/settings/applications/new) at 2026-12-08 12:09:15 IST: observed: HTTP 200 final=https://github.com/login; stops at a sign-in page. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "console",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-d6e5c3ef",
+    "key": "obs:O-2:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-2 stopping point: sign-in required before the developer console is usable",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "console",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-cbbea1f1",
+    "key": "obs:O-2:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-2: Sign in with the provider test account and create/configure the OAuth application (human).",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "console",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b81decc0",
+    "key": "gap:application_identity:provider",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: provider.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "provider",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-3afc88e3",
+    "key": "gap:application_identity:domain",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: domain.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "domain",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-1cf4cbb5",
+    "key": "gap:testing:test_access",
+    "field": "testing",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: test access conditions.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "test_access",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ab7c84f5",
+    "key": "gap:production:paid_tiers",
+    "field": "production",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: required paid tiers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "paid_tiers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-42ea0b66",
+    "key": "gap:cost:registration_approval_costs",
+    "field": "cost",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: registration or approval costs.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "registration_approval_costs",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9f5e03b0",
+    "key": "gap:cost:mandatory_fees",
+    "field": "cost",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: mandatory subscription, API usage or commercial access fees.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "mandatory_fees",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-35380199",
+    "key": "gap:time:effort_range",
+    "field": "time",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: hands-on effort range.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "effort_range",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ab85903f",
+    "key": "gap:time:waiting_range",
+    "field": "time",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: provider waiting-time range.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "waiting_range",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b91651a9",
+    "key": "gap:managed_oauth:coverage",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: Composio action and trigger coverage.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "coverage",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-fa5eec1e",
+    "key": "gap:managed_oauth:limits",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: limits.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "limits",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-c510852b",
+    "key": "gap:managed_oauth:token_custody",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: token custody.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "token_custody",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   }
+  ],
+  "rejected": [],
+  "conflicts": [],
+  "sourceRefs": [
+   {
+    "id": "src_996a4496ed25",
+    "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:11.109Z",
+    "sha256": "f03be3b1f591f2acd96c30d1eefa6e3d8d34633b170af61078c630b1d8c5aad3"
+   },
+   {
+    "id": "src_ce29d52054f5",
+    "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:11.473Z",
+    "sha256": "9d6aede0af1b656f65977642ea7fd2faf028317e4c18160eb99067aa5d670820"
+   },
+   {
+    "id": "src_f0d89c2d1756",
+    "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:11.778Z",
+    "sha256": "7ae4cfc734d5ac8b5a30ea91a7919277df142c391d7b7a119c25786d0bec1e76"
+   },
+   {
+    "id": "src_703198c0e045",
+    "url": "https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:12.332Z",
+    "sha256": "6f4af1c8fa06edbf827102fdccd02d01931e2977cc1cf78d750c4808bc5feaa3"
+   },
+   {
+    "id": "src_2d69e569e586",
+    "url": "https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/authorizing-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:12.667Z",
+    "sha256": "5fc04ec4da410e6583875ec07b4b89a281c05a1b7c13d14aac8c6a269d69484d"
+   },
+   {
+    "id": "src_e1e78c89bf90",
+    "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:12.946Z",
+    "sha256": "628af2849ea3d04e346eea82057d8bcf3a4234a462af588ff8ca1ddc6ecc73fd"
+   },
+   {
+    "id": "src_06a481f5ad9f",
+    "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/rate-limits-for-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:13.209Z",
+    "sha256": "053991ac5fa2aeeab2a597f8186e7ee1f3bf2abb6b3b7bc7ed1eaf45ad8e0d20"
+   },
+   {
+    "id": "src_2ec16d68dcce",
+    "url": "https://blog.github.com/changelog/2026-12-04-require-expiring-user-tokens-for-new-github-apps-and-oauth-apps-ga-ga/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:13.561Z",
+    "sha256": "2e9f2939882edd8502fdb4e018b8c1ea849cc43a4db6a4b728022bab0b3bbdc5"
+   },
+   {
+    "id": "src_98a4915b5edd",
+    "url": "https://blog.github.com/changelog/2026-11-30-deprecating-redirect-uri-fragments-for-oauth-and-github-apps/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:13.845Z",
+    "sha256": "a272de307f690b3534aebe0f7ae30f0895c0aa6dac39bd1820309a764358a72e"
+   },
+   {
+    "id": "src_d4182ed96e23",
+    "url": "https://docs.github.com/en/apps/github-marketplace/creating-apps-for-github-marketplace/requirements-for-listing-an-app",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:14.122Z",
+    "sha256": "a34dc70c580a8669696457f652b5a6d7b1124d8f5370095715d04dde18fde0e3"
+   },
+   {
+    "id": "src_cec64e27914c",
+    "url": "https://docs.github.com/en/account-and-profile/how-tos/organization-membership/requesting-organization-approval-for-oauth-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:14.382Z",
+    "sha256": "4b312d0e5b96a47b2d80c0752763b43bf3f397296826247d535f2e3fe0bb2e9e"
+   }
+  ],
+  "observationRefs": [
+   {
+    "id": "O-1",
+    "recordedBy": "code",
+    "kind": "authorize-dummy",
+    "target": "github.com/login/oauth/authorize",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://github.com/login; visible text is a sign-in page. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow.",
+    "stoppingPoint": "the request reached a sign-in page before any client check was shown",
+    "nextHumanAction": "Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "atIst": "2026-12-08 12:09:14 IST",
+    "elapsedMs": 640,
+    "issuerStatus": "not_applicable"
+   },
+   {
+    "id": "O-2",
+    "recordedBy": "code",
+    "kind": "console",
+    "target": "github.com/settings/applications/new",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://github.com/login; stops at a sign-in page.",
+    "stoppingPoint": "sign-in required before the developer console is usable",
+    "nextHumanAction": "Sign in with the provider test account and create/configure the OAuth application (human).",
+    "atIst": "2026-12-08 12:09:15 IST",
+    "elapsedMs": 677,
+    "issuerStatus": "not_applicable"
+   }
+  ],
+  "fields": [
+   {
+    "field": "application_identity",
+    "title": "Application identity",
+    "completionCondition": "Correct provider, domain and API product established",
+    "status": "partial",
+    "components": [
+     {
+      "id": "provider",
+      "label": "provider",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "domain",
+      "label": "domain",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "api_product",
+      "label": "API product",
+      "status": "satisfied",
+      "claimIds": [
+       "C-aaf8e81e"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-aaf8e81e",
+     "C-b81decc0",
+     "C-3afc88e3"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "authentication",
+    "title": "Authentication",
+    "completionCondition": "Supported authentication methods identified or Unknown",
+    "status": "supported",
+    "components": [
+     {
+      "id": "supported_methods",
+      "label": "supported authentication methods",
+      "status": "satisfied",
+      "claimIds": [
+       "C-7b46fac8"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-7b46fac8",
+     "C-1ab06f20",
+     "C-1fccca78",
+     "C-0bd9ce47",
+     "C-9f1e6cac"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "registration",
+    "title": "Registration",
+    "completionCondition": "Current registration path or documented unavailability; alternative or legacy mechanisms only where material to new developers",
+    "status": "supported",
+    "components": [
+     {
+      "id": "registration_path",
+      "label": "current registration path or documented unavailability",
+      "status": "satisfied",
+      "claimIds": [
+       "C-dd621b12"
+      ]
+     },
+     {
+      "id": "alternative_mechanisms",
+      "label": "alternative or legacy mechanisms, only where material to new developers",
+      "status": "satisfied",
+      "claimIds": [
+       "C-14704ed7"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-dd621b12",
+     "C-2417fc06",
+     "C-14704ed7"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "capabilities",
+    "title": "Capabilities",
+    "completionCondition": "Evidence-backed candidate scope mappings where possible",
+    "status": "supported",
+    "components": [
+     {
+      "id": "scope_mappings",
+      "label": "evidence-backed candidate scope or permission mappings",
+      "status": "satisfied",
+      "claimIds": [
+       "C-67ebafd6",
+       "C-83686682",
+       "C-ded8eef8"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-67ebafd6",
+     "C-83686682",
+     "C-ded8eef8"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "testing",
+    "title": "Testing",
+    "completionCondition": "Test access conditions and blockers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "test_access",
+      "label": "test access conditions",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "test_blockers",
+      "label": "test blockers",
+      "status": "satisfied",
+      "claimIds": [
+       "C-532f7330",
+       "C-9adb6f4b"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-532f7330",
+     "C-9adb6f4b",
+     "C-1cf4cbb5"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "production",
+    "title": "Production",
+    "completionCondition": "Mandatory approval and eligibility gates, including material connection/user caps, certifications and required paid tiers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "mandatory_approval",
+      "label": "mandatory approval",
+      "status": "satisfied",
+      "claimIds": [
+       "C-4c912e21"
+      ]
+     },
+     {
+      "id": "eligibility_gates",
+      "label": "eligibility gates",
+      "status": "not_applicable",
+      "claimIds": [
+       "C-6bb3bf31"
+      ]
+     },
+     {
+      "id": "connection_user_caps",
+      "label": "material connection or user caps",
+      "status": "satisfied",
+      "claimIds": [
+       "C-60a875b3",
+       "C-db567cbc"
+      ]
+     },
+     {
+      "id": "certifications",
+      "label": "certifications or security assessments",
+      "status": "satisfied",
+      "claimIds": [
+       "C-dbd820e9"
+      ]
+     },
+     {
+      "id": "paid_tiers",
+      "label": "required paid tiers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-6bb3bf31",
+     "C-5b6e8b6e",
+     "C-4c912e21",
+     "C-b0490b08",
+     "C-dbd820e9",
+     "C-bc14e772",
+     "C-60a875b3",
+     "C-db567cbc",
+     "C-ab7c84f5"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "cost",
+    "title": "Cost",
+    "completionCondition": "Supported registration/approval costs and mandatory subscription, API usage or commercial access fees where applicable; otherwise Unknown",
+    "status": "unresolved",
+    "components": [
+     {
+      "id": "registration_approval_costs",
+      "label": "registration or approval costs",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "mandatory_fees",
+      "label": "mandatory subscription, API usage or commercial access fees",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-42ea0b66",
+     "C-9f5e03b0"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "time",
+    "title": "Time",
+    "completionCondition": "Supported effort and waiting ranges or Unknown",
+    "status": "unresolved",
+    "components": [
+     {
+      "id": "effort_range",
+      "label": "hands-on effort range",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "waiting_range",
+      "label": "provider waiting-time range",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-35380199",
+     "C-ab85903f"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "managed_oauth",
+    "title": "Managed OAuth",
+    "completionCondition": "Composio action/trigger coverage, limits and token custody checked or Unknown",
+    "status": "unresolved",
+    "components": [
+     {
+      "id": "coverage",
+      "label": "Composio action and trigger coverage",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "limits",
+      "label": "limits",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "token_custody",
+      "label": "token custody",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-b91651a9",
+     "C-fa5eec1e",
+     "C-c510852b"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "human_handover",
+    "title": "Human handover",
+    "completionCondition": "Observed or sourced stopping points and next action",
+    "status": "supported",
+    "components": [
+     {
+      "id": "stopping_points",
+      "label": "observed or sourced stopping points",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f1a9bc3f",
+       "C-d6e5c3ef"
+      ]
+     },
+     {
+      "id": "next_action",
+      "label": "next human action",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f6b18452",
+       "C-cbbea1f1"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-b9ce7d01",
+     "C-f1a9bc3f",
+     "C-f6b18452",
+     "C-d6e5c3ef",
+     "C-cbbea1f1"
+    ],
+    "phase2aStatus": "unresolved"
+   }
+  ],
+  "lookups": {
+   "composio": {
+    "status": "disabled",
+    "reason": "disabled_by_default_reuse_rights_unresolved"
+   }
+  },
+  "pipeline": {
+   "normalization": {
+    "status": "skipped",
+    "reason": "authored_claims",
+    "model": "none",
+    "elapsedMs": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "usd": 0
+   },
+   "semantic": {
+    "status": "ok",
+    "checked": 1,
+    "method": "ai_batch_check",
+    "disclaimer": "One batched, fallible AI support check of claim entailment, applicability and policy dates. It is not human review and not proof of truth.",
+    "elapsedMs": 5983,
+    "inputTokens": 2375,
+    "outputTokens": 747,
+    "usd": 0.000611
+   }
+  }
+ }
+}

@@ -8,7 +8,7 @@ import { contextFromPacket, validateCandidates } from "../src/lib/evidence/valid
 import { buildLedger } from "../src/lib/evidence/build.ts";
 import { capabilityOptions } from "../src/lib/guide/scenario.ts";
 import { buildGuide } from "../src/lib/guide/build.ts";
-import { buildSnapshot } from "../src/lib/persist/snapshot.ts";
+import { buildSnapshot, variantOf } from "../src/lib/persist/snapshot.ts";
 import type { Claim, Rejected } from "../src/lib/evidence/ledger.ts";
 import { FakeLlm, reply } from "./helpers/llm.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
@@ -133,9 +133,10 @@ test("many choices never make a snapshot too large to save: the question is drop
   const o = { reviewStatus: "ai_generated" as const, evaluationDate: "2026-12-07", now: new Date("2026-12-07T10:00:00Z"), pipeline: {} };
   const normal = buildSnapshot(mkLedger(claims), o);
   assert.equal(normal.kind === "snapshot" && Object.keys(normal.snapshot.variants).length, 25);
-  const tight = buildSnapshot(mkLedger(claims), { ...o, maxBytes: 90_000 });
+  // too small even with repeated content stored once
+  const tight = buildSnapshot(mkLedger(claims), { ...o, maxBytes: 40_000 });
   assert.ok(tight.kind === "snapshot");
   if (tight.kind !== "snapshot") return;
   assert.deepEqual(Object.keys(tight.snapshot.variants), [""]);
-  assert.deepEqual(tight.snapshot.variants[""]!.questions, []);
+  assert.deepEqual(variantOf(tight.snapshot, "")!.questions, []);
 });

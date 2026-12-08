@@ -12,7 +12,7 @@ import { redact } from "../evidence/sanitize.ts";
 import { RunGovernor } from "../net/governor.ts";
 import { DISCOVERY_RULES, type LaneRules } from "../net/policy.ts";
 import type { TransportDeps } from "../net/transport.ts";
-import { assertPublishable, buildSnapshot, contentSha, newShareId, type Snapshot } from "../persist/snapshot.ts";
+import { assertPublishable, buildSnapshot, contentSha, newShareId, variantOf, type Snapshot } from "../persist/snapshot.ts";
 import type { GenerationControl } from "../persist/control.ts";
 import type { SnapshotStore } from "../persist/store.ts";
 import { EventSink } from "../research/events.ts";
@@ -160,7 +160,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", evaluationDate, now: now(), pipeline: metrics });
     if (built.kind === "no_guide") { status = "completed"; return end({ type: "no_guide", category: "not_verified", message: built.message }); }
     const snapshot: Snapshot = built.snapshot;
-    const summary = () => { const g = snapshot.variants[""]!; return { sentence: g.verdict.sentence, blocker: g.verdict.biggestBlocker?.text ?? "No blocker was established.", nextAction: g.verdict.nextAction.text }; };
+    const summary = () => { const g = variantOf(snapshot, "")!; return { sentence: g.verdict.sentence, blocker: g.verdict.biggestBlocker?.text ?? "No blocker was established.", nextAction: g.verdict.nextAction.text }; };
     try { assertPublishable(snapshot, deps.provenance, deps.store.kind); }
     catch { return end({ type: "error", code: "unpublishable", message: "The result did not pass the publication checks, so it was not saved.", summary: summary() }); }
     if (requestSignal.aborted) return end({ type: "error", code: "deadline", message: "The time limit was reached before the guide could be saved. No share link was created.", summary: summary() });

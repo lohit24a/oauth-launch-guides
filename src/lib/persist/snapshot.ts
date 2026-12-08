@@ -22,10 +22,35 @@ export const SnapshotSchema = z.object({
   identity: z.object({ canonicalName: z.string().min(1), provider: z.string().optional(), homepageUrl: z.string(), officialHosts: z.array(z.string()), entityKey: z.string() }).strict(),
   ledger: LedgerSchema,
   evidence: GuideSchema.shape.evidence,
-  variants: z.record(z.string(), VariantSchema),
+  /** A variant is stored whole, or, when the snapshot would not fit, as positions into `pool` (read with `variantOf`). */
+  variants: z.record(z.string(), z.union([VariantSchema, z.record(z.string(), z.number().int().nonnegative())])),
+  pool: z.array(z.unknown()).optional(),
   pipeline: z.record(z.string(), z.union([z.number(), z.string()])),
 }).strict();
 export type Snapshot = z.infer<typeof SnapshotSchema>;
+export type Variant = z.infer<typeof VariantSchema>;
+
+export function variantOf(s: Snapshot, key: string): Variant | undefined {
+  const v = s.variants[key];
+  if (!v) return undefined;
+  // a whole variant carries its ledger id as text; a packed one holds a position there
+  if (!s.pool || typeof (v as { ledgerId?: unknown }).ledgerId !== "number") return v as Variant;
+  return VariantSchema.parse(Object.fromEntries(Object.entries(v as Record<string, number>).map(([field, i]) => [field, s.pool![i]])));
+}
+
+/** Keep each distinct section once. The unanswered view stays whole. */
+function pack(s: Snapshot): Snapshot {
+  const pool: unknown[] = [];
+  const seen = new Map<string, number>();
+  const place = (value: unknown) => {
+    const text = JSON.stringify(value);
+    let i = seen.get(text);
+    if (i === undefined) { i = pool.push(value) - 1; seen.set(text, i); }
+    return i;
+  };
+  const variants = Object.fromEntries(Object.entries(s.variants).map(([key, v]) => [key, key === "" ? v : Object.fromEntries(Object.entries(v).map(([field, value]) => [field, place(value)]))]));
+  return { ...s, variants, pool };
+}
 
 /** Persist only what the guide needs: rejected claim TEXT (unvalidated model prose) is dropped. */
 export function sanitizeLedger(l: Ledger): Ledger {
@@ -69,14 +94,17 @@ export function buildSnapshot(ledgerIn: Ledger, o: SnapshotOptions): SnapshotRes
     const { evidence: _evidence, ...rest } = g.guide;
     variants[serializeScenario(s)] = rest;
   }
-  const snapshot: Snapshot = {
+  let snapshot: Snapshot = {
     schemaVersion: 1, reviewStatus: o.reviewStatus, ...(o.curated ? { curated: o.curated } : {}), ...(o.review ? { review: o.review } : {}),
     createdAt: o.now.toISOString(), evaluationDate: o.evaluationDate,
     identity: { canonicalName: id.canonicalName, ...(id.provider ? { provider: id.provider } : {}), homepageUrl: id.homepageUrl, officialHosts: id.officialHosts, entityKey: id.entityKey },
     ledger, evidence: base.guide.evidence, variants, pipeline: o.pipeline,
   };
-  if (storedBytes(snapshot) > (o.maxBytes ?? SNAPSHOT_MAX_BYTES)) {
-    snapshot.variants = { "": { ...snapshot.variants[""]!, questions: [] } };
+  const limit = o.maxBytes ?? SNAPSHOT_MAX_BYTES;
+  if (storedBytes(snapshot) > limit) {
+    const packed = pack(snapshot);
+    if (storedBytes(packed) <= limit) snapshot = packed;
+    else snapshot.variants = { "": { ...(snapshot.variants[""] as Variant), questions: [] } };
   }
   return { kind: "snapshot", snapshot: SnapshotSchema.parse(snapshot) };
 }
@@ -88,7 +116,7 @@ export function guideFromSnapshot(s: Snapshot, params: Record<string, string | u
   const given = Object.fromEntries((["capability", "audience", "data"] as const).flatMap((k) => (params[k] !== undefined && params[k] !== "" ? [[k, params[k]]] : [])));
   const parsed = ScenarioSchema.safeParse(given);
   const key = parsed.success ? serializeScenario(parsed.data) : "";
-  const variant = parsed.success ? s.variants[key] : undefined;
+  const variant = parsed.success ? variantOf(s, key) : undefined;
   if (!variant) return { kind: "unsupported", requested: Object.entries(given).map(([k, v]) => `${k}=${v}`).join("&").slice(0, 200), supported: Object.keys(s.variants) };
   return { kind: "ok", guide: { ...variant, evidence: s.evidence }, scenarioKey: key };
 }
@@ -100,10 +128,12 @@ function canonical(v: unknown): string {
   return JSON.stringify(v);
 }
 
+export const hashOf = (v: unknown) => createHash("sha256").update(canonical(v)).digest("hex");
+
 /** Curated snapshots are identified by content (creation time excluded), so sharing the same result twice reuses one row. */
 export function contentSha(s: Snapshot): string {
   const subject = s.reviewStatus === "reviewed" ? { ...s, createdAt: "", pipeline: {}, ledger: { ...s.ledger, builtAt: "", builtAtIst: "" } } : s;
-  return createHash("sha256").update(canonical(subject)).digest("hex");
+  return hashOf(subject);
 }
 
 export function newShareId(): string { return randomBytes(16).toString("base64url"); }

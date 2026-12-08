@@ -1,0 +1,3344 @@
+{
+ "schemaVersion": 1,
+ "slug": "gmail",
+ "version": 1,
+ "review": {
+  "reviewer": "lohit24a",
+  "reviewedAt": "2026-12-08",
+  "recheckAt": "2027-01-04"
+ },
+ "evaluationDate": "2026-12-08",
+ "approval": {
+  "ledgerSha": "131ee0c55ba6ddb207249501620663bfb21ab14c0463eeec947f05f180615a8d",
+  "contentSha": "69f39d6ee6e78519afb73b31859e06c4c31245c5ecef56766a559333ef230240"
+ },
+ "ledger": {
+  "schemaVersion": 1,
+  "ledgerId": "L-6890b6a422",
+  "packetRunId": "curated-gmail",
+  "packetStatus": "partial",
+  "builtAt": "2026-12-08T07:57:22.998Z",
+  "builtAtIst": "2026-12-08 13:27:22 IST",
+  "evaluationDate": "2026-12-08",
+  "identity": {
+   "status": "resolved",
+   "canonicalName": "Gmail",
+   "provider": "Google",
+   "homepageUrl": "https://developers.google.com/workspace/gmail",
+   "entityKey": "google.com",
+   "officialHosts": [
+    "developers.google.com",
+    "support.google.com",
+    "knowledge.workspace.google.com",
+    "workspace.google.com"
+   ],
+   "candidates": []
+  },
+  "claims": [
+   {
+    "id": "C-4995f332",
+    "key": "identity",
+    "field": "application_identity",
+    "topic": "identity",
+    "text": "This page covers authorization for the Gmail API.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_fe150d3cfe7c",
+      "quote": "This document contains Gmail API-specific authorization and authentication information.",
+      "retrievedAt": "2026-12-08T06:43:57.686Z"
+     }
+    ],
+    "component": "api_product",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-e156dd04",
+    "key": "auth",
+    "field": "authentication",
+    "topic": "auth_method",
+    "text": "To access user data, use an OAuth client ID; your app must request and receive the user's consent.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2dd06adda582",
+      "quote": "| Access user data such as their email address or age. | OAuth client ID | Requires your app to request and receive consent from the user.",
+      "retrievedAt": "2026-12-08T06:44:00.113Z"
+     }
+    ],
+    "component": "supported_methods",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-42eb5560",
+    "key": "register",
+    "field": "registration",
+    "topic": "gate",
+    "text": "To access user data you need to create an OAuth 2.0 client ID, in the Google Cloud console under Google Auth platform, Clients.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_2dd06adda582",
+      "quote": "To authenticate end users and access user data in your app, you need to create one or more OAuth 2.0 Client IDs.",
+      "retrievedAt": "2026-12-08T06:44:00.113Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_2dd06adda582",
+      "quote": "In the Google Cloud Console, go to Menu > Google Auth platform > Clients",
+      "retrievedAt": "2026-12-08T06:44:00.113Z"
+     }
+    ],
+    "gate": {
+     "kind": "route_available",
+     "route": "any",
+     "mechanism": "oauth_app"
+    },
+    "component": "registration_path",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-3ce3164b",
+    "key": "enable-api",
+    "field": "registration",
+    "topic": "gate",
+    "text": "Turn on the Gmail API in your Google Cloud project before calling it.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_87cb642ce606",
+      "quote": "Before using Google APIs, you need to turn them on in a Google Cloud project.",
+      "retrievedAt": "2026-12-08T06:44:00.497Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "any",
+     "requirement": "enable_api"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-67cf5f73",
+    "key": "personal-mode",
+    "field": "registration",
+    "topic": "descriptive",
+    "text": "If you are the only user, Personal mode needs no verification, but the project can never be shared or converted.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "Personal mode is a one-time selection: once configured in Personal mode, a project cannot be shared with other users or converted to an External or Internal app",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "Personal mode apps are restricted exclusively to the creator's Google Account, do not require verification",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "an app whose only user is its developer",
+     "when": {
+      "audience": [
+       "developer"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-5f6571ab",
+    "key": "scope-send",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope https://www.googleapis.com/auth/gmail.send: Send email on your behalf (sensitive).",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_fe150d3cfe7c",
+      "quote": "### Sensitive scopes\n\n| Scope code | Description |\n|---|---|\n| `https://www.googleapis.com/auth/gmail.addons.current.message.metadata` | View your email message metadata when the add-on is running. |\n| `https://www.googleapis.com/auth/gmail.addons.current.message.readonly` | View your email messages when the add-on is running. |\n| `https://www.googleapis.com/auth/gmail.send` | Send email on your behalf.",
+      "retrievedAt": "2026-12-08T06:43:57.686Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "send_email",
+     "scopes": [
+      "https://www.googleapis.com/auth/gmail.send"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-05ea5829",
+    "key": "scope-read",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope https://www.googleapis.com/auth/gmail.readonly: View email messages and settings (restricted).",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_fe150d3cfe7c",
+      "quote": "### Restricted scopes\n\n| Scope code | Description |\n|---|---|\n| `https://mail.google.com/` | Read, compose, send, and permanently delete all your email from Gmail. <br /> **Note:** Request this scope only if your application needs to immediately and permanently delete threads and messages, bypassing the trash. You can perform all other actions using less permissive scopes. |\n| `https://www.googleapis.com/auth/gmail.readonly` | View your email messages and settings.",
+      "retrievedAt": "2026-12-08T06:43:57.686Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "read_email",
+     "scopes": [
+      "https://www.googleapis.com/auth/gmail.readonly"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-b3cac4a8",
+    "key": "scope-modify",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope https://www.googleapis.com/auth/gmail.modify: Read, compose and send email (restricted).",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_fe150d3cfe7c",
+      "quote": "### Restricted scopes\n\n| Scope code | Description |\n|---|---|\n| `https://mail.google.com/` | Read, compose, send, and permanently delete all your email from Gmail. <br /> **Note:** Request this scope only if your application needs to immediately and permanently delete threads and messages, bypassing the trash. You can perform all other actions using less permissive scopes. |\n| `https://www.googleapis.com/auth/gmail.readonly` | View your email messages and settings. |\n| `https://www.googleapis.com/auth/gmail.compose` | Manage drafts and send emails. |\n| `https://www.googleapis.com/auth/gmail.insert` | Add emails into your Gmail mailbox. |\n| `https://www.googleapis.com/auth/gmail.modify` | Read, compose, and send emails from your Gmail account. This scope does not allow immediate, permanent deletion of threads and messages, bypassing the trash. |",
+      "retrievedAt": "2026-12-08T06:43:57.686Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "modify_email",
+     "scopes": [
+      "https://www.googleapis.com/auth/gmail.modify"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-a2106feb",
+    "key": "test-no-verification",
+    "field": "testing",
+    "topic": "gate",
+    "text": "Apps in testing mode are not subject to OAuth verification.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "Apps in development/testing/staging mode are not subject to verification.",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "gate": {
+     "kind": "no_approval_required",
+     "route": "own_test",
+     "requirement": "oauth_verification"
+    },
+    "component": "test_blockers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-9df750db",
+    "key": "test-users",
+    "field": "testing",
+    "topic": "gate",
+    "text": "In Testing status, access is limited to test users listed on the OAuth consent screen, up to 100 of them.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "Projects configured with a publishing status of Testing are limited to up to 100 test users listed in the OAuth consent screen.",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_test",
+     "requirement": "test_users"
+    },
+    "conditions": {
+     "appliesTo": "an External app in Testing status",
+     "when": {
+      "audience": [
+       "developer",
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-7fb46ca6",
+    "key": "test-access",
+    "field": "testing",
+    "topic": "test_access",
+    "text": "A listed test user can authorize the app after a warning.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "Google will display a warning message before allowing a specified test user to authorize scopes requested by your project's OAuth clients.",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     }
+    ],
+    "component": "test_access",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-19d024bf",
+    "key": "test-expiry",
+    "field": "testing",
+    "topic": "descriptive",
+    "text": "A test user's authorization expires seven days after consent; a refresh token issued to the client also expires.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "Authorizations by a test user will expire seven days from the time of consent.",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "If your OAuth client requests an offline access type and receives a refresh token, that token will also expire.",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     }
+    ],
+    "component": "test_blockers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-d44c433e",
+    "key": "user-cap",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "An app showing the unverified app screen is capped at 100 new users in total.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "100 new users in total, after the app presents the unverified app screen",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "an app that is not yet verified",
+     "when": {
+      "audience": [
+       "developer",
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-f66f11f5",
+    "key": "small-audience",
+    "field": "production",
+    "topic": "gate",
+    "text": "Limited-audience exception: an app intended for fewer than 100 users can be used without OAuth verification, with the unverified app warning; it must be verified to grow beyond 100 users.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "If the app is intended for a limited audience ( fewer than 100 users) , you and your limited number of users can continue using the app without going through verification(users will be allowed to click through “unverified app” warning screens during sign-in).",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "Such apps will need to complete a verification, if they want to grow their user base beyond 100.",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "gate": {
+     "kind": "no_approval_required",
+     "route": "own_production",
+     "requirement": "oauth_verification"
+    },
+    "component": "eligibility_gates",
+    "componentStatus": "not_applicable",
+    "conditions": {
+     "appliesTo": "an app intended for a limited audience of fewer than 100 users",
+     "when": {
+      "audience": [
+       "developer"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-9e2d404a",
+    "key": "personal-use",
+    "field": "production",
+    "topic": "gate",
+    "text": "Personal-use exception: you do not need to submit for review if you are the only user, or only a few users you know personally use the app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "One use case is if you are the only user of your app or if your app is used by only a few users, all of whom are known personally to you.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "If your app is going to be used in any of the scenarios described in the following sections, you don't need to submit it for review.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     }
+    ],
+    "gate": {
+     "kind": "no_approval_required",
+     "route": "own_production",
+     "requirement": "oauth_verification"
+    },
+    "conditions": {
+     "appliesTo": "personal use by the developer and people they know",
+     "when": {
+      "audience": [
+       "developer"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-862b6c29",
+    "key": "external-open",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "External apps in production are available to any user with a Google Account.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4515b1bcecc0",
+      "quote": "Projects configured with a publishing status of In production are available to any user with a Google Account.",
+      "retrievedAt": "2026-12-08T06:43:58.898Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "an app offered to the public",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-45232561",
+    "key": "internal-exempt",
+    "field": "production",
+    "topic": "gate",
+    "text": "Internal-use exception: OAuth verification is not required when only people in your Google Workspace or Cloud Identity organization use the app, that organization owns the project and the consent screen is set to internal. The User Data Policy still applies.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "it is not mandatory for your app to complete an OAuth verification",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "Internal Use apps: The app is only used by people in your Google Workspace or Cloud Identity organization . The project must be owned by the organization, and its OAuth Consent Screen must be configured for internal use",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "All apps that integrate with Google APIs are required to comply with Google’s API Services User Data Policy regardless of whether they have been verified.",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "gate": {
+     "kind": "no_approval_required",
+     "route": "any",
+     "requirement": "oauth_verification"
+    },
+    "conditions": {
+     "appliesTo": "an app used only inside the developer's own organization",
+     "when": {
+      "audience": [
+       "organization"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-7516ff74",
+    "key": "internal-admin",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "An internal app might need approval from an organization administrator.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "In this case, your app might need approval from an organization administrator.",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "an app used only inside the developer's own organization",
+     "when": {
+      "audience": [
+       "organization"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-ee95df15",
+    "key": "internal-setup",
+    "field": "production",
+    "topic": "gate",
+    "text": "For internal use, the organization must own the project and its OAuth consent screen must be configured for internal use.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6031cb08b38e",
+      "quote": "The project must be owned by the organization, and its OAuth Consent Screen must be configured for internal use",
+      "retrievedAt": "2026-12-08T06:43:58.342Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "any",
+     "requirement": "internal_configuration"
+    },
+    "conditions": {
+     "appliesTo": "an app used only inside the developer's own organization",
+     "when": {
+      "audience": [
+       "organization"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-0c8eb857",
+    "key": "admin-restriction",
+    "field": "production",
+    "topic": "gate",
+    "text": "Where Gmail access is set to Restricted by a Workspace administrator, only apps configured with a Trusted or Specific Google data access setting can access the data.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_7c6f9adf8e6a",
+      "quote": "You can restrict, or leave unrestricted, internal and third-party app access to most Google Workspace services",
+      "retrievedAt": "2026-12-08T06:44:03.482Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_7c6f9adf8e6a",
+      "quote": "Restricted —Only internal and third-party apps configured with a Trusted or Specific Google data access setting can access data.",
+      "retrievedAt": "2026-12-08T06:44:03.482Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_7c6f9adf8e6a",
+      "quote": "For Gmail, Google Drive, and Google Chat, you can specifically restrict access to high-risk scopes",
+      "retrievedAt": "2026-12-08T06:44:03.482Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_7c6f9adf8e6a",
+      "quote": "Requires having the Service Settings administrator privilege",
+      "retrievedAt": "2026-12-08T06:44:03.482Z"
+     }
+    ],
+    "gate": {
+     "kind": "restricted_access",
+     "route": "own_production",
+     "requirement": "admin_trust",
+     "trigger": "a user's Workspace administrator has set Gmail access to Restricted",
+     "approver": "customer_admin"
+    },
+    "conditions": {
+     "appliesTo": "users whose accounts are managed by a Google Workspace administrator",
+     "when": {
+      "audience": [
+       "organization",
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-086f08c2",
+    "key": "verify-sensitive",
+    "field": "production",
+    "topic": "gate",
+    "text": "Sensitive scopes require Google's review, unless the app is used in one of the scenarios Google lists as exceptions.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "Sensitive scopes require review by Google before any Google Account can grant access",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "If your app is going to be used in any of the scenarios described in the following sections, you don't need to submit it for review.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     }
+    ],
+    "gate": {
+     "kind": "mandatory_approval",
+     "route": "own_production",
+     "requirement": "oauth_verification",
+     "approver": "provider"
+    },
+    "component": "mandatory_approval",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "a public app requesting a sensitive scope",
+     "when": {
+      "capability": [
+       "send_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-267d288e",
+    "key": "verify-restricted",
+    "field": "production",
+    "topic": "gate",
+    "text": "Restricted scopes require Google's scope verification, unless the app is used in one of the scenarios Google lists as exceptions.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "require you to go through a scope verification process before you request the scopes from any Google Account.",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "If your app is going to be used in any of the scenarios described in the following sections, you don't need to submit it for review.",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     }
+    ],
+    "gate": {
+     "kind": "mandatory_approval",
+     "route": "own_production",
+     "requirement": "oauth_verification",
+     "approver": "provider"
+    },
+    "component": "mandatory_approval",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "a public app requesting restricted scopes",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-57d87090",
+    "key": "assessment",
+    "field": "production",
+    "topic": "gate",
+    "text": "An app that can access restricted data from or through a third-party server must pass a security assessment by a Google-empanelled assessor.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "Every app that requests access to Google users' restricted data and has the ability to access data from or through a third-party server must go through a security assessment from Google-empanelled security assessors.",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     }
+    ],
+    "gate": {
+     "kind": "security_assessment",
+     "route": "own_production",
+     "requirement": "security_assessment",
+     "approver": "provider"
+    },
+    "component": "certifications",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "a public app handling restricted data on a server",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ],
+      "data": [
+       "server"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-4529935f",
+    "key": "assessment-renewal",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "The security assessment must be repeated at least every 12 months.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "to keep access to any verified restricted scopes, apps must be reverified for compliance and complete a security assessment at least every 12 months",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "a public app handling restricted data on a server",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ],
+      "data": [
+       "server"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-8f618bcb",
+    "key": "use-cases",
+    "field": "production",
+    "topic": "gate",
+    "text": "Your app must fit an approved Gmail use case: an email client, automatic email backup, productivity enhancement (for example CRM, delayed sending, mail merge or generative AI summaries), or reporting and monitoring that improves the email experience.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "you may only request access to permissions when your application or service meets one of the approved use cases.",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "Approved use cases for access to Gmail scopes permissions are:",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "Built-in and web email clients that allow users to compose, send, read, and process email via a user interface.",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "Applications that automatically backup email",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "Applications that enhance the email experience for productivity purposes (such as applications for customer relationship management, delayed sending of email or mail merge, or providing generative AI summaries)",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3ed0e9a65ab5",
+      "quote": "Applications that use information from emails to provide reporting or monitoring services for the benefit of users that improve the email experience",
+      "retrievedAt": "2026-12-08T06:44:02.719Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "approved_use_case"
+    },
+    "conditions": {
+     "appliesTo": "apps requesting restricted Gmail scopes",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-894b75df",
+    "key": "brand",
+    "field": "production",
+    "topic": "gate",
+    "text": "Before review, complete brand verification: confirm your authorized domains in Search Console and provide accurate branding.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "All apps that use Google APIs to request access to data must perform the following steps to complete brand verification",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "Verify ownership of your project's authorized domains within the Google Search Console.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "brand_verification"
+    },
+    "conditions": {
+     "appliesTo": "a public app that requests access to user data",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-3057dd2d",
+    "key": "privacy-policy",
+    "field": "production",
+    "topic": "gate",
+    "text": "Verification requires a publicly accessible home page and a privacy policy on the same domain, linked on the OAuth consent screen.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "The privacy policy must be visible to users, hosted within the same domain as your application's home page, and linked to on the OAuth consent screen",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "Your home page must be publicly accessible, and not just accessible to your site's logged-in users.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "privacy_policy"
+    },
+    "conditions": {
+     "appliesTo": "a public app being verified",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-2330e3a0",
+    "key": "demo-video",
+    "field": "production",
+    "topic": "gate",
+    "text": "Verification needs a justification for each requested sensitive scope and a demonstration video showing how users grant access and how the scopes are used.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "Prepare a detailed justification for each requested sensitive scope, as well as an explanation for why a narrower scope isn't sufficient.",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_ab4f9bdcd79b",
+      "quote": "Prepare a video that fully demonstrates how a user initiates and grants access to the requested scopes",
+      "retrievedAt": "2026-12-08T06:43:59.721Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "demonstration_video"
+    },
+    "conditions": {
+     "appliesTo": "a public app being verified for data access",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-0f1d86b8",
+    "key": "wait-restricted",
+    "field": "time",
+    "topic": "descriptive",
+    "text": "Restricted scope verification can potentially take several weeks.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "the restricted scopes verification process can potentially take several weeks to complete.",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     }
+    ],
+    "component": "waiting_range",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "verification of restricted scopes",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-e5473a25",
+    "key": "wait-brand",
+    "field": "time",
+    "topic": "descriptive",
+    "text": "Brand verification comes first and typically takes 2-3 business days if branding information has changed.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_981e44c02cb6",
+      "quote": "all apps must complete the brand verification step first, which typically takes 2-3 business days, if branding information has changed since the last approved OAuth consent screen verification.",
+      "retrievedAt": "2026-12-08T06:43:59.324Z"
+     }
+    ],
+    "component": "waiting_range",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "an app whose branding information changed",
+     "when": {
+      "capability": [
+       "read_email",
+       "modify_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-62272908",
+    "key": "cost-standard",
+    "field": "cost",
+    "topic": "descriptive",
+    "text": "Usage on the Gmail API Standard Tier never produces charges on a Google Cloud bill.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_9f14e80f72ed",
+      "quote": "Standard Tier : Enabled by default at no cost for all new and existing Cloud projects",
+      "retrievedAt": "2026-12-08T06:44:02.296Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_9f14e80f72ed",
+      "quote": "Usage on this tier never produces charges on a Google Cloud bill.",
+      "retrievedAt": "2026-12-08T06:44:02.296Z"
+     }
+    ],
+    "component": "mandatory_fees",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "appliesTo": "Cloud projects in the Gmail API Standard Tier"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-852e4496",
+    "key": "ai-external-mcp",
+    "field": "production",
+    "topic": "policy_change",
+    "text": "Starting February 1, 2027, external AI agents or similar access tools that get data from Google Workspace APIs must use Google Workspace MCP servers or the Workspace command-line interface (gwscli).",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_c411c6d9f4b5",
+      "quote": "Starting February 1, 2027, external AI agents or similar access tools that obtain data from Google Workspace APIs must use Google Workspace MCP servers or the Google Workspace command-line interface, gwscli.",
+      "retrievedAt": "2026-12-08T07:46:26.430Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "external AI agents and similar access tools"
+    },
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "February 1, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-68131b58",
+    "key": "ai-external-rest",
+    "field": "production",
+    "topic": "policy_change",
+    "text": "From February 1, 2027, external AI agents that call the REST APIs directly are limited to Standard Tier quotas, whatever tier the project is on.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_c411c6d9f4b5",
+      "quote": "Starting February 1, 2027, external AI agents or similar access tools that obtain data from Google Workspace APIs must use Google Workspace MCP servers or the Google Workspace command-line interface, gwscli.",
+      "retrievedAt": "2026-12-08T07:46:26.430Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_c411c6d9f4b5",
+      "quote": "External AI agents calling REST APIs directly are limited to Standard Tier quotas regardless of tier.",
+      "retrievedAt": "2026-12-08T07:46:26.430Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "external AI agents calling REST APIs directly"
+    },
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "February 1, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-3ea4bf2e",
+    "key": "ai-internal",
+    "field": "production",
+    "topic": "policy_change",
+    "text": "Unresolved applicability (from February 1, 2027): the release note says internal agentic use cases are not required to use MCP, and the Workspace AI Tools Addendum says an access tool that is or is driven by an AI agent must use a Google MCP.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_c411c6d9f4b5",
+      "quote": "Starting February 1, 2027, external AI agents or similar access tools that obtain data from Google Workspace APIs must use Google Workspace MCP servers or the Google Workspace command-line interface, gwscli.",
+      "retrievedAt": "2026-12-08T07:46:26.430Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_c411c6d9f4b5",
+      "quote": "Internal agentic use cases aren't required to use MCP and can choose to use REST APIs, MCP servers, or gwscli.",
+      "retrievedAt": "2026-12-08T07:46:26.430Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_47f0986c93ca",
+      "quote": "This Workspace AI Tools Addendum",
+      "retrievedAt": "2026-12-08T07:46:26.644Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_47f0986c93ca",
+      "quote": "The GWS Access Tool must use a Google MCP where the GWS Access Tool is or is driven by an AI Agent, an AI Harness or an AI model or service employing an AI model.",
+      "retrievedAt": "2026-12-08T07:46:26.644Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "internal agentic use cases"
+    },
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "February 1, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:ai_batch_check_supported"
+     ]
+    }
+   },
+   {
+    "id": "C-6b9520b1",
+    "key": "billing-2027",
+    "field": "cost",
+    "topic": "policy_change",
+    "text": "Starting April 1, 2027, Gmail API Scaled Tier usage above the daily no-charge allowance is charged.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_9f14e80f72ed",
+      "quote": "Scaled Tier : Designed for applications and AI agents that need higher rate quotas. Starting April 1, 2027, Gmail API charges apply after daily usage exceeds the bucket's daily no-charge allowance",
+      "retrievedAt": "2026-12-08T06:44:02.296Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_9f14e80f72ed",
+      "quote": "Standard Tier limits and Scaled Tier billing take effect across all projects on April 1, 2027.",
+      "retrievedAt": "2026-12-08T06:44:02.296Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "Cloud projects in the Gmail API Scaled Tier"
+    },
+    "policy": {
+     "status": "upcoming",
+     "effectiveAt": "April 1, 2027"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-6b9de310",
+    "key": "obs:O-1:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-1 (GET accounts.google.com/.well-known/openid-configuration) at 2026-12-08 12:14:03 IST: observed: metadata document returned (13 summarized fields). issuer=https://accounts.google.com no registration_endpoint advertised. Issuer matches and is supported by official text or documentation. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b2eebdc5",
+    "key": "obs:O-1:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-1 stopping point: none for discovery; registration/approval not established by this probe",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-f5852462",
+    "key": "obs:O-1:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-1: Check the provider's documentation for registration, scopes and approval; this document does not state them.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-975742dc",
+    "key": "obs:O-2:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-2 (GET accounts.google.com/o/oauth2/v2/auth) at 2026-12-08 12:14:03 IST: observed: HTTP 200 final=https://accounts.google.com/signin/oauth/error; visible text is a sign-in page. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-449446ac",
+    "key": "obs:O-2:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-2 stopping point: the request reached a sign-in page before any client check was shown",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-c879e80d",
+    "key": "obs:O-2:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-2: Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-70c1640e",
+    "key": "obs:O-3:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-3 (GET console.cloud.google.com/apis/credentials/consent) at 2026-12-08 12:14:04 IST: observed: HTTP 200 final=https://accounts.google.com/v3/signin/identifier; stops at a sign-in page. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-111e3c7b",
+    "key": "obs:O-3:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-3 stopping point: sign-in required before the developer console is usable",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-8173396e",
+    "key": "obs:O-3:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-3: Sign in with the provider test account and create/configure the OAuth application (human).",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-8fc5a425",
+    "key": "human:H-gmail-001:HF-1",
+    "field": "registration",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Created a Google Cloud project and enabled the Gmail API.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-1"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: the user's own Google Cloud project"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: the user's own Google Cloud project",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-1"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-81d20a83",
+    "key": "human:H-gmail-001:HF-2",
+    "field": "testing",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Configured the OAuth application with an External audience and test users.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-2"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: External audience, publishing status Testing, test users"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: External audience, publishing status Testing, test users",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-2"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9449ccdf",
+    "key": "human:H-gmail-001:HF-3",
+    "field": "capabilities",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Investigated Gmail scopes; no scope classification was recorded in this observation.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-3"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: the user's own Google Cloud project"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: the user's own Google Cloud project",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-3"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-70208b30",
+    "key": "human:H-gmail-001:HF-4",
+    "field": "registration",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Registered an OAuth client in the observed project.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-4"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: External audience, publishing status Testing, test users"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: External audience, publishing status Testing, test users",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-4"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ad04bbc0",
+    "key": "human:H-gmail-001:HF-5",
+    "field": "human_handover",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Inspected the Branding and Verification Center.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-5"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: External audience, publishing status Testing, test users"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: External audience, publishing status Testing, test users",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-5"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9b84076b",
+    "key": "human:H-gmail-001:HF-6",
+    "field": "testing",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (screenshot-described by the user (screenshots are not retained in the repository and were not inspected by the agent)): While the publishing status was Testing, the Branding and Verification Center showed that verification was not required for the observed app.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-6"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "support": "screenshot_described",
+    "observedScope": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-6"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b989b2ab",
+    "key": "human:H-gmail-001:HF-7",
+    "field": "testing",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (screenshot-described by the user (screenshots are not retained in the repository and were not inspected by the agent)): At the observed Testing stage the homepage, privacy policy, terms of service, logo and authorized-domain fields could remain unconfigured.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-7"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "support": "screenshot_described",
+    "observedScope": "observed_testing_configuration: External audience, publishing status Testing, test users; says nothing about production",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-7"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-dd8e677c",
+    "key": "human:H-gmail-001:HF-8",
+    "field": "human_handover",
+    "topic": "human_step",
+    "text": "Observed by the user on 2026-12-06 (user-confirmed): Not attempted in this session: end-to-end OAuth authentication, production approval and the security assessment. Active time and provider waiting time were not measured.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "H-gmail-001",
+      "about": "human",
+      "relation": "statement:HF-8"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "observed_testing_configuration: this attempt only"
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "support": "user_confirmed",
+    "observedScope": "observed_testing_configuration: this attempt only",
+    "provenance": {
+     "origin": "human_record",
+     "findingId": "HF-8"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b81decc0",
+    "key": "gap:application_identity:provider",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: provider.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "provider",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-3afc88e3",
+    "key": "gap:application_identity:domain",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: domain.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "domain",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-6f7354a1",
+    "key": "gap:registration:alternative_mechanisms",
+    "field": "registration",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: alternative or legacy mechanisms, only where material to new developers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "alternative_mechanisms",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ab7c84f5",
+    "key": "gap:production:paid_tiers",
+    "field": "production",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: required paid tiers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "paid_tiers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-42ea0b66",
+    "key": "gap:cost:registration_approval_costs",
+    "field": "cost",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: registration or approval costs.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "registration_approval_costs",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-35380199",
+    "key": "gap:time:effort_range",
+    "field": "time",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: hands-on effort range.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "effort_range",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b91651a9",
+    "key": "gap:managed_oauth:coverage",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: Composio action and trigger coverage.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "coverage",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-fa5eec1e",
+    "key": "gap:managed_oauth:limits",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: limits.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "limits",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-c510852b",
+    "key": "gap:managed_oauth:token_custody",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: token custody.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "token_custody",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   }
+  ],
+  "rejected": [
+   {
+    "key": "wait-sensitive",
+    "field": "time",
+    "topic": "timeline",
+    "text": "",
+    "gate": {
+     "route": "own_production",
+     "kind": "wait_time"
+    },
+    "conditions": {
+     "appliesTo": "verification of sensitive scopes",
+     "when": {
+      "capability": [
+       "send_email"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "critical": true,
+    "layer": 5,
+    "reasons": [
+     "semantic:applicability_unclear"
+    ]
+   },
+   {
+    "key": "ai-addendum",
+    "field": "production",
+    "topic": "policy_change",
+    "text": "",
+    "conditions": {
+     "appliesTo": "AI-driven tools that access Google Workspace user data"
+    },
+    "critical": true,
+    "layer": 5,
+    "reasons": [
+     "semantic:applicability_unclear"
+    ]
+   }
+  ],
+  "conflicts": [],
+  "sourceRefs": [
+   {
+    "id": "src_fe150d3cfe7c",
+    "url": "https://developers.google.com/workspace/gmail/api/auth/scopes",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:43:57.686Z",
+    "sha256": "e0f6d3d4589e381a0e31d795ff229901212509e12bf178e5b7ce73505012205b",
+    "lastModifiedHeader": "Thu, 10 Sep 2026 20:27:43 GMT"
+   },
+   {
+    "id": "src_6031cb08b38e",
+    "url": "https://support.google.com/cloud/answer/13464323",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:43:58.342Z",
+    "sha256": "3ed294ad44744577cee1894a1903b9d60ed9299e58ab1994ecad1b798b3485a7"
+   },
+   {
+    "id": "src_4515b1bcecc0",
+    "url": "https://support.google.com/cloud/answer/15549945",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:43:58.898Z",
+    "sha256": "1f2e5276850f22ae27ff3ff00f55dac57e6fd5c078b7a24dba7560a862a52027"
+   },
+   {
+    "id": "src_981e44c02cb6",
+    "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:43:59.324Z",
+    "sha256": "8085d0a6d2d95f0214bd0db25c38e1e3ddd8033b721e10bca5193b5b59b56db4",
+    "lastModifiedHeader": "Wed, 18 Nov 2026 15:43:20 GMT"
+   },
+   {
+    "id": "src_ab4f9bdcd79b",
+    "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:43:59.721Z",
+    "sha256": "e760424ca62a0ba22145c569dde74e3edf5d052724387e3bb98759afd2b99284",
+    "lastModifiedHeader": "Wed, 18 Nov 2026 15:43:20 GMT"
+   },
+   {
+    "id": "src_2dd06adda582",
+    "url": "https://developers.google.com/workspace/guides/create-credentials",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:00.113Z",
+    "sha256": "2c9d55dc1ff1b261523a6387b7c8caeb512bba9fdcb71db5bd477cd860f7fe8b",
+    "lastModifiedHeader": "Wed, 18 Nov 2026 15:43:20 GMT"
+   },
+   {
+    "id": "src_87cb642ce606",
+    "url": "https://developers.google.com/workspace/guides/enable-apis",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:00.497Z",
+    "sha256": "09d01085f55c42d1113e528d8d33f3706c913e761982f7da088348cfb0040fbe",
+    "lastModifiedHeader": "Thu, 03 Dec 2026 16:42:42 GMT"
+   },
+   {
+    "id": "src_1ceca6d88b70",
+    "url": "https://developers.google.com/identity/protocols/oauth2/web-server",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:00.999Z",
+    "sha256": "135df7d3acce8dc6453b826935c5120475db9e4c13ff09975ead72a7fa49125a",
+    "lastModifiedHeader": "Thu, 19 Nov 2026 18:04:24 GMT"
+   },
+   {
+    "id": "src_4f815acc2976",
+    "url": "https://developers.google.com/identity/openid-connect/openid-connect",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:01.444Z",
+    "sha256": "136aa367426b5c443029103c63111018aebf3a785df0a5c59df606689d4a10f7",
+    "lastModifiedHeader": "Thu, 19 Nov 2026 18:04:24 GMT"
+   },
+   {
+    "id": "src_9f14e80f72ed",
+    "url": "https://developers.google.com/workspace/gmail/api/guides/quotas",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:02.296Z",
+    "sha256": "f4e41f32694b022222394d0da584f496cfea7b81bbcbd9dc3511e6b78da69872",
+    "lastModifiedHeader": "Tue, 01 Dec 2026 18:08:23 GMT"
+   },
+   {
+    "id": "src_3ed0e9a65ab5",
+    "url": "https://developers.google.com/workspace/workspace-api-user-data-developer-policy",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:02.719Z",
+    "sha256": "43854dccaad195a648381a15bb1922b1d0d8644d93a5281ebf6b78711e112fe0",
+    "lastModifiedHeader": "Thu, 03 Sep 2026 22:21:54 GMT"
+   },
+   {
+    "id": "src_7c6f9adf8e6a",
+    "url": "https://knowledge.workspace.google.com/admin/apps/control-which-apps-access-google-workspace-data?visit_id=639323090451493892-3558280304&rd=1",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:44:03.482Z",
+    "sha256": "b63c4e6fe0ccdcd4c5ff09c066c9d23f430e309af6dd09fcec27112502fbc6a8",
+    "lastModifiedHeader": "Thu, 03 Dec 2026 21:54:34 GMT"
+   },
+   {
+    "id": "src_c411c6d9f4b5",
+    "url": "https://developers.google.com/workspace/gmail/release-notes",
+    "class": "official",
+    "retrievedAt": "2026-12-08T07:46:26.430Z",
+    "sha256": "27ab07d6d03411b485c013b5a3b9e6a74ec048ac1813e05b1def2cb1ebb6cc46",
+    "lastModifiedHeader": "Thu, 03 Sep 2026 22:21:54 GMT"
+   },
+   {
+    "id": "src_47f0986c93ca",
+    "url": "https://workspace.google.com/terms/ai-tools/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T07:46:26.644Z",
+    "sha256": "74b7bc248a96aaa797f9522aec74a44f2be1603840c66e458286403a1c804f25",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 12:48:00 GMT"
+   }
+  ],
+  "observationRefs": [
+   {
+    "id": "O-1",
+    "recordedBy": "code",
+    "kind": "oidc",
+    "target": "accounts.google.com/.well-known/openid-configuration",
+    "status": 200,
+    "outcome": "observed: metadata document returned (13 summarized fields). issuer=https://accounts.google.com no registration_endpoint advertised. Issuer matches and is supported by official text or documentation.",
+    "stoppingPoint": "none for discovery; registration/approval not established by this probe",
+    "nextHumanAction": "Check the provider's documentation for registration, scopes and approval; this document does not state them.",
+    "atIst": "2026-12-08 12:14:03 IST",
+    "elapsedMs": 80,
+    "issuerStatus": "confirmed"
+   },
+   {
+    "id": "O-2",
+    "recordedBy": "code",
+    "kind": "authorize-dummy",
+    "target": "accounts.google.com/o/oauth2/v2/auth",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://accounts.google.com/signin/oauth/error; visible text is a sign-in page. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow.",
+    "stoppingPoint": "the request reached a sign-in page before any client check was shown",
+    "nextHumanAction": "Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "atIst": "2026-12-08 12:14:03 IST",
+    "elapsedMs": 492,
+    "issuerStatus": "not_applicable"
+   },
+   {
+    "id": "O-3",
+    "recordedBy": "code",
+    "kind": "console",
+    "target": "console.cloud.google.com/apis/credentials/consent",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://accounts.google.com/v3/signin/identifier; stops at a sign-in page.",
+    "stoppingPoint": "sign-in required before the developer console is usable",
+    "nextHumanAction": "Sign in with the provider test account and create/configure the OAuth application (human).",
+    "atIst": "2026-12-08 12:14:04 IST",
+    "elapsedMs": 467,
+    "issuerStatus": "not_applicable"
+   },
+   {
+    "id": "H-gmail-001",
+    "recordedBy": "human",
+    "kind": "human",
+    "outcome": "Human setup attempt on 2026-12-06: 6 steps completed, 3 not attempted. Active time and provider waiting time: not measured.",
+    "atIst": "2026-12-06",
+    "activeMinutes": "unknown",
+    "providerWaitMinutes": "unknown",
+    "statements": [
+     {
+      "id": "HF-1",
+      "text": "Created a Google Cloud project and enabled the Gmail API.",
+      "support": "user_confirmed"
+     },
+     {
+      "id": "HF-2",
+      "text": "Configured the OAuth application with an External audience and test users.",
+      "support": "user_confirmed"
+     },
+     {
+      "id": "HF-3",
+      "text": "Investigated Gmail scopes; no scope classification was recorded in this observation.",
+      "support": "user_confirmed"
+     },
+     {
+      "id": "HF-4",
+      "text": "Registered an OAuth client in the observed project.",
+      "support": "user_confirmed"
+     },
+     {
+      "id": "HF-5",
+      "text": "Inspected the Branding and Verification Center.",
+      "support": "user_confirmed"
+     },
+     {
+      "id": "HF-6",
+      "text": "While the publishing status was Testing, the Branding and Verification Center showed that verification was not required for the observed app.",
+      "support": "screenshot_described"
+     },
+     {
+      "id": "HF-7",
+      "text": "At the observed Testing stage the homepage, privacy policy, terms of service, logo and authorized-domain fields could remain unconfigured.",
+      "support": "screenshot_described"
+     },
+     {
+      "id": "HF-8",
+      "text": "Not attempted in this session: end-to-end OAuth authentication, production approval and the security assessment. Active time and provider waiting time were not measured.",
+      "support": "user_confirmed"
+     }
+    ]
+   }
+  ],
+  "fields": [
+   {
+    "field": "application_identity",
+    "title": "Application identity",
+    "completionCondition": "Correct provider, domain and API product established",
+    "status": "partial",
+    "components": [
+     {
+      "id": "provider",
+      "label": "provider",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "domain",
+      "label": "domain",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "api_product",
+      "label": "API product",
+      "status": "satisfied",
+      "claimIds": [
+       "C-4995f332"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-4995f332",
+     "C-b81decc0",
+     "C-3afc88e3"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "authentication",
+    "title": "Authentication",
+    "completionCondition": "Supported authentication methods identified or Unknown",
+    "status": "supported",
+    "components": [
+     {
+      "id": "supported_methods",
+      "label": "supported authentication methods",
+      "status": "satisfied",
+      "claimIds": [
+       "C-e156dd04"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-e156dd04",
+     "C-6b9de310",
+     "C-975742dc",
+     "C-70c1640e"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "registration",
+    "title": "Registration",
+    "completionCondition": "Current registration path or documented unavailability; alternative or legacy mechanisms only where material to new developers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "registration_path",
+      "label": "current registration path or documented unavailability",
+      "status": "satisfied",
+      "claimIds": [
+       "C-42eb5560"
+      ]
+     },
+     {
+      "id": "alternative_mechanisms",
+      "label": "alternative or legacy mechanisms, only where material to new developers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-42eb5560",
+     "C-3ce3164b",
+     "C-67cf5f73",
+     "C-8fc5a425",
+     "C-70208b30",
+     "C-6f7354a1"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "capabilities",
+    "title": "Capabilities",
+    "completionCondition": "Evidence-backed candidate scope mappings where possible",
+    "status": "supported",
+    "components": [
+     {
+      "id": "scope_mappings",
+      "label": "evidence-backed candidate scope or permission mappings",
+      "status": "satisfied",
+      "claimIds": [
+       "C-5f6571ab",
+       "C-05ea5829",
+       "C-b3cac4a8"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-5f6571ab",
+     "C-05ea5829",
+     "C-b3cac4a8",
+     "C-9449ccdf"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "testing",
+    "title": "Testing",
+    "completionCondition": "Test access conditions and blockers",
+    "status": "supported",
+    "components": [
+     {
+      "id": "test_access",
+      "label": "test access conditions",
+      "status": "satisfied",
+      "claimIds": [
+       "C-7fb46ca6"
+      ]
+     },
+     {
+      "id": "test_blockers",
+      "label": "test blockers",
+      "status": "satisfied",
+      "claimIds": [
+       "C-a2106feb",
+       "C-19d024bf"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-a2106feb",
+     "C-9df750db",
+     "C-7fb46ca6",
+     "C-19d024bf",
+     "C-81d20a83",
+     "C-9b84076b",
+     "C-b989b2ab"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "production",
+    "title": "Production",
+    "completionCondition": "Mandatory approval and eligibility gates, including material connection/user caps, certifications and required paid tiers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "mandatory_approval",
+      "label": "mandatory approval",
+      "status": "satisfied",
+      "claimIds": [
+       "C-086f08c2",
+       "C-267d288e"
+      ]
+     },
+     {
+      "id": "eligibility_gates",
+      "label": "eligibility gates",
+      "status": "not_applicable",
+      "claimIds": [
+       "C-f66f11f5"
+      ]
+     },
+     {
+      "id": "connection_user_caps",
+      "label": "material connection or user caps",
+      "status": "satisfied",
+      "claimIds": [
+       "C-d44c433e"
+      ]
+     },
+     {
+      "id": "certifications",
+      "label": "certifications or security assessments",
+      "status": "satisfied",
+      "claimIds": [
+       "C-57d87090"
+      ]
+     },
+     {
+      "id": "paid_tiers",
+      "label": "required paid tiers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-d44c433e",
+     "C-f66f11f5",
+     "C-9e2d404a",
+     "C-862b6c29",
+     "C-45232561",
+     "C-7516ff74",
+     "C-ee95df15",
+     "C-0c8eb857",
+     "C-086f08c2",
+     "C-267d288e",
+     "C-57d87090",
+     "C-4529935f",
+     "C-8f618bcb",
+     "C-894b75df",
+     "C-3057dd2d",
+     "C-2330e3a0",
+     "C-852e4496",
+     "C-68131b58",
+     "C-3ea4bf2e",
+     "C-ab7c84f5"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "cost",
+    "title": "Cost",
+    "completionCondition": "Supported registration/approval costs and mandatory subscription, API usage or commercial access fees where applicable; otherwise Unknown",
+    "status": "partial",
+    "components": [
+     {
+      "id": "registration_approval_costs",
+      "label": "registration or approval costs",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "mandatory_fees",
+      "label": "mandatory subscription, API usage or commercial access fees",
+      "status": "satisfied",
+      "claimIds": [
+       "C-62272908"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-62272908",
+     "C-6b9520b1",
+     "C-42ea0b66"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "time",
+    "title": "Time",
+    "completionCondition": "Supported effort and waiting ranges or Unknown",
+    "status": "partial",
+    "components": [
+     {
+      "id": "effort_range",
+      "label": "hands-on effort range",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "waiting_range",
+      "label": "provider waiting-time range",
+      "status": "satisfied",
+      "claimIds": [
+       "C-0f1d86b8",
+       "C-e5473a25"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-0f1d86b8",
+     "C-e5473a25",
+     "C-35380199"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "managed_oauth",
+    "title": "Managed OAuth",
+    "completionCondition": "Composio action/trigger coverage, limits and token custody checked or Unknown",
+    "status": "unresolved",
+    "components": [
+     {
+      "id": "coverage",
+      "label": "Composio action and trigger coverage",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "limits",
+      "label": "limits",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "token_custody",
+      "label": "token custody",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-b91651a9",
+     "C-fa5eec1e",
+     "C-c510852b"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "human_handover",
+    "title": "Human handover",
+    "completionCondition": "Observed or sourced stopping points and next action",
+    "status": "supported",
+    "components": [
+     {
+      "id": "stopping_points",
+      "label": "observed or sourced stopping points",
+      "status": "satisfied",
+      "claimIds": [
+       "C-b2eebdc5",
+       "C-449446ac",
+       "C-111e3c7b"
+      ]
+     },
+     {
+      "id": "next_action",
+      "label": "next human action",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f5852462",
+       "C-c879e80d",
+       "C-8173396e"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-b2eebdc5",
+     "C-f5852462",
+     "C-449446ac",
+     "C-c879e80d",
+     "C-111e3c7b",
+     "C-8173396e",
+     "C-ad04bbc0",
+     "C-dd8e677c"
+    ],
+    "phase2aStatus": "unresolved"
+   }
+  ],
+  "lookups": {
+   "composio": {
+    "status": "disabled",
+    "reason": "disabled_by_default_reuse_rights_unresolved"
+   }
+  },
+  "pipeline": {
+   "normalization": {
+    "status": "skipped",
+    "reason": "authored_claims",
+    "model": "none",
+    "elapsedMs": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "usd": 0
+   },
+   "semantic": {
+    "status": "ok",
+    "checked": 3,
+    "method": "ai_batch_check",
+    "disclaimer": "One batched, fallible AI support check of claim entailment, applicability and policy dates. It is not human review and not proof of truth.",
+    "elapsedMs": 9756,
+    "inputTokens": 5272,
+    "outputTokens": 1854,
+    "usd": 0.0014542000000000001
+   }
+  }
+ }
+}

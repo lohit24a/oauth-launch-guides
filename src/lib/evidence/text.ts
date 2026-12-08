@@ -6,6 +6,8 @@ export function normalizeQuoteText(s: string): string {
     .replace(/\[([^\[\]]*)\]\((?:[^()\s]|\([^()\s]*\))*\)/g, "$1")
     .replace(/[\[\]]/g, "") // a quote may keep a link's brackets without its address
     .replace(/`/g, "") // Markdown code marks are not words (applied to source and quote alike)
+    .replace(/\*\*/g, "") // nor are bold marks
+    .replace(/\\([>#.()_-])/g, "$1") // or the backslash Markdown puts before punctuation
     .replace(/[‘’‛]/g, "'")
     .replace(/[“”‟]/g, '"')
     .replace(/[‐-―−]/g, "-")

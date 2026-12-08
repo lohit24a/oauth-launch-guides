@@ -27,6 +27,10 @@ export interface LedgerBuildOptions {
   clock?: Clock;
   stage?: StageLimits;
   now?: Date;
+  /** Claims written for a reviewed guide: they replace the model normalization call and pass every other layer. */
+  authored?: Candidate[];
+  /** An earlier build of the same guide: a claim identical to one it validated keeps that judgement. */
+  previous?: Ledger;
 }
 
 /** Identity components credited by Phase 2A's DETERMINISTIC identity verification (verbatim excerpts, not model output). */
@@ -42,6 +46,20 @@ function identityCandidates(packet: ResearchPacket): Candidate[] {
     out.push({ key: `id:${c.id}`, field: "application_identity", topic: "identity", text: `The official source states: "${quote}"`, evidence: [{ kind: "source", sourceId: finding.evidence.sourceId, quote }], component: c.id, componentStatus: "satisfied", origin: "phase2a_finding", findingId: finding.id });
   }
   return out;
+}
+
+const stable = (v: unknown): string => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${k}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v));
+/** Everything the support check judges, without ids, timestamps or its own result. */
+const judged = (c: Claim) => stable({ key: c.key, field: c.field, topic: c.topic, text: c.text, label: c.label, gate: c.gate, component: c.component, componentStatus: c.componentStatus, conditions: c.conditions, policy: { status: c.policy.status, effectiveAt: c.policy.effectiveAt, publishedAt: c.policy.publishedAt }, evidence: c.evidence.map((e) => (e.kind === "source" ? { sourceId: e.sourceId, quote: e.quote } : e)) });
+
+/** Do not ask again about an unchanged claim on an unchanged page: its earlier judgement stands. */
+function carryJudgements(claims: Claim[], previous: Ledger, packet: ResearchPacket): Claim[] {
+  const passed = new Set(previous.claims.filter((c) => c.validation.layers.semantic === "pass").map(judged));
+  const before = new Map(previous.sourceRefs.map((r) => [r.id, r.sha256]));
+  const unchanged = (c: Claim) => c.evidence.every((e) => e.kind !== "source" || before.get(e.sourceId) === packet.sources.find((s) => s.id === e.sourceId)?.textSha256);
+  return claims.map((c) => (c.validation.layers.semantic === "not_run" && passed.has(judged(c)) && unchanged(c)
+    ? { ...c, validation: { layers: { ...c.validation.layers, semantic: "pass" as const }, outcome: "validated" as const, reasons: [...c.validation.reasons, "semantic:judged_in_earlier_check"] } }
+    : c));
 }
 
 const skippedReport = (reason: string): SemanticReport => ({ status: "skipped", reason, checked: [], items: new Map(), pairs: new Map(), usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 });
@@ -66,7 +84,8 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
 
   if (resolved) {
     // ---- normalization: one bounded tool-less call, or the verbatim-only fallback ----
-    if (opts.clock && opts.clock.remainingToHardMs() <= 0) {
+    if (opts.authored) norm = { ...norm, reason: "authored_claims", candidates: opts.authored };
+    else if (opts.clock && opts.clock.remainingToHardMs() <= 0) {
       const f = fallbackCandidates(packet);
       norm = { status: "fallback", reason: "deadline_before_normalization", candidates: f.candidates, modelRejections: f.rejectedParaphrases, usage: norm.usage, elapsedMs: 0 };
     } else norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs: stage.normalizationTimeoutMs });
@@ -74,7 +93,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
 
     // ---- layers 1-4 (deterministic) ----
     // scope definitions come from code; a model mapping that only repeats them is dropped, never counted against anything
-    const scopes = scopeCandidates(packet);
+    const scopes = opts.authored ? [] : scopeCandidates(packet);
     const named = new Set(scopes.flatMap((c) => c.gate?.scopes ?? []));
     const repeats = (c: unknown) => { const g = (c as Candidate).gate; return g?.kind === "scope_mapping" && !!g.scopes?.length && g.scopes.every((s) => named.has(s)); };
     const all: unknown[] = [...norm.candidates.filter((c) => !repeats(c)), ...scopes, ...identityCandidates(packet), ...observationCandidates(packet), ...human.flatMap(humanCandidates)];
@@ -82,12 +101,12 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     rejected = [...norm.modelRejections, ...v.rejected];
     const pol = classifyPolicy(v.claims, opts.evaluationDate);
     rejected.push(...pol.rejected);
-    claims = pol.claims;
+    claims = opts.previous ? carryJudgements(pol.claims, opts.previous, packet) : pol.claims;
     const pairs = conflictCandidates(claims, opts.evaluationDate);
 
     // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
     if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
-    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
+    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})`, ...(opts.authored ? { effort: "high" as const, maxTokens: 8000 } : {}) });
     const applied = applySemantic(claims, report);
     rejected.push(...applied.rejected);
     const rc = resolveConflicts(applied.claims, pairs, report);

@@ -3,9 +3,9 @@
 import type { ReactNode } from "react";
 import type { Snapshot } from "../../src/lib/persist/snapshot.ts";
 import type { Guide, Ref } from "../../src/lib/guide/types.ts";
-import { managedSummary, permissionsLine, safeSourceUrl, timingLine, uncertainties, uniqueClaimIds, whoHasToSayYes } from "../../src/lib/guide/present.ts";
+import { alternativeNotes, costClaims, documentedLimits, effortText, managedSummary, permissionsLine, reviewStages, safeSourceUrl, timingLine, uncertainties, uniqueClaimIds, waitText, whoHasToSayYes } from "../../src/lib/guide/present.ts";
 import { VERDICT_NAMES } from "../../src/lib/guide/types.ts";
-import { routeLabel } from "../../src/lib/guide/render.ts";
+import { launchLabel, routeLabel } from "../../src/lib/guide/render.ts";
 import { ShareButton } from "./ShareButton.tsx";
 
 interface Props { guide: Guide; snapshot: Snapshot; scenarioKey: string; basePath: string; curatedSlug?: string; reviewDue?: boolean }
@@ -65,7 +65,11 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
     const ordered = ["capability", "audience", "data"].flatMap((k) => (p.has(k) ? [`${k}=${encodeURIComponent(p.get(k)!)}`] : [])).join("&");
     return ordered ? `${basePath}?${ordered}` : basePath;
   };
-  const costs = guide.evidence.claims.filter((c) => c.field === "cost" && c.label !== "Unknown" && c.validation.outcome === "validated");
+  const costs = costClaims(guide);
+  const others = alternativeNotes(guide);
+  const stages = reviewStages(guide);
+  const limits = documentedLimits(guide);
+  const launch = launchLabel(guide.scenario.audience);
 
   return (
     <article>
@@ -96,11 +100,27 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
         <dd>{guide.verdict.biggestBlocker ? <>{guide.verdict.biggestBlocker.text}{ev(guide.verdict.biggestBlocker.claimIds)}</> : "No blocker was established by validated evidence."}</dd>
         <dt>Testing</dt>
         <dd>{timingLine(guide.timelines.test_ready)}{ev(guide.timelines.test_ready.claimIds)}</dd>
-        <dt>Public launch</dt>
-        <dd>{timingLine(guide.timelines.production_ready)}{ev(guide.timelines.production_ready.claimIds)}</dd>
+        <dt>{launch}</dt>
+        <dd>
+          {timingLine(guide.timelines.production_ready)}{ev(guide.timelines.production_ready.claimIds)}
+          {stages.length ? <><div className="muted">Documented waiting notes (no total is stated):</div><ul>{stages.map((s) => <li key={s.claimIds.join()}>{s.text}{ev(s.claimIds)}</li>)}</ul></> : null}
+        </dd>
         <dt>Next action</dt>
         <dd>{guide.verdict.nextAction.text}{ev(guide.verdict.nextAction.claimIds)}</dd>
       </dl>
+
+      {guide.byAnswer?.map((stage) => (
+        <div key={stage.stage} className="box">
+          <h2>{stage.stage === "test_ready" ? "Testing" : launch}, by answer</h2>
+          <ul>{stage.outcomes.map((o) => (
+            <li key={o.answers}>
+              <strong>{o.answers}</strong>: {VERDICT_NAMES[o.verdict]}. {effortText(o)} · {waitText(o)}
+              {o.requirements.length ? <ul>{o.requirements.map((r) => <li key={r.claimIds.join()}>{r.trigger ? <em>If {r.trigger}: </em> : null}{r.text}{ev(r.claimIds)}</li>)}</ul> : null}
+            </li>
+          ))}</ul>
+          {stage.fastest ? <p>Fastest on the documented figures: {stage.fastest}.</p> : null}
+        </div>
+      ))}
 
       <h2>Who has to say yes?</h2>
       {who.length
@@ -190,8 +210,16 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
           ? <ol>{guide.steps.map((s) => <li key={s.order}><strong>{s.owner === "agent" ? "Agent (done)" : "You"}</strong>: {s.text}{ev(s.claimIds)}</li>)}</ol>
           : <p>No step was established from the evidence.</p>}
       </Section>
+      {others.length ? (
+        <Section title="Other ways to connect (not assessed here)">
+          <ul>{others.map((o) => <li key={o.claimIds.join()}>{o.text}{ev(o.claimIds)}</li>)}</ul>
+        </Section>
+      ) : null}
+      <Section title="Limits and caps">
+        {limits.length ? <ul>{limits.map((l) => <li key={l.claimIds.join()}>{l.text}{ev(l.claimIds)}</li>)}</ul> : <p>No user cap or rate limit was established. That is not proof that none applies.</p>}
+      </Section>
       <Section title="Costs">
-        {costs.length ? <ul>{costs.map((c) => <li key={c.id}>{c.text}{ev([c.id])}</li>)}</ul> : <p>Required costs are not established.</p>}
+        {costs.length ? <ul>{costs.map((c) => <li key={c.claimIds.join()}>{c.text}{ev(c.claimIds)}</li>)}</ul> : <p>Required costs are not established.</p>}
       </Section>
       <Section title="What is not established">
         <ul>{guide.evidence.unresolvedGaps.map((g) => <li key={`${g.field}.${g.component}`}>{g.field.replace(/_/g, " ")}: {g.component.replace(/_/g, " ")}</li>)}</ul>

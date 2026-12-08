@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { resolveCatalog } from "../src/lib/curated/catalog.ts";
 import { loadCurated, productionCurated, reviewDue } from "../src/lib/curated/registry.ts";
+import { approvalHash, ledgerSha, publishCurated, uncheckedCritical } from "../src/lib/curated/approval.ts";
 import { mkLedger, cover } from "./helpers/ledger.ts";
-import { resetClaimIds } from "./helpers/claims.ts";
+import { gateClaim, resetClaimIds } from "./helpers/claims.ts";
 
 const id = (q: string) => { const r = resolveCatalog(q); return r.kind === "entry" ? r.entry.id : r.kind; };
 
@@ -36,7 +37,9 @@ test("look-alikes and applications on shared platforms are not the platform; unk
 
 function writeGuide(dir: string, slug: string, version: number, over: Record<string, unknown> = {}) {
   resetClaimIds();
-  const file = { schemaVersion: 1, slug, version, review: { reviewer: "Test Reviewer", reviewedAt: "2026-12-01", recheckAt: "2027-03-01" }, evaluationDate: "2026-12-01", ledger: mkLedger([cover("testing", "test_access")]), ...over };
+  const ledger = mkLedger([cover("testing", "test_access")]);
+  const approval = { ledgerSha: ledgerSha({ slug, version, evaluationDate: "2026-12-01", ledger }), contentSha: "0".repeat(64) };
+  const file = { schemaVersion: 1, slug, version, review: { reviewer: "Test Reviewer", reviewedAt: "2026-12-01", recheckAt: "2027-03-01" }, evaluationDate: "2026-12-01", ledger, approval, ...over };
   fs.mkdirSync(path.join(dir, slug), { recursive: true });
   fs.writeFileSync(path.join(dir, slug, `v${version}.json`), JSON.stringify(file));
 }
@@ -67,6 +70,42 @@ test("fixtures, unreviewed or mismatched files never load as reviewed guides", (
   assert.throws(() => loadCurated(dir3), /invalid curated guide/);
 });
 
-test("the shipped library is empty until a person has reviewed a guide", () => {
-  assert.deepEqual(productionCurated().list(), []);
+const review = { reviewer: "Test Reviewer", reviewedAt: "2026-12-08", recheckAt: "2027-01-04" };
+const candidate = (text: string) => { resetClaimIds(); return { slug: "slack", evaluationDate: "2026-12-08", ledger: mkLedger([gateClaim("prerequisite", "any", {}, { text })]) }; };
+
+test("publication is bound to the exact content that was approved", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "curated-"));
+  const shown = candidate("Add a redirect URL.");
+  const approved = approvalHash({ ...shown, version: 1 });
+  assert.throws(() => publishCurated(dir, { ...candidate("Add a redirect URL and pay a fee."), approved, review }), /changed since approval/);
+  assert.equal(fs.existsSync(path.join(dir, "slack")), false);
+  const file = publishCurated(dir, { ...shown, approved, review });
+  assert.equal(path.basename(file), "v1.json");
+  assert.equal(loadCurated(dir).latest("slack")!.approval!.contentSha, approved);
+  // a hand edit after publication is refused by the loader
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("Add a redirect URL.", "Add nothing."));
+  assert.throws(() => loadCurated(dir), /changed since approval/);
+});
+
+test("a new approval creates the next version and never overwrites one", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "curated-"));
+  const one = candidate("Add a redirect URL.");
+  publishCurated(dir, { ...one, approved: approvalHash({ ...one, version: 1 }), review });
+  const two = candidate("Add two redirect URLs.");
+  assert.equal(path.basename(publishCurated(dir, { ...two, approved: approvalHash({ ...two, version: 2 }), review })), "v2.json");
+  assert.equal(loadCurated(dir).get("slack", 1)!.ledger.claims[0]!.text, "Add a redirect URL.");
+});
+
+test("a candidate with an unchecked critical claim cannot be published", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "curated-"));
+  const c = candidate("Add a redirect URL.");
+  c.ledger.claims[0]!.validation.layers.semantic = "not_run";
+  assert.equal(uncheckedCritical(c.ledger).length, 1);
+  assert.throws(() => publishCurated(dir, { ...c, approved: approvalHash({ ...c, version: 1 }), review }), /not checked/);
+});
+
+test("exactly the three reviewed guides ship, and each still computes exactly what was approved", () => {
+  const shipped = productionCurated().list();
+  assert.deepEqual(shipped.map((g) => g.slug), ["github-oauth-apps", "gmail", "slack"]);
+  for (const g of shipped) assert.equal(approvalHash(g), g.approval!.contentSha, `${g.slug}: computed outcomes changed since approval; review it again`);
 });

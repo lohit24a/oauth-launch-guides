@@ -49,7 +49,8 @@ export const GateFactSchema = z.object({
   optional: z.boolean().optional(),
   stage: z.enum(["test_ready", "production_ready"]).optional(),
   total: z.boolean().optional(),
-  range: z.object({ min: z.number().nonnegative(), max: z.number().nonnegative(), unit: z.enum(UNITS) }).strict().optional(),
+  /** No `min` means an upper bound only ("up to N"): it is never read or shown as "0 to N". */
+  range: z.object({ min: z.number().nonnegative().optional(), max: z.number().nonnegative(), unit: z.enum(UNITS) }).strict().optional(),
   capabilityId: z.string().min(1).optional(),
   scopes: z.array(z.string().min(1)).optional(),
   property: z.number().int().min(1).max(6).optional(),
@@ -60,6 +61,9 @@ export const GateFactSchema = z.object({
   approver: z.enum(APPROVERS).optional(),
   /** How credentials are obtained. A personal token or API key is access to one's own account, not an OAuth app route. */
   mechanism: z.enum(MECHANISMS).optional(),
+  /** Reviewed guides: answers for which this conditional requirement lies beside the route (an organization's data while
+   *  testing on a personal account). It is stated there, and does not change that verdict. */
+  asideFor: z.array(z.enum(AUDIENCES)).min(1).optional(),
 }).strict();
 export type GateFact = z.infer<typeof GateFactSchema>;
 
@@ -92,7 +96,7 @@ export const CandidateSchema = z.object({
   conditions: ConditionsSchema.optional(),
   policy: z.object({ status: z.enum(POLICY_STATUSES).optional(), publishedAt: z.string().optional(), effectiveAt: z.string().optional(), supersededByKey: z.string().optional() }).strict().optional(),
   gap: z.string().optional(),
-  origin: z.enum(["phase2a_finding", "normalization", "code_rendered", "human_record", "code_gap"]).default("normalization"),
+  origin: z.enum(["phase2a_finding", "normalization", "code_rendered", "human_record", "code_gap", "authored"]).default("normalization"),
   findingId: z.string().optional(),
   support: z.enum(["user_confirmed", "screenshot_described"]).optional(),
   observedScope: z.string().optional(),
@@ -126,14 +130,14 @@ export const ClaimSchema = z.object({
   reviewed: z.boolean().optional(),
   support: z.enum(["user_confirmed", "screenshot_described"]).optional(),
   observedScope: z.string().optional(),
-  provenance: z.object({ origin: z.enum(["phase2a_finding", "normalization", "code_rendered", "human_record", "code_gap"]), findingId: z.string().optional() }).strict(),
+  provenance: z.object({ origin: z.enum(["phase2a_finding", "normalization", "code_rendered", "human_record", "code_gap", "authored"]), findingId: z.string().optional() }).strict(),
   validation: ValidationSchema,
 }).strict();
 export type Claim = z.infer<typeof ClaimSchema>;
 
 export const RejectedSchema = z.object({
   key: z.string(), field: z.enum(FIELD_IDS).optional(), topic: z.enum(TOPICS).optional(), text: z.string(),
-  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional() }).optional(),
+  gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional(), approver: z.enum(APPROVERS).optional() }).optional(),
   conditions: ConditionsSchema.optional(),
   critical: z.boolean(), layer: z.number().int().min(1).max(5), reasons: z.array(z.string()),
 }).strict();
@@ -155,7 +159,7 @@ export const isRequirementGate = (kind: string | undefined) => REQUIREMENT_GATES
 export function assertedBy(c: { gate?: GateFact | undefined; conditions?: z.infer<typeof ConditionsSchema> | undefined }): Pick<Rejected, "gate" | "conditions"> {
   const g = c.gate;
   return {
-    ...(g ? { gate: { route: g.route, kind: g.kind, ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.requirement ? { requirement: g.requirement } : {}), ...(g.mechanism ? { mechanism: g.mechanism } : {}), ...(g.trigger ? { trigger: g.trigger } : {}) } } : {}),
+    ...(g ? { gate: { route: g.route, kind: g.kind, ...(g.capabilityId ? { capabilityId: g.capabilityId } : {}), ...(g.requirement ? { requirement: g.requirement } : {}), ...(g.mechanism ? { mechanism: g.mechanism } : {}), ...(g.trigger ? { trigger: g.trigger } : {}), ...(g.approver ? { approver: g.approver } : {}) } } : {}),
     ...(c.conditions ? { conditions: c.conditions } : {}),
   };
 }

@@ -10,34 +10,73 @@ const TEST: Record<Verdict, string> = {
   not_supported: "Testing with your own app is not supported.",
   unknown: "Whether you can test without approval is not yet established.",
 };
-const PRODUCTION: Record<Verdict, string> = {
-  self_service: "The documented route is open for public launch.",
-  conditional: "Public launch is possible once the documented prerequisites are met.",
-  approval_required: "Public launch requires approval.",
-  restricted_access: "Public launch requires restricted or partner access.",
-  not_supported: "Public launch with your own app is not supported.",
-  unknown: "What public launch requires is not yet established.",
-};
+const production = (label: string): Record<Verdict, string> => ({
+  self_service: `The documented route is open for ${lower(label)}.`,
+  conditional: `${label} is possible once the documented prerequisites are met.`,
+  approval_required: `${label} requires approval.`,
+  restricted_access: `${label} requires restricted or partner access.`,
+  not_supported: `${label} with your own app is not supported.`,
+  unknown: `What ${lower(label)} requires is not yet established.`,
+});
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** What the second stage means for the people who will connect. */
+export function launchLabel(audience?: string): string {
+  return audience === "organization" ? "Launch to your organization" : audience === "developer" ? "Use by you and your testers" : "Public launch";
+}
 
 interface Fact { text: string; claimIds: string[] }
-interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact }
+interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }> }
 /** Known facts are stated even when the rest of that stage is not established. */
-const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: "Testing" | "Public launch") => {
+const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string) => {
+  if (f.verdict === "conditional" && f.conditional?.length) {
+    // the open condition leads: it is what decides whether anything more is needed
+    const conditions = f.conditional.slice(0, 2).map((c) => `If ${c.trigger}: ${sentence(c.text)}`).join(" ");
+    return `${subject} is possible${f.prerequisites?.length ? " once the documented prerequisites are met" : ""}. ${conditions}`;
+  }
   if (f.verdict !== "unknown") return templates[f.verdict];
   if (f.approvals.length) return `${subject} requires approval; its other requirements are not yet established.`;
-  if (f.credential) return subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : "Who may use your app publicly, and whether review applies, is not yet confirmed.";
+  if (f.credential) return subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : `Whether review or other limits apply to ${lower(subject)} is not yet confirmed.`;
   return templates.unknown;
 };
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
-export function verdictSentence(app: string, test: StageFacts, prod: StageFacts, capability?: string): string {
+export function verdictSentence(app: string, test: StageFacts, prod: StageFacts, capability?: string, audience?: string): string {
   const lead = capability ? `${app} (${capability.replace(/_/g, " ")}): ` : `${app}: `;
   // exemptions are quoted as documented; "no approval needed" only when a source says so without limitation
   const facts = new Map([...(test.exemptions ?? []), ...(prod.exemptions ?? [])].map((e) => [e.claimIds.join(), e.text]));
   const general = prod.noApprovalStated ?? test.noApprovalStated;
   if (general) facts.set(general.claimIds.join(), general.text);
   const documented = [...facts.values()].slice(0, 2).map((t) => `Documented: ${sentence(t)}`).join(" ");
-  return `${lead}${stageSentence(TEST, test, "Testing")} ${stageSentence(PRODUCTION, prod, "Public launch")}${documented ? ` ${documented}` : ""}`;
+  const label = launchLabel(audience);
+  const open = (f: StageFacts) => (f.verdict === "conditional" && f.conditional?.length ? f.conditional.map((c) => c.claimIds.join()).join("|") : null);
+  // the same open condition on both stages is said once
+  const both = open(test) !== null && open(test) === open(prod) && !test.prerequisites?.length === !prod.prerequisites?.length;
+  // a condition already stated for testing is not repeated for the launch
+  const said = new Set(open(test) !== null ? test.conditional!.map((c) => c.claimIds.join()) : []);
+  const rest = prod.verdict === "conditional" ? (prod.conditional ?? []).filter((c) => !said.has(c.claimIds.join())) : [];
+  const repeats = prod.verdict === "conditional" && rest.length < (prod.conditional?.length ?? 0);
+  const launch = repeats
+    ? `${label} is possible${prod.prerequisites?.length ? " once the documented prerequisites are met" : ""}; the condition above applies too.${rest.slice(0, 2).map((c) => ` If ${c.trigger}: ${sentence(c.text)}`).join("")}`
+    : stageSentence(production(label), prod, label);
+  const stages = both
+    ? stageSentence(TEST, test, `Testing and ${lower(label)}`).replace(" is possible", " are possible")
+    : `${stageSentence(TEST, test, "Testing")} ${launch}`;
+  // a condition lying beside a Self-service route is stated once, after the verdicts
+  const beside = new Map([test, prod].filter((f) => f.verdict === "self_service").flatMap((f) => f.conditional ?? []).map((c) => [c.claimIds.join(), ` If ${c.trigger}: ${sentence(c.text)}`]));
+  const assumption = beside.size ? ` That assumes the following does not apply to your app.${[...beside.values()].join("")}` : "";
+  return `${lead}${stages}${assumption}${documented ? ` ${documented}` : ""}`;
+}
+
+const SHORT: Record<Verdict, string> = { self_service: "no approval identified", conditional: "possible with conditions", approval_required: "approval required", restricted_access: "restricted access", not_supported: "not supported", unknown: "not established" };
+
+/** The headline when the answers still decide the outcome: what differs, never an assumed answer. */
+export function dependsSentence(app: string, stages: Array<{ label: string; verdicts: Verdict[] }>): string {
+  const parts = stages.map((s) => {
+    const distinct = [...new Set(s.verdicts)];
+    return distinct.length === 1 ? `${s.label}: ${SHORT[distinct[0]!]}.` : `${s.label}: depends on your answers (${distinct.map((v) => SHORT[v]).join(", or ")}).`;
+  });
+  return `${app}: ${parts.join(" ")}`;
 }
 
 const REASON_TEXT: Record<string, string> = {

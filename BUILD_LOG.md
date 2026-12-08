@@ -266,3 +266,114 @@ Carried into Phase 3C:
 - Unnecessary Unknowns (Lichess access and `User-Agent` requirement; the Todoist certification exemption in the corrective run).
 - Also open: the support check's product-applicability judgement; the long capability question above the verdict on phones (Phase 4).
 
+## 2026-12-08 - Phase 3B: Gmail, GitHub and Slack guide candidates (12:35 IST)
+
+**Status: three candidates prepared. None is reviewed or published; the library is still empty.** Pending: the user's claim review of each guide, and the GitHub and Slack hands-on setup. Not committed, not deployed. Generation stayed disabled.
+
+### Evidence
+- Claims authored from official pages retrieved through the validated transport, then passed through the same five layers. Candidates, page text and review sheets stay in git-ignored folders.
+- Gmail 31 claims plus the 2026-12-06 human record (shown as observed, never used to decide a requirement); GitHub OAuth Apps 21; Slack 26. Final check: Gmail no rejection, GitHub one (users must verify their email), Slack none.
+- Gmail method-to-scope mappings corroborated against Discovery revision 20261201.
+- Credential-free probes: Google metadata, dummy authorize, console; GitHub dummy authorize, console; Slack metadata, dummy authorize, console. Slack manifest validation not run (needs a token).
+- Slack thresholds: 10 active workspaces is current (cut to 5 from August 2025, restored as of July 2026). The November 2026 low-usage rule is a separate filter. Whether 20 monthly users matters once an app has 10 workspaces is not stated.
+- Managed OAuth: not assessed (Composio disabled).
+
+### Computed outcomes (testing / second stage)
+- Gmail: developer and organization Conditional / Conditional; public send Approval required ("up to 10 days"); public read or modify Approval required, wait Unknown, plus a security assessment when data reaches the developer's server.
+- GitHub: developer Self-service; organization and public Conditional (owner approval if the organization restricts OAuth apps).
+- Slack: all audiences Conditional (administrator approval if enabled; for the public, Slack's authorization if commercially distributed). Review stages are listed, never totalled.
+
+### Changed (failing test first)
+- Authored claims skip normalization; `scripts/curate.ts` (fetch, check, sheet, publish); publication bound to the approved content hash, loader refuses later edits.
+- Reviewed guides: an undecidable condition gives Conditional; unanswered view shows outcomes by answer; wording follows the audience; all audience and data answers offered; waiting notes, limits and other ways to connect shown; upper bounds kept as upper bounds.
+- Defects found while building: a rejected or unchecked user-consent claim blocked every route; a rejected claim about another audience blurred a reviewed view; the managed section said "not established" while Composio was off; human setup notes and single review stages were judged as requirements.
+- Snapshot size: Gmail needed 1.03 MB against a 900 KB limit, which would have dropped every question. Repeated sections are now stored once (320 KB, all 48 variants).
+
+### Support check observed
+- 20 calls, all reconciled, estimated $0.0620, within the approved cap (now fully used).
+- At low effort the reply was inconsistent; the first run was cut off and the publication guard stopped it. Reviewed batches use medium effort with the condition labels defined.
+- **It remains unstable:** it rejected claims it had accepted minutes earlier with identical wording, including a Slack registration claim that turned every Slack view Unknown. Several rejections were fair and led to tighter claims. Carry into Phase 3C.
+
+### Verification
+- 315 root and 125 Phase 1 tests, three typechecks with zero diagnostics, build, audit 9/9. Guide pages checked in a browser through a temporary local preview labelled AI-generated, then removed. Frozen sharing of the three guides is not yet verified: it needs publication.
+
+### Decision: GitHub and Slack hands-on setup deferred to Phase 5 (2026-12-08 IST)
+
+The user moved both experiments to Phase 5, before final release. They no longer block Phase 3B publication or later work. They remain in scope.
+
+**Pending release activities (not attempted):**
+1. GitHub OAuth App: register an app, note the token expiry option, view the consent screen without authorizing, note an organization's third-party access setting.
+2. Slack app: create it in a test workspace, add `chat:write` and `channels:history`, install and note any approval prompt, note unmet distribution and Marketplace items without activating or submitting.
+
+Until then the GitHub and Slack guides rest on official documentation and credential-free probes; human setup is unattempted and hands-on effort unmeasured. The Gmail record of 2026-12-06 is retained. This supersedes "pending hands-on setup" in the entry above.
+
+### Pre-review re-read and offline acceptance (2026-12-08 IST)
+- Re-reading the sources against the claims found omissions: Gmail public apps need a home page, same-domain privacy policy and per-scope justification; Slack apps offered outside the developer's organization need a user agreement and privacy policy, and activating distribution was recorded as a note rather than a requirement; GitHub's email verification requirement is missing (rejected by the check) and the organization condition is too broad. The tests and the AI check did not catch these omissions.
+- Corrections are drafted and pass layers 1-4. They are not in the checked ledgers: they need further support-check calls, which await approval.
+- Offline, on the checked ledgers with a throwaway folder and in-memory store: publish, load, alias resolution, review-due, share and reopen all pass (76 variants reproduced). The real library is still empty; a share through the production store is still unverified.
+
+### Approved corrections applied (2026-12-08 IST)
+
+The user approved eight further support-check calls inside the same spending cap.
+- Applied: Gmail home page, same-domain privacy policy and per-scope justification; Slack user agreement and privacy policy; Slack distribution activation as a requirement; GitHub email verification; GitHub owner approval only when the app needs the organization's resources.
+- Gmail's apparently conflicting review sentence is limited by the exceptions on the same page; both review claims now say so. Nothing else was researched.
+- Calls 21 to 27 (one left unused); cumulative estimate $0.0879. Latest results: Gmail 32, GitHub 21 and Slack 27 claims, none rejected.
+- **Instability, with a cause.** Calls 21, 22, 24 and 25 rejected claims that had passed before. The worst (call 24, Gmail) rejected 19 of 32, mostly without a note, after a reply under 1,900 tokens, against 3,800 or more in sound runs: the check barely reasoned and answered "partial". Reviewed batches now use high effort with an 8,000-token limit (call 26: 6,100 tokens, none rejected; call 27: 5,400, none rejected). Two runs are not proof the instability is gone. Some rejections were fair (Slack registration implied OAuth for single-workspace installs) and led to better claims.
+- One consolidated review file lists the claims, outcomes and remaining uncertainties (git-ignored). **No guide is reviewed or published; waiting for the user's approval.**
+
+### User claim review and final corrections (2026-12-08 IST)
+
+The user reviewed the consolidated sheet, accepted it apart from six material corrections, and kept the approval gate. Applied (free layers 1-4 pass; **not yet through the support check**, so not yet in the checked ledgers):
+- Gmail: the November 24, 2026 announcement as upcoming from February 1, 2027 (external AI agents must use Google Workspace MCP servers or `gwscli`; direct REST use limited to Standard Tier quotas; internal agentic use not required per the release note, while the Addendum's wording covers any AI-driven tool). Approved use cases listed. "Up to 10 days" is the verification step, not a launch wait. Personal-use and limited-audience exceptions kept distinct from the unverified-app cap; internal-use exemption scoped.
+- GitHub: organization-owner approval applies to every audience; for personal testing it is stated beside the Self-service verdict.
+- Slack: a second workspace of the same organization needs distribution (a stated condition, no new question); Marketplace review stages are conditional on submitting.
+- Two small rules, test first: `asideFor` (a condition stated beside a route without changing its verdict), and unchanged claims on unchanged pages keep their earlier judgement, so only changed claims are checked again.
+
+### Support checks on the review corrections: not all passed (2026-12-08 IST)
+- Calls 28 to 30, approved, changed claims only (13). All 30 approved calls are now used; cumulative estimate $0.0933.
+- Rejected: Gmail verification-step wait, the unresolved internal-agent statement and the AI Tools Addendum requirement; GitHub organization-owner approval; Slack second-workspace condition.
+- Effect: Gmail verdicts unchanged but three items missing; GitHub Unknown in every view; Slack's own-organization launch Unknown. **None of the three is publishable in this state.** No retry was made.
+- Fixes answering each rejection note are drafted from already retrieved pages and pass layers 1-4; they need three further calls (five claims), awaiting approval.
+- Also: a Self-service verdict with a condition beside it now states that it assumes the condition does not apply (renderer wording, test first).
+
+### Final paid validation for Phase 3B (2026-12-08 IST)
+- Calls 31 to 33, five corrected claims only. All 33 approved calls used; cumulative estimate $0.0962 of $0.10. No further validation attempts.
+- Passed: GitHub organization-owner approval; Gmail internal-agent applicability, stated as unresolved.
+- Rejected and left out: Gmail sensitive-verification 10-day step; Gmail AI Tools Addendum notice (its requirement still appears inside the internal-agent statement); Slack second-workspace condition.
+- Downgrade applied by the existing rules: Slack launch to the developer's own organization is Unknown. All other verdicts match the user's review.
+- Final candidate hashes: Gmail `69f39d6e`, GitHub `013164b1`, Slack `ac8ca4e2` (full values in the review file). **Awaiting the user's approval; nothing is published.** Generation stays disabled.
+
+**Failures carried into Phase 3C**
+1. The support check judges identical or fair claims differently between runs, and rejects condition labels (audience, capability) its quotes cannot name.
+2. A rejected requirement turns a whole answer Unknown even when only a sub-case is unproven, and the guide cannot say what the open point was about.
+3. The upcoming-changes list is ordered by month name, not by date.
+4. A next step for an organization-only launch still says "public launch".
+5. A rejected stage duration leaves no mention of the figure the provider publishes.
+
+### Candidates accepted; publication awaits review confirmation (2026-12-08 IST)
+- The user accepted the three candidates with their recorded limitations. No further paid checks, research or engine changes in Phase 3B.
+- To record: review date 2026-12-08, recheck date 2027-01-04, once the user confirms the reviewer name and the final content. **Not yet published.**
+- Carried to **Phase 3C**: the rejected claims (Gmail verification step and AI Tools Addendum notice, Slack second workspace), the support check's instability, and items 1, 2 and 5 of the list above.
+- Moved to **Phase 4** (replaces their Phase 3C listing): upcoming changes ordered by month name instead of date; "public launch" wording on an organization-only next step.
+- GitHub and Slack hands-on experiments remain Phase 5 release activities.
+
+## 2026-12-08 - Phase 3B complete: three reviewed guides published
+
+The user approved the final content with its documented limitations. Reviewer `lohit24a`, reviewed 2026-12-08, recheck 2027-01-04.
+
+| Guide | Version | Approved content hash | Share link id |
+|---|---|---|---|
+| Gmail | 1 | `69f39d6ee6e78519afb73b31859e06c4c31245c5ecef56766a559333ef230240` | `pZOohLsy8FRmNiPjuG8R0g` |
+| GitHub OAuth Apps | 1 | `013164b1e4352061226fb417fc5c41db8f6b04771d3dbc20f3ff429eea613649` | `E4pCZAxHCFGjj4id5unc6Q` |
+| Slack | 1 | `ac8ca4e24a4cf95b10bd58c79fd89979ee15b560528f862272700bc92ea7f653` | `1Wp4BJgc-JdhmberNgjvwQ` |
+
+Verified on a local production build with generation off:
+- Ten names and website addresses reach the right guide with no research; "GitHub" and "Google" still ask which one.
+- One share link per guide saved to the database through the app (rows 7 to 10). All 76 answer views read from those links are identical to the live guides; an unknown choice is reported. The seven earlier share links still open.
+- Database: generation disabled, no run in progress. Nothing deployed.
+- 317 root and 125 Phase 1 tests, three typechecks with zero diagnostics, build, audit.
+
+**Recorded limitations of the published guides:** managed OAuth not assessed; hands-on effort unmeasured; Slack launch to the developer's own organization Unknown; the Gmail 10-day verification step and standalone AI Tools Addendum notice are absent; internal AI agent applicability is stated as unresolved. Share links exist only in the database and open wherever the app runs against it.
+
+**Open:** Phase 3C (rejected claims, support-check instability, whole-answer downgrades, lost stage durations); Phase 4 (upcoming changes sorted by month name; "public launch" wording on organization-only next steps); Phase 5 (GitHub and Slack hands-on setup).
+

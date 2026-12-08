@@ -59,7 +59,7 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** A URL the agent actually requested (query removed), from the logged probe of that kind. */
 const probed = (ledger: Ledger, kind: "console" | "authorize-dummy") => ledger.observationRefs.find((o) => o.recordedBy === "code" && o.kind === kind && typeof o.status === "number" && o.target)?.target?.replace(/\?.*$/, "");
 
-interface ActionParts { credential?: Claim; prereqs: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[] }
+interface ActionParts { credential?: Claim; prereqs: Claim[]; open: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[] }
 
 /** What the developer can do now, built only from validated claims and logged probes. */
 function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", verdict: Verdict, parts: ActionParts): Ref {
@@ -80,6 +80,7 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
     steps.push(`Meet the documented requirement${parts.prereqs.length > 1 ? "s" : ""}: ${parts.prereqs.map((p) => sentence(p.text)).join(" ")}`);
     ids.push(...parts.prereqs.map((p) => p.id));
   }
+  for (const c of parts.open) { steps.push(`If ${c.gate!.trigger}: ${sentence(c.text)}`); ids.push(c.id); }
   const authorize = credential ? probed(ledger, "authorize-dummy") : undefined;
   if (authorize) steps.push(`Send your authorization request to ${authorize} (the agent only tried it with a dummy client id).`);
   if (verdict === "unknown") {
@@ -89,8 +90,13 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
   return { text: steps.join(" "), claimIds: [...new Set(ids)] };
 }
 
-function applicable(claims: Claim[], route: Route, s: Scenario) {
-  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [], optionalPath: Claim[] = [];
+export interface RuleOptions {
+  /** Reviewed guides: a documented requirement the answers cannot decide is an open condition, not missing evidence. */
+  openConditions?: boolean;
+}
+
+function applicable(claims: Claim[], route: Route, s: Scenario, rules: RuleOptions) {
+  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [], optionalPath: Claim[] = [], open: Claim[] = [], aside: Claim[] = [];
   const current = claims.filter((c) => c.validation.outcome === "validated" && onRoute(c.gate, route) && c.policy.status === "current");
   // requirement keys the evidence establishes as OPTIONAL on this route (e.g. an optional marketplace listing)
   const optionalKeys = new Set(current.filter((c) => c.gate!.optional && c.gate!.requirement && matchWhen(c.conditions?.when, s) === "match").map((c) => c.gate!.requirement!));
@@ -102,13 +108,18 @@ function applicable(claims: Claim[], route: Route, s: Scenario) {
     const a = matchWhen(c.conditions?.when, s);
     if (a === "no_match") continue;
     // A documented trigger that no scenario answer can decide: it applies only on the optional path it belongs to, or it
-    // is unresolved. A trigger expressed through `when` and matched by the selection is enforced like any requirement.
-    if (g.trigger && !g.optional && !c.conditions?.when) {
-      if (g.requirement && optionalKeys.has(g.requirement)) optionalPath.push(c); else uncertain.push(c);
+    // is unresolved. Live guides treat a trigger expressed through `when` and matched by the selection as enforced. In a
+    // reviewed guide `when` alone means the answers decide it; a `trigger` means they cannot, so the condition stays open.
+    const openKind = !!rules.openConditions && REQUIREMENT_KINDS.has(g.kind);
+    if (g.trigger && !g.optional && (openKind || !c.conditions?.when)) {
+      if (g.requirement && optionalKeys.has(g.requirement)) optionalPath.push(c);
+      else if (openKind && a === "match" && s.audience && g.asideFor?.includes(s.audience)) aside.push(c);
+      else if (openKind && a === "match") open.push(c);
+      else uncertain.push(c);
     } else if (a === "match") active.push(c);
     else uncertain.push(c);
   }
-  return { active, uncertain, conflicted, optionalPath };
+  return { active, uncertain, conflicted, optionalPath, open, aside };
 }
 
 const MANAGED_KINDS = new Set<GateKind>(["managed_property", "managed_limits", "managed_custody"]);
@@ -127,10 +138,13 @@ function concerns(ledger: Ledger, s: Scenario, gate: { kind: GateKind; capabilit
   return other.some((x) => selected.includes(x));
 }
 
-function unresolvedFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: Route, uncertain: Claim[], conflicted: Claim[], s: Scenario): Unresolved[] {
+function unresolvedFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: Route, uncertain: Claim[], conflicted: Claim[], s: Scenario, rules: RuleOptions): Unresolved[] {
+  // a reviewed claim's conditions were written and checked by a person; a model-proposed one is not trusted live
+  const elsewhere = (r: Rejected) => !!rules.openConditions && matchWhen(r.conditions?.when, s) === "no_match";
   const out: Unresolved[] = [];
-  for (const c of claims) if (c.validation.outcome !== "validated" && onRoute(c.gate, route) && concerns(ledger, s, c.gate!)) out.push({ reason: `unvalidated:${c.validation.reasons[0] ?? "layer5"}`, kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id] });
-  for (const r of rejected) if (r.critical && r.gate && (r.gate.route === route || r.gate.route === "any") && concerns(ledger, s, r.gate)) out.push({ reason: `rejected_layer_${r.layer}:${r.reasons[0] ?? "rejected"}`, kind: r.gate.kind, rank: rank(r.gate.kind), claimIds: [], rejected: r });
+  // ordinary user consent is never an approval requirement, so an unproven statement about it cannot hide one
+  for (const c of claims) if (c.validation.outcome !== "validated" && onRoute(c.gate, route) && c.gate!.approver !== "end_user" && concerns(ledger, s, c.gate!)) out.push({ reason: `unvalidated:${c.validation.reasons[0] ?? "layer5"}`, kind: c.gate!.kind, rank: rank(c.gate!.kind), claimIds: [c.id] });
+  for (const r of rejected) if (r.critical && r.gate && !elsewhere(r) && r.gate.approver !== "end_user" && (r.gate.route === route || r.gate.route === "any") && concerns(ledger, s, r.gate)) out.push({ reason: `rejected_layer_${r.layer}:${r.reasons[0] ?? "rejected"}`, kind: r.gate.kind, rank: rank(r.gate.kind), claimIds: [], rejected: r });
   for (const c of conflicted.filter((x) => concerns(ledger, s, x.gate!))) out.push({ reason: "conflicted", kind: c.gate!.kind, rank: Math.max(rank(c.gate!.kind), ...c.policy.conflictsWith?.map((id) => rank(claims.find((x) => x.id === id)?.gate?.kind)) ?? [0]), claimIds: [c.id] });
   for (const cf of ledger.conflicts) {
     if (cf.status !== "unresolved_applicability") continue;
@@ -150,16 +164,18 @@ function sameFact(r: Rejected, c: Claim): boolean {
   return (["requirement", "mechanism", "trigger", "capabilityId"] as const).every((k) => (a[k] ?? "") === (b[k] ?? "")) && applicability(r.conditions) === applicability(c.conditions);
 }
 
-export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production", s: Scenario): RouteEval {
-  const { active, uncertain, conflicted, optionalPath } = applicable(claims, route, s);
-  const unresolved = unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted, s);
+export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production", s: Scenario, rules: RuleOptions = {}): RouteEval {
+  const { active, uncertain, conflicted, optionalPath, open, aside } = applicable(claims, route, s, rules);
+  const unresolved = unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted, s, rules);
   const required = active.filter((c) => !c.gate!.optional && c.gate!.approver !== "end_user"); // optional gates and user consent never block
   const of = (...kinds: GateKind[]) => required.filter((c) => kinds.includes(c.gate!.kind));
   const unavailable = of("route_unavailable"), restricted = of("restricted_access");
   const approvals = of("mandatory_approval", "security_assessment");
   const userConsent = active.filter((c) => c.gate!.approver === "end_user" && REQUIREMENT_KINDS.has(c.gate!.kind));
   const optionalGates = [...active.filter((c) => c.gate!.optional && REQUIREMENT_KINDS.has(c.gate!.kind)), ...optionalPath.filter((c) => REQUIREMENT_KINDS.has(c.gate!.kind))];
-  const conditional = uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind));
+  const openRequired = open.filter((c) => c.gate!.approver !== "end_user");
+  const asideRequired = aside.filter((c) => c.gate!.approver !== "end_user"); // stated, never counted in the verdict
+  const conditional = [...uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind)), ...openRequired, ...asideRequired];
   const prereqs = of("prerequisite", "paid_tier");
   const credential = of("route_available").filter(appRoute);
   const exemptions = active.filter((c) => c.gate!.kind === "no_approval_required"); // an exemption cannot be "optional"
@@ -178,7 +194,7 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     // Evidence sufficiency: a credential path and an affirmative access statement (about public use for production).
     // Caps, paid plans or certifications count only when a statement raises them; unresolved candidates still block.
     if (s.capability && !active.some((c) => c.gate!.kind === "scope_mapping" && c.gate!.capabilityId === s.capability)) reasons.push(`coverage_missing:scope_classification.${s.capability}`);
-    else verdict = prereqs.length ? "conditional" : "self_service";
+    else verdict = prereqs.length || openRequired.length ? "conditional" : "self_service";
   } else {
     if (unassessed) reasons.push("setup_requirements_not_assessed");
     if (!hasAvail) reasons.push("no_route_viability_evidence");
@@ -204,8 +220,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
     conditional: conditional.map(ref), userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
-    nextAction: nextActionFor(ledger, route, verdict, { ...(credential[0] ? { credential: credential[0] } : {}), prereqs, approvals, restricted, unavailable, reasons, unresolved }),
-    claimIds: [...new Set([...active, ...access].map((c) => c.id))],
+    nextAction: nextActionFor(ledger, route, verdict, { ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved }),
+    claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access].map((c) => c.id))],
   };
   return { result, active, blockers, unresolved };
 }
@@ -261,7 +277,7 @@ function rangeFor(kind: "wait_time" | "effort_time", stage: "test_ready" | "prod
   if (facts.length === 0) return { status: "unknown", reason: `no_supported_${label.replace(/ /g, "_")}_range` };
   const first = facts[0]!.gate!.range!;
   if (facts.some((c) => { const r = c.gate!.range!; return r.min !== first.min || r.max !== first.max || r.unit !== first.unit; })) return { status: "unknown", reason: "multiple_differing_total_ranges" };
-  return { status: "range", min: first.min, max: first.max, unit: first.unit, claimIds: facts.map((c) => c.id) };
+  return { status: "range", ...(first.min !== undefined ? { min: first.min } : {}), max: first.max, unit: first.unit, claimIds: facts.map((c) => c.id) };
 }
 
 export function timelineFor(ledger: Ledger, stage: "test_ready" | "production_ready", ev: RouteEval): Timeline {

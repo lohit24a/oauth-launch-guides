@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { LedgerSchema } from "../evidence/ledger.ts";
+import { ledgerSha } from "./approval.ts";
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const CuratedFileSchema = z.object({
@@ -14,6 +15,8 @@ export const CuratedFileSchema = z.object({
   review: z.object({ reviewer: z.string().min(2), reviewedAt: Day, recheckAt: Day }).strict(),
   evaluationDate: Day,
   ledger: LedgerSchema,
+  /** Hashes of what the reviewer approved. Required for every guide that is not a test fixture. */
+  approval: z.object({ ledgerSha: z.string().length(64), contentSha: z.string().length(64) }).strict().optional(),
 }).strict();
 export type CuratedGuide = z.infer<typeof CuratedFileSchema>;
 
@@ -29,6 +32,7 @@ export function loadCurated(dir: string, opts: { allowFixtures?: boolean } = {})
       try {
         g = CuratedFileSchema.parse(JSON.parse(fs.readFileSync(path.join(dir, slug, file), "utf8")));
         if (g.slug !== slug || `v${g.version}.json` !== file || g.ledger.identity.status !== "resolved") throw new Error("slug, version or identity mismatch");
+        if (!g.fixture && g.approval?.ledgerSha !== ledgerSha(g)) throw new Error("content changed since approval (or no approval recorded)");
       } catch (e) { throw new Error(`invalid curated guide ${slug}/${file}: ${(e as Error).message.slice(0, 200)}`); }
       if (g.fixture && !opts.allowFixtures) throw new Error(`curated guide ${slug}/${file} is a fixture and cannot be published`);
       if (!all.has(slug)) all.set(slug, new Map());

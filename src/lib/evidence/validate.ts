@@ -24,6 +24,8 @@ const MIN_QUOTE_CHARS = 12;
 const LEAD_RE = /^L\d+$/;
 const CRITICAL_TERMS = /approv|\breview|verif|restrict|assessment|eligib|certif|audit|security/i;
 const UNIT_RE = { minutes: /\bmin(?:ute)?s?\b/i, hours: /\b(?:hours?|hrs?)\b/i, days: /\bdays?\b/i, business_days: /business\s+days?/i, weeks: /\bweeks?\b/i, usd: /\$|\busd\b|\bdollars?\b/i } as const;
+/** Wording that states an upper bound; required for a range with no lower figure. */
+const UPPER_BOUND_RE = /\b(?:up to|within|at most|no (?:more|longer) than|maximum of)\b/i;
 const HUMAN_GATE_KINDS = new Set(["route_available", "no_approval_required", "prerequisite"]);
 
 /** Components whose claims can support a positive verdict, so they always need the support check. */
@@ -59,7 +61,7 @@ function structural(c: Candidate): string[] {
   const g = c.gate;
   if (g) {
     if (g.range) {
-      if (g.range.min > g.range.max) r.push("range_min_exceeds_max");
+      if (g.range.min !== undefined && g.range.min > g.range.max) r.push("range_min_exceeds_max");
       if (!["wait_time", "effort_time", "cost", "paid_tier"].includes(g.kind)) r.push("range_not_allowed_for_kind");
     }
     if ((g.kind === "wait_time" || g.kind === "effort_time") && !g.stage) r.push("stage_required");
@@ -125,7 +127,8 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
         if (unsupported.length) l3.push(`number_not_supported:${[...new Set(unsupported)].join(",")}`);
         const g = c.gate;
         if (g?.range) {
-          for (const n of [g.range.min, g.range.max]) if (!allowed.has(numKey(String(n)))) { l3.push("range_not_in_quote"); break; }
+          for (const n of [g.range.min, g.range.max]) if (n !== undefined && !allowed.has(numKey(String(n)))) { l3.push("range_not_in_quote"); break; }
+          if (g.range.min === undefined && !quotes.some((q) => UPPER_BOUND_RE.test(q))) l3.push("upper_bound_not_stated");
           if (!quotes.some((q) => UNIT_RE[g.range!.unit].test(q))) l3.push("unit_not_in_quote");
         }
         for (const s of g?.scopes ?? []) if (!quotes.some((q) => q.includes(s))) l3.push(`scope_not_in_quote:${s}`);
@@ -166,7 +169,9 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
     if (seen.has(id)) { reject(1, ["duplicate_claim"], c); continue; }
     seen.add(id);
     const critical = c.topic !== "unknown_gap" && (isCritical({ gate: c.gate, text: c.text, quotes: srcEv.map((e) => e.quote) }) || DECISION_COMPONENTS.has(c.component ?? "")); // a gap asserts nothing
-    const codeOnly = obsEv.length > 0 && !c.gate && obsEv.every((e) => ctx.observations.get(e.observationId)?.recordedBy === "code");
+    // observation text is rendered by code from the record (layer 4); with no decision input or field credit there is
+    // nothing further for a model to judge
+    const codeOnly = obsEv.length > 0 && !c.gate && (obsEv.every((e) => ctx.observations.get(e.observationId)?.recordedBy === "code") || !c.component);
     // identity components verified by Phase 2A's deterministic retrieval + brand match are code-verified, not AI-judged
     const codeVerifiedIdentity = c.topic === "identity" && c.origin === "phase2a_finding" && !c.gate;
     const semantic: Claim["validation"]["layers"]["semantic"] = c.topic === "unknown_gap" || codeOnly || codeVerifiedIdentity ? "n/a" : "not_run";

@@ -12,7 +12,7 @@ const Ref = z.object({ text: z.string(), claimIds: z.array(z.string()), approver
 export type Ref = z.infer<typeof Ref>;
 
 export const RangeOutSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("range"), min: z.number(), max: z.number(), unit: z.string(), claimIds: z.array(z.string()).min(1) }).strict(),
+  z.object({ status: z.literal("range"), min: z.number().optional(), max: z.number(), unit: z.string(), claimIds: z.array(z.string()).min(1) }).strict(),
   z.object({ status: z.literal("unknown"), reason: z.string() }).strict(),
   z.object({ status: z.literal("not_applicable"), reason: z.string() }).strict(),
 ]);
@@ -60,6 +60,14 @@ export const QuestionSchema = z.object({
   options: z.array(z.object({ id: z.string(), label: z.string(), claimIds: z.array(z.string()) }).strict()).min(2),
 }).strict();
 
+/** Reviewed guides only: what each stage looks like under each answer, when the selection leaves it open. */
+export const ByAnswerSchema = z.object({
+  stage: z.enum(["test_ready", "production_ready"]),
+  outcomes: z.array(z.object({ answers: z.string(), verdict: z.enum(VERDICTS), handsOn: RangeOutSchema, providerWait: RangeOutSchema, requirements: z.array(Ref) }).strict()).min(1),
+  fastest: z.string().optional(),
+}).strict();
+export type ByAnswer = z.infer<typeof ByAnswerSchema>;
+
 export const GuideSchema = z.object({
   schemaVersion: z.literal(1), ledgerId: z.string(), evaluationDate: z.string(),
   identity: z.object({ canonicalName: z.string(), provider: z.string().optional(), homepageUrl: z.string().optional(), officialHosts: z.array(z.string()) }).strict(),
@@ -67,6 +75,7 @@ export const GuideSchema = z.object({
   scenario: ScenarioSchema, assumptions: z.array(z.object({ id: z.string(), text: z.string() }).strict()),
   verdict: z.object({ sentence: z.string(), biggestBlocker: Ref.nullable(), nextAction: Ref }).strict(),
   routes: z.array(RouteResultSchema).length(3),
+  byAnswer: z.array(ByAnswerSchema).optional(),
   timelines: z.object({ test_ready: TimelineSchema, production_ready: TimelineSchema }).strict(),
   managed: ManagedSchema,
   capabilities: z.object({ selected: z.string().optional(), options: z.array(z.object({ id: z.string(), scopes: z.array(z.string()), claimIds: z.array(z.string()) }).strict()) }).strict(),

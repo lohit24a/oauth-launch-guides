@@ -1,19 +1,22 @@
 // Pure presentation helpers over the typed guide. Every string is built from verdicts, ranges and claim texts that are
 // already in the guide: no new facts and no AI call. Hands-on effort and external waiting are never combined.
+import { launchLabel } from "./render.ts";
+import { matchWhen } from "./scenario.ts";
 import type { Guide, Ref, Timeline } from "./types.ts";
 
 const UNIT: Record<string, [string, string]> = { minutes: ["minute", "minutes"], hours: ["hour", "hours"], days: ["day", "days"], business_days: ["business day", "business days"], weeks: ["week", "weeks"] };
 
-export function formatRange(min: number, max: number, unit: string): string {
+export function formatRange(min: number | undefined, max: number, unit: string): string {
   const [one, many] = UNIT[unit] ?? [unit, unit];
+  if (min === undefined) return `up to ${max} ${max === 1 ? one : many}`;
   return min === max ? `${min} ${min === 1 ? one : many}` : `${min}–${max} ${many}`;
 }
 
-export function effortText(t: Timeline): string {
+export function effortText(t: Pick<Timeline, "handsOn">): string {
   return t.handsOn.status === "range" ? `${formatRange(t.handsOn.min, t.handsOn.max, t.handsOn.unit)} of work` : "hands-on effort unknown";
 }
 
-export function waitText(t: Timeline): string {
+export function waitText(t: Pick<Timeline, "providerWait">): string {
   const w = t.providerWait;
   // only a validated duration is ever shown; no evidence establishes "no wait"
   return w.status === "range" ? `${formatRange(w.min, w.max, w.unit)} of external waiting` : "external wait unknown";
@@ -37,14 +40,14 @@ export function whoHasToSayYes(g: Guide): Approval[] {
   };
   const [test, prod] = [g.routes[0]!, g.routes[1]!];
   for (const r of test.approvals) add(r, "before you can test");
-  for (const r of prod.approvals) add(r, "for public launch");
+  for (const r of prod.approvals) add(r, `for ${launchLabel(g.scenario.audience).replace(/^./, (c) => c.toLowerCase())}`);
   for (const r of [...test.conditional, ...prod.conditional]) if (r.approver && r.approver !== "end_user") add(r, "under a documented condition");
   for (const r of prod.blockers) add(r, "eligibility restriction on this route", "The provider (eligibility restriction)");
   for (const r of [...test.userConsent, ...prod.userConsent]) add(r, "when they connect");
   return out;
 }
 
-export interface Uncertainty { stage: "Testing" | "Public launch"; established: Array<{ text: string; claimIds: string[] }>; notEstablished: string[]; why: string; nextAction: string }
+export interface Uncertainty { stage: string; established: Array<{ text: string; claimIds: string[] }>; notEstablished: string[]; why: string; nextAction: string }
 
 const REASON: Array<[RegExp, string]> = [
   [/^no_route_viability_evidence/, "whether this route can be used at all"],
@@ -67,16 +70,17 @@ export function uncertainties(g: Guide): Uncertainty[] {
   const claim = new Map(g.evidence.claims.map((c) => [c.id, c]));
   const known = g.evidence.claims.filter((c) => c.validation.outcome === "validated" && c.label !== "Unknown" && ["authentication", "registration", "testing"].includes(c.field) && c.topic !== "probe_result");
   const out: Uncertainty[] = [];
-  for (const [i, stage] of (["Testing", "Public launch"] as const).entries()) {
+  for (const [i, stage] of ["Testing", launchLabel(g.scenario.audience)].entries()) {
     const r = g.routes[i]!;
-    if (r.verdict !== "unknown") continue;
+    // a stage the answers decide is not an evidence gap
+    if (r.verdict !== "unknown" || g.byAnswer?.some((x) => x.stage === (i === 0 ? "test_ready" : "production_ready"))) continue;
     const facts = r.claimIds.flatMap((id) => (claim.has(id) ? [{ text: claim.get(id)!.text, claimIds: [id] }] : []));
     const established = facts.length ? facts : known.slice(0, 3).map((c) => ({ text: c.text, claimIds: [c.id] }));
     out.push({
       stage,
       established: established.length ? established : [{ text: `Nothing about ${stage.toLowerCase()} requirements was established from the retrieved sources.`, claimIds: [] }],
       notEstablished: [...new Set(r.reasons.map(plainReason))].slice(0, 6),
-      why: stage === "Testing" ? "Until this is known you cannot be sure you can start building against real accounts." : "Until this is known you cannot plan a public launch date with confidence.",
+      why: i === 0 ? "Until this is known you cannot be sure you can start building against real accounts." : "Until this is known you cannot plan a launch date with confidence.",
       nextAction: r.nextAction.text,
     });
   }
@@ -84,8 +88,9 @@ export function uncertainties(g: Guide): Uncertainty[] {
 }
 
 export function managedSummary(g: Guide): { headline: string; checks: Array<{ question: string; answer: string; claimIds: string[] }> } {
-  const notChecked = g.managed.properties.every((p) => p.state === "not_checked");
   const disabled = g.managed.properties.some((p) => p.reason.startsWith("composio_disabled"));
+  // a scope identified from provider documentation says nothing about the managed app: without a lookup it is unassessed
+  const notChecked = disabled || g.managed.properties.every((p) => p.state === "not_checked");
   const headline = notChecked
     ? `Not assessed. ${disabled ? "Composio data is switched off until its permitted use is clarified." : "The Composio lookup did not run."} This says nothing about whether it would work.`
     : g.managed.verdict === "not_supported" ? "Evidence indicates the managed route does not cover this application." : "Not established: managed coverage could not be confirmed.";
@@ -101,6 +106,32 @@ export function managedSummary(g: Guide): { headline: string; checks: Array<{ qu
 export function permissionsLine(g: Guide): string | null {
   const scopes = g.capabilities.options.find((o) => o.id === g.capabilities.selected)?.scopes;
   return scopes?.length ? `Permissions to request: ${scopes.join(", ")}` : null;
+}
+
+/** Validated, current claims that apply, or could apply, to the selection. */
+function applying(g: Guide) {
+  return g.evidence.claims.filter((c) => c.validation.outcome === "validated" && c.label !== "Unknown" && c.policy.status === "current" && matchWhen(c.conditions?.when, g.scenario) !== "no_match");
+}
+
+/** Documented waits that are only part of the total, or are not given as a figure: listed one by one, never added up. */
+export function reviewStages(g: Guide): Ref[] {
+  return applying(g).filter((c) => (c.gate ? c.gate.kind === "wait_time" && !c.gate.total : c.component === "waiting_range")).map((c) => ({ text: c.text, claimIds: [c.id] }));
+}
+
+/** User caps, rate limits and test-mode limits the sources state. */
+export function documentedLimits(g: Guide): Ref[] {
+  const limit = (c: Guide["evidence"]["claims"][number]) => (c.component === "connection_user_caps" || (c.component === "test_blockers" && !c.gate));
+  const seen = new Set<string>();
+  return applying(g).filter((c) => limit(c) && !seen.has(c.text) && !!seen.add(c.text)).map((c) => ({ text: c.text, claimIds: [c.id] }));
+}
+
+/** Other ways to connect that the sources name. They are not assessed and have no verdict of their own. */
+export function alternativeNotes(g: Guide): Ref[] {
+  return applying(g).filter((c) => c.field === "registration" && c.topic === "descriptive").map((c) => ({ text: c.text, claimIds: [c.id] }));
+}
+
+export function costClaims(g: Guide): Ref[] {
+  return applying(g).filter((c) => c.field === "cost").map((c) => ({ text: c.text, claimIds: [c.id] }));
 }
 
 /** One excerpt credited to several components is one piece of evidence to a reader. */

@@ -60,7 +60,8 @@ const FAMILY: Record<GateKind, string> = {
   cost: "cost", paid_tier: "cost", scope_mapping: "scope", managed_property: "managed_property", managed_limits: "managed_limits", managed_custody: "managed_custody",
 };
 
-const rangesOverlap = (a: GateFact, b: GateFact) => !!a.range && !!b.range && a.range.min <= b.range.max && b.range.min <= a.range.max;
+// for comparison only, an upper bound covers everything beneath it
+const rangesOverlap = (a: GateFact, b: GateFact) => !!a.range && !!b.range && (a.range.min ?? 0) <= b.range.max && (b.range.min ?? 0) <= a.range.max;
 
 /** Do the two facts oppose each other (incompatible values for the same requirement)? */
 function opposes(a: GateFact, b: GateFact): boolean {

@@ -1,0 +1,2569 @@
+{
+ "schemaVersion": 1,
+ "slug": "slack",
+ "version": 1,
+ "review": {
+  "reviewer": "lohit24a",
+  "reviewedAt": "2026-12-08",
+  "recheckAt": "2027-01-04"
+ },
+ "evaluationDate": "2026-12-08",
+ "approval": {
+  "ledgerSha": "5ada9c993bfa1bcdc2b08f67e376f24142ca6920c396b767e6db132f64f2993b",
+  "contentSha": "ac8ca4e24a4cf95b10bd58c79fd89979ee15b560528f862272700bc92ea7f653"
+ },
+ "ledger": {
+  "schemaVersion": 1,
+  "ledgerId": "L-3436b94771",
+  "packetRunId": "curated-slack",
+  "packetStatus": "partial",
+  "builtAt": "2026-12-08T07:57:15.136Z",
+  "builtAtIst": "2026-12-08 13:27:15 IST",
+  "evaluationDate": "2026-12-08",
+  "identity": {
+   "status": "resolved",
+   "canonicalName": "Slack",
+   "provider": "Slack",
+   "homepageUrl": "https://docs.slack.dev/",
+   "entityKey": "slack.com",
+   "officialHosts": [
+    "docs.slack.dev",
+    "slack.com",
+    "api.slack.com"
+   ],
+   "candidates": []
+  },
+  "claims": [
+   {
+    "id": "C-1e04ceab",
+    "key": "identity",
+    "field": "application_identity",
+    "topic": "identity",
+    "text": "Slack apps can be distributed to other workspaces, listed or unlisted.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "You can also distribute Slack apps in either listed or unlisted fashion.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "component": "api_product",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-d4d5f5e4",
+    "key": "auth",
+    "field": "authentication",
+    "topic": "auth_method",
+    "text": "At the end of the OAuth flow your app gets an access token whose scopes decide what it can do.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_80451d01e2ab",
+      "quote": "At the end of the OAuth flow, your app gains an access token.",
+      "retrievedAt": "2026-12-08T06:39:18.187Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_80451d01e2ab",
+      "quote": "Those scopes determine exactly which doors your app can open.",
+      "retrievedAt": "2026-12-08T06:39:18.187Z"
+     }
+    ],
+    "component": "supported_methods",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-f1a82daf",
+    "key": "register",
+    "field": "registration",
+    "topic": "gate",
+    "text": "Create a Slack app associated with a workspace; to install it in other workspaces, the OAuth flow uses the client ID shown on its App Management page.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "When you create a Slack app, you associate it with a workspace",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Installing your app on other workspaces means that you'll need to set up an OAuth 2.0 flow.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_80451d01e2ab",
+      "quote": "Include both your app's client ID, which is found in the App Management page, and a comma-separated list of scopes",
+      "retrievedAt": "2026-12-08T06:39:18.187Z"
+     }
+    ],
+    "gate": {
+     "kind": "route_available",
+     "route": "any",
+     "mechanism": "oauth_app"
+    },
+    "component": "registration_path",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-2c63f543",
+    "key": "scope-post",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope chat:write: Send messages as your Slack app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_b6a0ec188316",
+      "quote": "chat:write scope",
+      "retrievedAt": "2026-12-08T06:39:21.290Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_b6a0ec188316",
+      "quote": "Send messages as your Slack app",
+      "retrievedAt": "2026-12-08T06:39:21.290Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "post_messages",
+     "scopes": [
+      "chat:write"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-9256c192",
+    "key": "scope-history",
+    "field": "capabilities",
+    "topic": "scope_mapping",
+    "text": "Scope channels:history: Read messages in public channels the app has been added to.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_3eacd5a1b6f0",
+      "quote": "channels:history scope",
+      "retrievedAt": "2026-12-08T06:39:22.193Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_3eacd5a1b6f0",
+      "quote": "View messages and other content in public channels that your Slack app has been added to",
+      "retrievedAt": "2026-12-08T06:39:22.193Z"
+     }
+    ],
+    "gate": {
+     "kind": "scope_mapping",
+     "route": "any",
+     "capabilityId": "read_history",
+     "scopes": [
+      "channels:history"
+     ]
+    },
+    "component": "scope_mappings",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-94dca2ad",
+    "key": "dev-install",
+    "field": "testing",
+    "topic": "test_access",
+    "text": "A new app can be installed in its own workspace without any code for authorization.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Once created, your app can be installed to its associated workspace without any code for handling authorization.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "component": "test_access",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-413a5765",
+    "key": "single-workspace",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "An undistributed app stays in one workspace and can use the full range of app capabilities there.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Undistributed apps exist on a single workspace and can use the full range of app capabilities, but they can't be distributed to other workspaces.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "component": "eligibility_gates",
+    "componentStatus": "not_applicable",
+    "conditions": {
+     "appliesTo": "an app used only in the workspace it belongs to",
+     "when": {
+      "audience": [
+       "developer",
+       "organization"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-7b3c4817",
+    "key": "any-workspace",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "With OAuth, a user in any Slack workspace can install your app.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_80451d01e2ab",
+      "quote": "OAuth allows a user in any Slack workspace to install your app.",
+      "retrievedAt": "2026-12-08T06:39:18.187Z"
+     }
+    ],
+    "component": "eligibility_gates",
+    "componentStatus": "not_applicable",
+    "conditions": {
+     "appliesTo": "an app installed by other workspaces",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-d04846a0",
+    "key": "oauth-flow",
+    "field": "registration",
+    "topic": "gate",
+    "text": "To install on other workspaces, you need to set up an OAuth 2.0 flow.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Installing your app on other workspaces means that you'll need to set up an OAuth 2.0 flow.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "oauth_flow"
+    },
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-ccd44169",
+    "key": "ssl",
+    "field": "production",
+    "topic": "gate",
+    "text": "An app open to other workspaces must support SSL on its OAuth redirect URLs and request URLs.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Slack apps open to installation by other workspaces have additional security requirements. Your app must support SSL for all of the following URLs:",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "OAuth redirect URLs",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "ssl"
+    },
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-e1e7afe2",
+    "key": "activate",
+    "field": "production",
+    "topic": "gate",
+    "text": "To enable unlisted distribution, all items in the Manage Distribution checklist must be completed and public distribution activated.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Before you can distribute your app, there are a few steps to complete that are discussed in the following sections.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Ensure all items in the supplied checklist are completed.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Click Activate Public Distribution.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "activate_distribution"
+    },
+    "conditions": {
+     "appliesTo": "distributing an app to other workspaces",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-0755daad",
+    "key": "terms-privacy",
+    "field": "production",
+    "topic": "gate",
+    "text": "An app offered to others outside your organization must have a user agreement and a privacy policy.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6b67e61fb72b",
+      "quote": "If you offer your application for use by others outside your organisation, you must maintain a user agreement and privacy policy for your application",
+      "retrievedAt": "2026-12-08T06:39:22.843Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "user_agreement_privacy_policy"
+    },
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-f2a5b475",
+    "key": "admin-approval",
+    "field": "production",
+    "topic": "gate",
+    "text": "Where admin approval is enabled, users cannot install the app directly; an administrator approves their request.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Workspaces can also enable admin approval requirements so that users can't directly install apps, but can request installation via a guided interface. Administrators can then screen these requests and selectively approve apps for installation.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "gate": {
+     "kind": "mandatory_approval",
+     "route": "any",
+     "requirement": "workspace_admin_approval",
+     "trigger": "the workspace has enabled admin approval for apps",
+     "approver": "customer_admin"
+    },
+    "component": "mandatory_approval",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-2621505e",
+    "key": "admin-default",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "By default, members can install apps without a workspace owner's approval.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_9ab348f45a61",
+      "quote": "by default, members can install them without approval from a workspace owner.",
+      "retrievedAt": "2026-12-08T06:39:23.570Z"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-b90d2247",
+    "key": "marketplace-only",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Some workspaces may only allow the installation of apps listed in the Slack Marketplace.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "Other workspaces may only allow the installation of apps officially listed in the Slack Marketplace.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-e3173622",
+    "key": "commercial",
+    "field": "production",
+    "topic": "gate",
+    "text": "Commercial distribution needs Slack's authorization under a separate agreement, which for most apps means submitting to the Marketplace.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_6b67e61fb72b",
+      "quote": "You may not Commercially Distribute an Application that integrates with the Slack APIs unless you are authorised to do so under a separate agreement with Slack or our parent company, Salesforce.",
+      "retrievedAt": "2026-12-08T06:39:22.843Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_6b67e61fb72b",
+      "quote": "For most Applications, obtaining a separate agreement that authorises Commercial Distribution simply means submitting to our Marketplace and agreeing to the Marketplace Agreement",
+      "retrievedAt": "2026-12-08T06:39:22.843Z"
+     }
+    ],
+    "gate": {
+     "kind": "mandatory_approval",
+     "route": "own_production",
+     "requirement": "commercial_agreement",
+     "trigger": "you commercially distribute the app, meaning users could pay for your product, service or features",
+     "approver": "provider"
+    },
+    "component": "certifications",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-4858dd43",
+    "key": "optional-listing",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Submitting to the Slack Marketplace is a further, separate step after enabling distribution; Slack recommends it for commercial apps.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_f138833f6eab",
+      "quote": "You can also go a step further and submit your app to the Slack Marketplace. This is recommended for apps intended for commercial distribution.",
+      "retrievedAt": "2026-12-08T06:39:17.337Z"
+     }
+    ],
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-c869d6af",
+    "key": "ten-workspaces",
+    "field": "production",
+    "topic": "gate",
+    "text": "A Marketplace submission needs at least 10 installations on active workspaces, kept at 10 or more throughout the review.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_4aa82a16cc66",
+      "quote": "As of July 2026, we require that apps submitting to the Slack Marketplace have at least 10 installations on active workspaces",
+      "retrievedAt": "2026-12-08T06:57:39.846Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_4aa82a16cc66",
+      "quote": "Your app needs to stay at 10 or more installed workspaces throughout the entire duration of the review.",
+      "retrievedAt": "2026-12-08T06:57:39.846Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "marketplace_installs",
+     "trigger": "you submit your app to the Slack Marketplace"
+    },
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-c9519b26",
+    "key": "five-superseded",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "10 installations are required again, up from a temporary lower threshold of 5 active workspaces announced on July 8, 2025.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_e608b60349f7",
+      "quote": "July 8, 2025",
+      "retrievedAt": "2026-12-08T06:57:39.004Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_e608b60349f7",
+      "quote": "reducing this requirement from 10 to 5 active workspaces",
+      "retrievedAt": "2026-12-08T06:57:39.004Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_4aa82a16cc66",
+      "quote": "have at least 10 installations on active workspaces, up from the temporary lower threshold.",
+      "retrievedAt": "2026-12-08T06:57:39.846Z"
+     }
+    ],
+    "policy": {
+     "status": "superseded",
+     "supersededBy": "C-c869d6af"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-40d93e93",
+    "key": "low-usage",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Since November 2, 2026, submissions with fewer than 10 active workspaces and fewer than 20 monthly active users are not reviewed.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_93b01e2e9186",
+      "quote": "Slack Marketplace submissions that meet the low-usage criteria will not be reviewed. A submission is considered low-usage when the app:",
+      "retrievedAt": "2026-12-08T06:39:20.586Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_93b01e2e9186",
+      "quote": "is installed on fewer than 10 active workspaces, and",
+      "retrievedAt": "2026-12-08T06:39:20.586Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_93b01e2e9186",
+      "quote": "has fewer than 20 monthly active users",
+      "retrievedAt": "2026-12-08T06:39:20.586Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_93b01e2e9186",
+      "quote": "November 2, 2026",
+      "retrievedAt": "2026-12-08T06:39:20.586Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "apps submitting to the Slack Marketplace",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-fd155bd4",
+    "key": "demo-video",
+    "field": "production",
+    "topic": "gate",
+    "text": "A new Marketplace submission needs a short video demo of installation, setup and use.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_cdd9336a5ee9",
+      "quote": "A short video demo is required for new submissions and for updates that add functionality or scopes.",
+      "retrievedAt": "2026-12-08T06:39:18.407Z"
+     }
+    ],
+    "gate": {
+     "kind": "prerequisite",
+     "route": "own_production",
+     "requirement": "marketplace_video",
+     "trigger": "you submit your app to the Slack Marketplace"
+    },
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-be35d793",
+    "key": "not-listable",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Slack lists apps that export or back up message data, or use Slack data to train large language models, as unsuitable for the Marketplace.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_55d941672ce5",
+      "quote": "Some apps are unsuitable for the Slack Marketplace, including apps that:",
+      "retrievedAt": "2026-12-08T06:39:19.702Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_55d941672ce5",
+      "quote": "export or backup message data.",
+      "retrievedAt": "2026-12-08T06:39:19.702Z"
+     },
+     {
+      "kind": "source",
+      "sourceId": "src_55d941672ce5",
+      "quote": "use Slack data to train Large Language Models (LLMs).",
+      "retrievedAt": "2026-12-08T06:39:19.702Z"
+     }
+    ],
+    "conditions": {
+     "appliesTo": "apps submitting to the Slack Marketplace",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-11ab9828",
+    "key": "review-preliminary",
+    "field": "time",
+    "topic": "timeline",
+    "text": "If you submit to the Slack Marketplace: preliminary review feedback in up to 10 business days.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_cdd9336a5ee9",
+      "quote": "the preliminary part of the review takes up to 10 business days to receive feedback",
+      "retrievedAt": "2026-12-08T06:39:18.407Z"
+     }
+    ],
+    "gate": {
+     "kind": "wait_time",
+     "route": "own_production",
+     "stage": "production_ready",
+     "total": false,
+     "trigger": "you submit your app to the Slack Marketplace"
+    },
+    "conditions": {
+     "appliesTo": "a Slack Marketplace submission",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-15e56d6a",
+    "key": "review-functional",
+    "field": "time",
+    "topic": "timeline",
+    "text": "If you submit to the Slack Marketplace: functional review of up to 10 weeks for new submissions.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_cdd9336a5ee9",
+      "quote": "the functional review takes up to 10 weeks for new submissions",
+      "retrievedAt": "2026-12-08T06:39:18.407Z"
+     }
+    ],
+    "gate": {
+     "kind": "wait_time",
+     "route": "own_production",
+     "stage": "production_ready",
+     "total": false,
+     "trigger": "you submit your app to the Slack Marketplace"
+    },
+    "conditions": {
+     "appliesTo": "a Slack Marketplace submission",
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-a8db601a",
+    "key": "history-limit",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Apps commercially distributed outside the Marketplace are limited, for new apps and new installations, to 1 request per minute and 15 objects per request on conversations.history and conversations.replies.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_48bf7bd326f3",
+      "quote": "We're updating the rate limits for the conversations.history and conversations.replies Web API methods methods for non-Marketplace apps. This rate limit reduction will apply only to applications that are commercially distributed outside of the Marketplace (also called “unlisted” apps). It will immediately impact affect new unlisted applications and new installations of existing unlisted non-Marketplace applications. The new rate limits will be updated to allow 1 request per minute and will return a maximum of 15 objects per request.",
+      "retrievedAt": "2026-12-08T06:39:20.108Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "capability": [
+       "read_history"
+      ],
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-1c21b5de",
+    "key": "internal-unaffected",
+    "field": "production",
+    "topic": "descriptive",
+    "text": "Internal customer-built apps are not affected by these history rate limit changes.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_48bf7bd326f3",
+      "quote": "Internal customer-built applications are not impacted by these changes.",
+      "retrievedAt": "2026-12-08T06:39:20.108Z"
+     }
+    ],
+    "component": "connection_user_caps",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "capability": [
+       "read_history"
+      ],
+      "audience": [
+       "developer",
+       "organization"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-ea04f218",
+    "key": "marketplace-free",
+    "field": "cost",
+    "topic": "descriptive",
+    "text": "Slack does not charge for Marketplace inclusion.",
+    "label": "Sourced",
+    "evidence": [
+     {
+      "kind": "source",
+      "sourceId": "src_48bf7bd326f3",
+      "quote": "Slack does not charge for Marketplace inclusion",
+      "retrievedAt": "2026-12-08T06:39:20.108Z"
+     }
+    ],
+    "component": "registration_approval_costs",
+    "componentStatus": "satisfied",
+    "conditions": {
+     "when": {
+      "audience": [
+       "public"
+      ]
+     }
+    },
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "authored"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "pass",
+      "quote_numeric": "pass",
+      "observation": "n/a",
+      "semantic": "pass"
+     },
+     "outcome": "validated",
+     "reasons": [
+      "semantic:judged_in_earlier_check"
+     ]
+    }
+   },
+   {
+    "id": "C-9fc6b7d4",
+    "key": "obs:O-1:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-1 (GET slack.com/.well-known/openid-configuration) at 2026-12-08 12:09:23 IST: observed: metadata document returned (11 summarized fields). issuer=https://slack.com no registration_endpoint advertised. Issuer matches and is supported by official text or documentation. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b2eebdc5",
+    "key": "obs:O-1:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-1 stopping point: none for discovery; registration/approval not established by this probe",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-f5852462",
+    "key": "obs:O-1:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-1: Check the provider's documentation for registration, scopes and approval; this document does not state them.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-1",
+      "about": "oidc",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-e1004bb9",
+    "key": "obs:O-2:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-2 (GET slack.com/oauth/v2/authorize) at 2026-12-08 12:09:24 IST: observed: HTTP 200 final=https://slack.com/oauth/v2/authorize; the page does not show how the endpoint treats a client id. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-907c9f82",
+    "key": "obs:O-2:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-2 stopping point: HTTP 200; no client check was shown",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-c879e80d",
+    "key": "obs:O-2:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-2: Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-2",
+      "about": "authorize-dummy",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": true,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-0aa0a7c3",
+    "key": "obs:O-3:response",
+    "field": "authentication",
+    "topic": "probe_result",
+    "text": "Probe O-3 (GET api.slack.com/apps) at 2026-12-08 12:09:24 IST: observed: HTTP 200 final=https://api.slack.com/apps; stops at a sign-in page. This establishes only this response.",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "response"
+     }
+    ],
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-111e3c7b",
+    "key": "obs:O-3:stopping_point",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Probe O-3 stopping point: sign-in required before the developer console is usable",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "stopping_point"
+     }
+    ],
+    "component": "stopping_points",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-8173396e",
+    "key": "obs:O-3:next_action",
+    "field": "human_handover",
+    "topic": "probe_result",
+    "text": "Next human action after probe O-3: Sign in with the provider test account and create/configure the OAuth application (human).",
+    "label": "Tested",
+    "evidence": [
+     {
+      "kind": "observation",
+      "observationId": "O-3",
+      "about": "console",
+      "relation": "next_action"
+     }
+    ],
+    "component": "next_action",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "critical": false,
+    "provenance": {
+     "origin": "code_rendered"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "pass",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b81decc0",
+    "key": "gap:application_identity:provider",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: provider.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "provider",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-3afc88e3",
+    "key": "gap:application_identity:domain",
+    "field": "application_identity",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: domain.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "domain",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-6f7354a1",
+    "key": "gap:registration:alternative_mechanisms",
+    "field": "registration",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: alternative or legacy mechanisms, only where material to new developers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "alternative_mechanisms",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9eee5389",
+    "key": "gap:testing:test_blockers",
+    "field": "testing",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: test blockers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "test_blockers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ab7c84f5",
+    "key": "gap:production:paid_tiers",
+    "field": "production",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: required paid tiers.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "paid_tiers",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-9f5e03b0",
+    "key": "gap:cost:mandatory_fees",
+    "field": "cost",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: mandatory subscription, API usage or commercial access fees.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "mandatory_fees",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-35380199",
+    "key": "gap:time:effort_range",
+    "field": "time",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: hands-on effort range.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "effort_range",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-ab85903f",
+    "key": "gap:time:waiting_range",
+    "field": "time",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: provider waiting-time range.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "waiting_range",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-b91651a9",
+    "key": "gap:managed_oauth:coverage",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: Composio action and trigger coverage.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "coverage",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-fa5eec1e",
+    "key": "gap:managed_oauth:limits",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: limits.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "limits",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   },
+   {
+    "id": "C-c510852b",
+    "key": "gap:managed_oauth:token_custody",
+    "field": "managed_oauth",
+    "topic": "unknown_gap",
+    "text": "Not established by validated evidence: token custody.",
+    "label": "Unknown",
+    "evidence": [],
+    "component": "token_custody",
+    "componentStatus": "satisfied",
+    "policy": {
+     "status": "current"
+    },
+    "gap": "no_validated_evidence",
+    "critical": false,
+    "provenance": {
+     "origin": "code_gap"
+    },
+    "validation": {
+     "layers": {
+      "schema": "pass",
+      "source": "n/a",
+      "quote_numeric": "n/a",
+      "observation": "n/a",
+      "semantic": "n/a"
+     },
+     "outcome": "validated",
+     "reasons": []
+    }
+   }
+  ],
+  "rejected": [
+   {
+    "key": "second-workspace",
+    "field": "production",
+    "topic": "gate",
+    "text": "",
+    "gate": {
+     "route": "own_production",
+     "kind": "prerequisite",
+     "requirement": "multi_workspace_distribution",
+     "trigger": "your organization needs the app in more than one workspace"
+    },
+    "conditions": {
+     "appliesTo": "installing an app in any workspace other than its own",
+     "when": {
+      "audience": [
+       "organization"
+      ]
+     }
+    },
+    "critical": true,
+    "layer": 5,
+    "reasons": [
+     "semantic:structure_partial",
+     "semantic:applicability_mismatch"
+    ]
+   }
+  ],
+  "conflicts": [],
+  "sourceRefs": [
+   {
+    "id": "src_f138833f6eab",
+    "url": "https://docs.slack.dev/app-management/distribution",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:17.337Z",
+    "sha256": "bbbdc39da0a66b45889ab346058b4d29bd2893a334492ea1329c1e92e62253ff",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:17 GMT"
+   },
+   {
+    "id": "src_80451d01e2ab",
+    "url": "https://docs.slack.dev/authentication/installing-with-oauth/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:18.187Z",
+    "sha256": "802380b81b91797a6437d2661a3f502f71d35e964b181ab3995da800afc420ee",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:17 GMT"
+   },
+   {
+    "id": "src_cdd9336a5ee9",
+    "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:18.407Z",
+    "sha256": "2d17d237cbdf058a1720e1aba98d5bc190bf585679e8ecaf35422cf82ae2894c",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:27 GMT"
+   },
+   {
+    "id": "src_55d941672ce5",
+    "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:19.702Z",
+    "sha256": "317c12a6c34743ed652c6c6f5a749e8b8406daddd65426c34713cef2b43d6353",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:27 GMT"
+   },
+   {
+    "id": "src_48bf7bd326f3",
+    "url": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:20.108Z",
+    "sha256": "2e7b7ba7bc2e80d6be317d9744d0c2e0600a0e44466c7894e2dd8a705361c736",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:18 GMT"
+   },
+   {
+    "id": "src_93b01e2e9186",
+    "url": "https://docs.slack.dev/changelog/2026/11/02/slack-marketplace-submission-criteria/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:20.586Z",
+    "sha256": "812c3caebf08581a4f3e3c33702a5876013fb62998801803b0201f6433a155e6",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:18 GMT"
+   },
+   {
+    "id": "src_467110e43459",
+    "url": "https://docs.slack.dev/apis/web-api/rate-limits",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:21.073Z",
+    "sha256": "aa0b6fb99abb5c42bb98572dc386011e565986fc751aa804386ffa03d20cc897",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:17 GMT"
+   },
+   {
+    "id": "src_b6a0ec188316",
+    "url": "https://docs.slack.dev/reference/scopes/chat.write",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:21.290Z",
+    "sha256": "82c77ca7943630be82974d17236350c553c60cd7947e5a7db1382ec86daf7786",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:26 GMT"
+   },
+   {
+    "id": "src_3eacd5a1b6f0",
+    "url": "https://docs.slack.dev/reference/scopes/channels.history",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:22.193Z",
+    "sha256": "77eb055137fc5e3c37337f554da208a5a5f93fa28846e5bfaa9f51cf1fd33d91",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:26 GMT"
+   },
+   {
+    "id": "src_6b67e61fb72b",
+    "url": "https://slack.com/intl/en-in/terms-of-service/api",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:22.843Z",
+    "sha256": "b89a3c4e95e1b1295ea6d56955e155b8efa20092900dbaabfb95a7ffae5bb4ff"
+   },
+   {
+    "id": "src_4d059b6a013d",
+    "url": "https://docs.slack.dev/authentication/sign-in-with-slack/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:23.063Z",
+    "sha256": "3148d17df38e60a14b8c635256a9d5711bc84fc1ffcf8bfae18836971efecb2a",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:17 GMT"
+   },
+   {
+    "id": "src_9ab348f45a61",
+    "url": "https://slack.com/intl/en-in/help/articles/222386767-Manage-app-approval-for-your-workspace",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:23.570Z",
+    "sha256": "c19019a6b7903f7864de7bbbafc6b18cfd3933aa517e56882944f6a2aa30f0a1"
+   },
+   {
+    "id": "src_e35e42b200f3",
+    "url": "https://docs.slack.dev/quickstart/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:39:23.789Z",
+    "sha256": "c587b08d3191065e164d973d3009936a45c38d7a765e301b1cefd5b4fa99695f",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:19 GMT"
+   },
+   {
+    "id": "src_e608b60349f7",
+    "url": "https://docs.slack.dev/changelog/2025/07/08/slack-marketplace/",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:57:39.004Z",
+    "sha256": "1615517ebce27f46217b094ad2fc141103a246c0e9bda3fa8ef925f3c18c1b75",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:18 GMT"
+   },
+   {
+    "id": "src_4aa82a16cc66",
+    "url": "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:57:39.846Z",
+    "sha256": "219f7bdc685e677f8641924bdf086a94b5c73164a925ce94cf80520563c2f69a",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:18 GMT"
+   },
+   {
+    "id": "src_63d8f401f532",
+    "url": "https://docs.slack.dev/app-management/quickstart-app-settings",
+    "class": "official",
+    "retrievedAt": "2026-12-08T06:59:26.013Z",
+    "sha256": "f2f2d85f086638587a1c39415fdc2fe3c704ed72675d386827ac57752a83fc47",
+    "lastModifiedHeader": "Mon, 07 Dec 2026 21:18:17 GMT"
+   }
+  ],
+  "observationRefs": [
+   {
+    "id": "O-1",
+    "recordedBy": "code",
+    "kind": "oidc",
+    "target": "slack.com/.well-known/openid-configuration",
+    "status": 200,
+    "outcome": "observed: metadata document returned (11 summarized fields). issuer=https://slack.com no registration_endpoint advertised. Issuer matches and is supported by official text or documentation.",
+    "stoppingPoint": "none for discovery; registration/approval not established by this probe",
+    "nextHumanAction": "Check the provider's documentation for registration, scopes and approval; this document does not state them.",
+    "atIst": "2026-12-08 12:09:23 IST",
+    "elapsedMs": 227,
+    "issuerStatus": "confirmed"
+   },
+   {
+    "id": "O-2",
+    "recordedBy": "code",
+    "kind": "authorize-dummy",
+    "target": "slack.com/oauth/v2/authorize",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://slack.com/oauth/v2/authorize; the page does not show how the endpoint treats a client id. This proves only this response with a dummy client id; it does not prove registration, approval or a working flow.",
+    "stoppingPoint": "HTTP 200; no client check was shown",
+    "nextHumanAction": "Obtain a client id as the provider's documentation describes, then test sign-in with it (human). This response does not show what registration or approval involves.",
+    "atIst": "2026-12-08 12:09:24 IST",
+    "elapsedMs": 250,
+    "issuerStatus": "not_applicable"
+   },
+   {
+    "id": "O-3",
+    "recordedBy": "code",
+    "kind": "console",
+    "target": "api.slack.com/apps",
+    "status": 200,
+    "outcome": "observed: HTTP 200 final=https://api.slack.com/apps; stops at a sign-in page.",
+    "stoppingPoint": "sign-in required before the developer console is usable",
+    "nextHumanAction": "Sign in with the provider test account and create/configure the OAuth application (human).",
+    "atIst": "2026-12-08 12:09:24 IST",
+    "elapsedMs": 356,
+    "issuerStatus": "not_applicable"
+   }
+  ],
+  "fields": [
+   {
+    "field": "application_identity",
+    "title": "Application identity",
+    "completionCondition": "Correct provider, domain and API product established",
+    "status": "partial",
+    "components": [
+     {
+      "id": "provider",
+      "label": "provider",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "domain",
+      "label": "domain",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "api_product",
+      "label": "API product",
+      "status": "satisfied",
+      "claimIds": [
+       "C-1e04ceab"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-1e04ceab",
+     "C-b81decc0",
+     "C-3afc88e3"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "authentication",
+    "title": "Authentication",
+    "completionCondition": "Supported authentication methods identified or Unknown",
+    "status": "supported",
+    "components": [
+     {
+      "id": "supported_methods",
+      "label": "supported authentication methods",
+      "status": "satisfied",
+      "claimIds": [
+       "C-d4d5f5e4"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-d4d5f5e4",
+     "C-9fc6b7d4",
+     "C-e1004bb9",
+     "C-0aa0a7c3"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "registration",
+    "title": "Registration",
+    "completionCondition": "Current registration path or documented unavailability; alternative or legacy mechanisms only where material to new developers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "registration_path",
+      "label": "current registration path or documented unavailability",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f1a82daf"
+      ]
+     },
+     {
+      "id": "alternative_mechanisms",
+      "label": "alternative or legacy mechanisms, only where material to new developers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-f1a82daf",
+     "C-d04846a0",
+     "C-6f7354a1"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "capabilities",
+    "title": "Capabilities",
+    "completionCondition": "Evidence-backed candidate scope mappings where possible",
+    "status": "supported",
+    "components": [
+     {
+      "id": "scope_mappings",
+      "label": "evidence-backed candidate scope or permission mappings",
+      "status": "satisfied",
+      "claimIds": [
+       "C-2c63f543",
+       "C-9256c192"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-2c63f543",
+     "C-9256c192"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "testing",
+    "title": "Testing",
+    "completionCondition": "Test access conditions and blockers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "test_access",
+      "label": "test access conditions",
+      "status": "satisfied",
+      "claimIds": [
+       "C-94dca2ad"
+      ]
+     },
+     {
+      "id": "test_blockers",
+      "label": "test blockers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-94dca2ad",
+     "C-9eee5389"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "production",
+    "title": "Production",
+    "completionCondition": "Mandatory approval and eligibility gates, including material connection/user caps, certifications and required paid tiers",
+    "status": "partial",
+    "components": [
+     {
+      "id": "mandatory_approval",
+      "label": "mandatory approval",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f2a5b475"
+      ]
+     },
+     {
+      "id": "eligibility_gates",
+      "label": "eligibility gates",
+      "status": "not_applicable",
+      "claimIds": [
+       "C-413a5765",
+       "C-7b3c4817"
+      ]
+     },
+     {
+      "id": "connection_user_caps",
+      "label": "material connection or user caps",
+      "status": "satisfied",
+      "claimIds": [
+       "C-b90d2247",
+       "C-c869d6af",
+       "C-a8db601a",
+       "C-1c21b5de"
+      ]
+     },
+     {
+      "id": "certifications",
+      "label": "certifications or security assessments",
+      "status": "satisfied",
+      "claimIds": [
+       "C-e3173622"
+      ]
+     },
+     {
+      "id": "paid_tiers",
+      "label": "required paid tiers",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-413a5765",
+     "C-7b3c4817",
+     "C-ccd44169",
+     "C-e1e7afe2",
+     "C-0755daad",
+     "C-f2a5b475",
+     "C-2621505e",
+     "C-b90d2247",
+     "C-e3173622",
+     "C-4858dd43",
+     "C-c869d6af",
+     "C-c9519b26",
+     "C-40d93e93",
+     "C-fd155bd4",
+     "C-be35d793",
+     "C-a8db601a",
+     "C-1c21b5de",
+     "C-ab7c84f5"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "cost",
+    "title": "Cost",
+    "completionCondition": "Supported registration/approval costs and mandatory subscription, API usage or commercial access fees where applicable; otherwise Unknown",
+    "status": "partial",
+    "components": [
+     {
+      "id": "registration_approval_costs",
+      "label": "registration or approval costs",
+      "status": "satisfied",
+      "claimIds": [
+       "C-ea04f218"
+      ]
+     },
+     {
+      "id": "mandatory_fees",
+      "label": "mandatory subscription, API usage or commercial access fees",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-ea04f218",
+     "C-9f5e03b0"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "time",
+    "title": "Time",
+    "completionCondition": "Supported effort and waiting ranges or Unknown",
+    "status": "partial",
+    "components": [
+     {
+      "id": "effort_range",
+      "label": "hands-on effort range",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "waiting_range",
+      "label": "provider waiting-time range",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-11ab9828",
+     "C-15e56d6a",
+     "C-35380199",
+     "C-ab85903f"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "managed_oauth",
+    "title": "Managed OAuth",
+    "completionCondition": "Composio action/trigger coverage, limits and token custody checked or Unknown",
+    "status": "unresolved",
+    "components": [
+     {
+      "id": "coverage",
+      "label": "Composio action and trigger coverage",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "limits",
+      "label": "limits",
+      "status": "missing",
+      "claimIds": []
+     },
+     {
+      "id": "token_custody",
+      "label": "token custody",
+      "status": "missing",
+      "claimIds": []
+     }
+    ],
+    "claimIds": [
+     "C-b91651a9",
+     "C-fa5eec1e",
+     "C-c510852b"
+    ],
+    "phase2aStatus": "unresolved"
+   },
+   {
+    "field": "human_handover",
+    "title": "Human handover",
+    "completionCondition": "Observed or sourced stopping points and next action",
+    "status": "supported",
+    "components": [
+     {
+      "id": "stopping_points",
+      "label": "observed or sourced stopping points",
+      "status": "satisfied",
+      "claimIds": [
+       "C-b2eebdc5",
+       "C-907c9f82",
+       "C-111e3c7b"
+      ]
+     },
+     {
+      "id": "next_action",
+      "label": "next human action",
+      "status": "satisfied",
+      "claimIds": [
+       "C-f5852462",
+       "C-c879e80d",
+       "C-8173396e"
+      ]
+     }
+    ],
+    "claimIds": [
+     "C-b2eebdc5",
+     "C-f5852462",
+     "C-907c9f82",
+     "C-c879e80d",
+     "C-111e3c7b",
+     "C-8173396e"
+    ],
+    "phase2aStatus": "unresolved"
+   }
+  ],
+  "lookups": {
+   "composio": {
+    "status": "disabled",
+    "reason": "disabled_by_default_reuse_rights_unresolved"
+   }
+  },
+  "pipeline": {
+   "normalization": {
+    "status": "skipped",
+    "reason": "authored_claims",
+    "model": "none",
+    "elapsedMs": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "usd": 0
+   },
+   "semantic": {
+    "status": "ok",
+    "checked": 1,
+    "method": "ai_batch_check",
+    "disclaimer": "One batched, fallible AI support check of claim entailment, applicability and policy dates. It is not human review and not proof of truth.",
+    "elapsedMs": 7151,
+    "inputTokens": 2537,
+    "outputTokens": 1190,
+    "usd": 0.0008487
+   }
+  }
+ }
+}
