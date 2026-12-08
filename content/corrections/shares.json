@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "shares": [
+    {
+      "shareId": "lfInNoW9e0-b2Q3LUlg-tg",
+      "recordedAt": "2026-12-08",
+      "notice": "This saved guide is wrong and must not be relied on. It shows Self-service for testing and for public launch; both are at least Conditional, because Todoist requires a configured OAuth redirect URL. It also omits a documented token limit.",
+      "record": "sample-checks/todoist-2026-12-08.md"
+    },
+    {
+      "shareId": "0k9MFkKfh-lZ-SatoLPt9g",
+      "recordedAt": "2026-12-08",
+      "notice": "This saved guide describes Spotify Soloist, a different Spotify product, not the Spotify Web API. Do not rely on it for Spotify.",
+      "record": "sample-checks/stress-3c-2026-12-08.md"
+    },
+    {
+      "shareId": "cCud5kNBqA8tvP8p7t7sGg",
+      "recordedAt": "2026-12-08",
+      "notice": "The step \"Register your app: Monitor 20 cron jobs for free\" is a pricing line, not how to register an application. No way to create OAuth credentials was established for Healthchecks.io.",
+      "record": "sample-checks/stress-3c-2026-12-08.md"
+    },
+    {
+      "shareId": "hOlgubl7r3xAnViWUf6DXQ",
+      "recordedAt": "2026-12-08",
+      "notice": "This guide's requirement about variable token size and its suggested starting page come from Dropbox's Paper API alpha page, a legacy product page. Dropbox's current OAuth documentation, reached only by redirect, was not used in this run.",
+      "record": "sample-checks/stress-3c-2026-12-08.md"
+    }
+  ]
+}
