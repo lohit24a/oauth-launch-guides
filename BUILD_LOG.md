@@ -377,3 +377,125 @@ Verified on a local production build with generation off:
 
 **Open:** Phase 3C (rejected claims, support-check instability, whole-answer downgrades, lost stage durations); Phase 4 (upcoming changes sorted by month name; "public launch" wording on organization-only next steps); Phase 5 (GitHub and Slack hands-on setup).
 
+## 2026-12-08 - Phase 3C: live generation reliability and stress test (18:25 IST)
+
+Nothing committed, pushed or deployed. The master document was not edited. Composio stayed disabled; curated version 1 files, approval hashes and earlier shares are unchanged. Claude used the Supabase MCP for read-only checks only; the user enabled generation with temporary limits.
+
+### Causes found in saved artifacts (before any paid call)
+- Assessment replies ended exactly at their output limit in 3 of 4 Todoist calls.
+- A later research round replaced or discarded a whole field, losing findings.
+- Listings of other products' integrations used up the per-site request limit before the certification page.
+- Only requirements were protected at the claim limit. Web runs kept no packet or replies, so a lost fact could not be traced.
+
+### Changed (failing test first)
+- Findings from every round are kept; an incomplete later assessment stays visible. Decision claims that do not fit are recorded and block unsupported verdicts.
+- Local trace (`GENERATION_TRACE=true`, off by default, never on Vercel). Simulated Composio outage test.
+- Replies given more room: assessment 6,000 tokens, normalization 8,000 (45 s), support check 8,000 with high effort (30 s, reason before verdict). Request cutoff unchanged.
+- From live results: identity race between products on one domain; requirements counted as access statements; unproven durations of optional processes blocking verdicts; stated requirements with no field; cut-off ends of approval pages; wrong-field components; pricing lines shown as registration; identity choice not shown; scope rows judged as bare lines; crawl noise. Full list with severity: `sample-checks/stress-3c-2026-12-08.md`.
+- Existing tests changed because behaviour or limits changed (catalog listings no longer crawled, higher token limits and timeouts, one allowance test needs 4 research calls instead of 3).
+
+### Live runs
+- 13 end-to-end runs on 10 applications (11 stored guides, 2 without a guide) and 6 partial replays from saved packets. Estimated model spend $1.159: web runs $1.100 (as counted by the database), replays $0.059; no unreconciled reservation.
+- Completed guides took 67-130 s; 10 of 11 within 120 s (Mastodon 130 s). Research 32-99 s, evidence 19-43 s. 7-10 model calls, 6-8 searches, 15-33 HTTP requests per guide.
+- Confident verdict lines checked: 6 of 6 correct in category (1 application from a stored live guide, 3 from replay or recompute). Critical claims in stored guides: 22 of 31 correct.
+
+### Open
+- **Usefulness and accuracy conditions are still not met:** 10 of 11 stored guides are Unknown / Unknown; of 9 Unknown cases checked, 7 had readily found official evidence, 1 partly and 1 not.
+- The support check and normalizer still vary between runs on the same material.
+- Documentation on a separate domain reached only by redirect is treated as unverified (Dropbox); changing that affects the trust boundary and needs a decision.
+- The support check passed advice and a restriction as access or eligibility evidence (ADP, Mercury).
+- Normalization used up to 7,413 of 8,000 tokens (Linear).
+- A documentation placeholder domain was probed (Mastodon).
+
+### Verification
+- 351 root and 125 Phase 1 tests, three typechecks with no diagnostics, build, audit 9/9.
+- With generation off: three reviewed guides load from search and URL; "GitHub" asks which app; private addresses are rejected; an unfamiliar name is refused; 21 of 21 stored shares open and reload identically; an unsupported scenario value is refused; opening shares added no run or snapshot.
+
+## 2026-12-08 - Phase 0-3 remediation: evidence grounding, shared contract, decision accuracy (22:25 IST)
+
+Offline only: no paid model call, no live run, no deployment, no commit. Supabase generation stayed disabled (read-only checks: 30 runs, 21 snapshots before and after). The master document was not edited; reviewed guide files and their approval hashes are unchanged. Phase 3C remains uncommitted in the same working tree.
+
+### Root causes found in the 13 saved Phase 3C traces
+- Evidence was re-typed by the model and cut to fixed windows: the Lichess open-use statement spans three sentences but one was quoted and the support check's ±300-character window cut the rest; Spotify's quote dropped "as of May 15th 2025" while the claim kept it, so layer 3 rejected the organisations-only restriction.
+- Non-verbatim quotes silently removed findings: 2 of 89 findings and 4 of 46 requirements (Mastodon's app registration, a Dropbox approval requirement, 3 Raindrop requirements).
+- The support check judged an under-specified contract: it never saw `componentStatus`, the page, the section or what a claim was used for. Mercury's "for companies" passed as open use, ADP's "should use approved test environments" as test access, and Raindrop's registration sentence was rejected as "not a route being available". All 18 non-passing judgements in 14 checks trace to this or to the cut context, or were correct.
+- The decision engine reused research-completeness credit (`test_blockers`) as access proof, and blocked on unverified items without judging materiality.
+- Dropbox's OAuth documentation, reached through four provider redirects, stayed unverified; Mercury's three verified products were decided silently; Mastodon by name failed search corroboration; a placeholder host was probed; `/fil/` copies used crawl slots; ordinal dates and "250k" were not parsed.
+
+### Changed (failing test first, except as noted)
+- Passage citations (`evidence/passages.ts`, approved adaptation of KB-GROUND-01/02): assessment and normalization cite code-assigned passage ids; code resolves only ids shown to that call and stores the exact slice; headings and neighbours are context. Unresolvable decision-critical citations mark the field incompletely assessed or become critical rejections. Short list lines are grouped, keeping id overhead near 10% of shown text.
+- One decision contract (`GATE_ROLES`, `ACCESS_ROLES` in `evidence/ledger.ts`) read by the normalization prompt and shown per support-check item with status, page, section and labelled neighbours. Access statements need every judgement. Rejections carry credit, sources and quotes.
+- Live decision rules (reviewed guides unchanged): test blockers are not access; one passage may support registration and access once validated; an unverified item blocks unless inapplicable by established information or covered by an equivalent validated fact; durations of established processes affect timing only; established approvals and restrictions stay visible; specific Unknown next actions.
+- Identity: alias-only merging, model likelihood labels checked by code, search-free address lookup when the page does not name its product (no guide if it fails), bounded corroboration by at most two search-result pages. The identity tests for these were written after the code in this step.
+- Provider-designated documentation hosts (`sources/designation.ts`), path-scoped classification, placeholder hosts never probed, three-letter locale copies, ordinal dates and "250k".
+- Correction notices for four misleading historical shares (`content/corrections/shares.json`), shown above the frozen guide.
+
+### Offline results on the saved traces
+- 190 of 199 saved quotes map exactly to passages (182 to one passage). The Lichess open-use statement, the `User-Agent` rule, Spotify's dated restriction (inside the longer slice) and Mastodon's registration sentence are each clean citations.
+- Designation fires only for Dropbox (`docs.dropboxapi.com/dropbox-api`, four provider redirects) and for no other packet.
+- Recomputing all stored ledgers with the new decision code changed no verdict category (Todoist C/C, Mercury AR/AR, the rest unchanged): no stored ledger gains confidence; the expected gains depend on the model-facing changes and are unverified live.
+- Assessment source text grows 6.1% (about 1,150 input tokens per call); quotations no longer appear in model output.
+
+### Verification
+- 396 root and 125 Phase 1 tests; three typechecks with no diagnostics; build; audit 9/9; only `.env.example` tracked; nothing staged.
+- Local server with generation off: 21 of 21 shares load and reload identically, exactly the four corrected ones show the notice, reviewed guides load, an unknown share is 404, "Notion" is refused, "GitHub" asks, "Google Gmail" opens the reviewed guide, a private address is rejected. Server stopped.
+
+### Open
+- Live accuracy and usefulness are unverified: model behaviour with passage ids and roles cannot be shown offline.
+- Mastodon by name depends on a result page linking to the homepage; ADP's partner documentation was never retrieved; Healthchecks has no OAuth (Unknown is correct).
+
+## 2026-12-08 - Final Phase 3 remediation checkpoint: paid replays and one integrated run (23:40 IST)
+
+Approved by the user: at most $0.30 of additional estimated application spending, enforced through the existing write-ahead ledger (`.research-data/phase3a-ledger.jsonl`, task cap $1.7561 = $1.4561 recorded + $0.30), targeted saved-data replays, and one integrated Dropbox generation through the normal application path. No model, token-limit or call-count change.
+
+### The nine historical quotes that did not map exactly to passages
+All nine match after Markdown/backtick normalisation and are covered by the normalised fallbacks (normalization neighbourhood, support-check excerpt). Six are descriptive; the three Raindrop production findings now fail closed on an unresolvable citation. No unhandled consequential evidence.
+
+### Paid replays (actual production functions on saved Phase 3C packets: assessment, normalization, one support check, live decision code)
+| Application | Phase 3C | Replay | Cost |
+|---|---|---|---|
+| Lichess | Unknown / Unknown | Conditional / Conditional (open-use statement validated as one citation; `User-Agent` prerequisite; public client needs no registration; next action names the authorize URL) | $0.0110 |
+| Spotify | Unknown / Unknown | Restricted access / Unknown, which exposed three defects below; after the fixes the ledger-only recheck gives Unknown / Unknown with the allowlist and Premium as prerequisites and the organisations-only restriction validated | $0.0105 + $0.0049 |
+| Mercury | Approval required (identity chosen silently) | Approval required / Approval required; "for companies" did not become open use | $0.0116 |
+| Mercury identity by name | resolved to Mercury | ambiguous: Mercury, Mercury Global, ThingMagic Mercury API, each verified; nothing merged | $0.0227 |
+Raindrop was not run: its failure modes (registration sentence judged without its role, silently dropped requirements) were exercised by Lichess and Spotify.
+
+### Defects found and fixed (failing test first each)
+- Layer 3 rejected every "up to N" duration: the reply schema forces a number, so "up to six weeks" arrived as 0-6 and "0" is not in the quote. A 0 lower figure is now no lower figure (`normalize.ts`); layer 3 then requires upper-bound wording.
+- Durations written in words ("six weeks") could not support a figure: `quoteKeySet` now reads number words that are part of a stated duration only (`numbers.ts`).
+- The shared role text let a user allowlist the developer manages count as restricted access, giving "Request the restricted or partner access" for Spotify testing. Restricted access is now about which developers or organisations may use a route; a self-managed allowlist is a prerequisite (`ledger.ts`, read by both calls).
+- A validated restriction whose condition is unanswered was shown as "Not verified"; it now reads "Established, but whether it applies depends on your case" (`decide.ts`).
+- Offline confirmation: the saved Spotify replies replayed through the fixed code pass the six-week wait through layer 3 (it then needs the support check).
+
+### Integrated Dropbox run (`POST /api/generate`, local `next start`, generation enabled by the user's SQL, trace on)
+- First attempt refused before any reservation (`visitor_day_limit`: local visitors share one bucket, 16 runs in 24 h); the user raised `per_visitor_day` to 20. No spend.
+- Completed: 103.4 s total (research 64.0 s, evidence 36.9 s, persist 1.3 s), 8 model calls, 6 searches, 28 HTTP requests, 187,572 / 17,548 tokens, estimated $0.0875; share `gnVPip04nzoZ9QTfrEurRQ` loads and reloads.
+- `docs.dropboxapi.com/dropbox-api` was designated official (five provider redirects) and supplied every decision claim; the Paper API alpha page no longer supplies the registration step or the starting page.
+- Validated: registration in the Developer Console with app key and secret (console URL in the next action); development status limited to the owner's account plus a limited number of enabled accounts; production status approval by the provider, triggered when the app links 50 users, with two weeks to apply or linking is frozen; any number of users after approval; OIDC scopes.
+- Verdict: Unknown / Unknown. Testing stays Unknown because a redirect-URI requirement quoted from the legacy Paper alpha page was rejected by the support check as another product's evidence, and a rejection can only lower confidence. Production stays Unknown because the 50-user trigger is a model-proposed condition that live guides do not resolve; the approval, its owner and trigger are shown in the blocker, the "who has to say yes" section and the next action.
+- Rejected but not decision-bearing: "OAuth 2.0 supports a code flow and PKCE" (layer 3 reads "2.0" as a material number), and the 500-user development cap (support check, partial).
+
+### Spending
+Task total $0.1482 of $0.30 (ledger $1.4561 to $1.6043); no unknown billing; no reservation outstanding.
+
+### Verification
+401 root and 125 Phase 1 tests; three typechecks clean; build; audit 9/9. All four correction notices render above their frozen guides (approved by the user). Local server stopped; port free. Restoring generation to disabled is the user's manual SQL.
+
+### Open
+- Live usefulness is improved but not met: of four live checks, two give confident correct verdicts (Lichess Conditional, Mercury Approval required); Spotify and Dropbox give Unknown with accurate established facts and specific next actions.
+- Live guides cannot resolve a model-proposed trigger ("app links 50 users"), so a known conditional approval yields Unknown rather than a conditional answer.
+- Legacy pages on the provider's own host (Dropbox Paper alpha) are still official and can hold a route at Unknown.
+- Protocol version numbers ("OAuth 2.0") are read as material numbers (non-critical claims only).
+
+## 2026-12-08 - Phase 3 closed: engineering-complete, live generation partially demonstrated (23:55 IST)
+
+User decision: Phase 3 (including Phase 3C and the remediation) is closed as engineering-complete, with live-generation accuracy and usefulness **partially demonstrated**. General live reliability is **not** established. No further paid calls, research, tests or optimization cycles were authorized.
+
+Final state (read-only checks): generation disabled; limits restored (3 per hour, 8 per day, $1.00 daily and total, $0.50 per run reservation); 31 runs, none running; 22 snapshots; no local server running.
+
+Unresolved issues carried forward:
+- Unrelated-product evidence can unnecessarily block an otherwise supported verdict (Dropbox: a legacy Paper alpha redirect-URI sentence, rejected as another product's evidence, held testing at Unknown).
+- Conditional approval requirements produce avoidable Unknown verdicts (Dropbox: production approval once 50 users link; live guides do not resolve model-proposed triggers).
+- The AI support check and normalization still vary run to run on the same evidence.
+- Live generalization rests on four applications (Lichess, Spotify, Mercury, Dropbox); it is not established beyond them.
+- Managed OAuth assessment stays pending until permitted use of Composio metadata is clarified (client disabled, verdicts `not_checked`).
