@@ -1,9 +1,11 @@
 // The primary decision area: the verdict (stage statements as the headline, qualifications quieter beneath), the biggest
-// blocker, the next action, and an at-a-glance row of timing and approval owners. Everything comes from the validated guide
+// blocker, the next action, a compact at-a-glance row of timing and, on a wide screen, the approval owners beneath it (on a phone the
+// owners come after the scenario instead, see Owners). Everything comes from the validated guide
 // for the selected scenario; nothing is recomputed and no sentence is rewritten.
 import { displayText, glance, officialLink, scenarioSummary, verdictParts } from "../../../src/lib/guide/view.ts";
 import type { GuideCtx } from "./ctx.ts";
 import { Evidence } from "./Evidence.tsx";
+import { Owners } from "./Owners.tsx";
 import { Icon } from "./Icon.tsx";
 import { Track } from "./Track.tsx";
 
@@ -44,7 +46,7 @@ export function Decision({ ctx }: { ctx: GuideCtx }) {
         </div>
       </div>
 
-      <div className="g-glance" role="group" aria-label="At a glance: timing and approval owners">
+      <div className="g-glance" role="group" aria-label="At a glance: timing">
         {at.stages.map((s) => (
           <div key={s.id} className="g-glance-item">
             <h3 className="g-glance-h">{s.label}</h3>
@@ -52,14 +54,8 @@ export function Decision({ ctx }: { ctx: GuideCtx }) {
             {s.hands.state === "known" || s.wait.state === "known" ? <Evidence ids={s.claimIds} ctx={ctx} /> : null}
           </div>
         ))}
-        <div className="g-glance-item g-glance-item--owners">
-          <h3 className="g-glance-h">Who has to say yes</h3>
-          {at.owners.length
-            ? <ul className="g-owner-list">{at.owners.map((o) => <li key={`${o.who}|${o.when}`}><span className="g-owner-who">{o.who}</span> <span className="g-owner-when">{o.when}</span></li>)}</ul>
-            : <p className="g-owner-none">{at.ownersText}</p>}
-          <a className="g-more-link" href="#approvals">Details and conditions</a>
-        </div>
       </div>
+      <Owners ctx={ctx} placement="inline" />
     </section>
   );
 }

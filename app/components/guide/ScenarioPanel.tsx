@@ -3,7 +3,12 @@
 // scopes. Changing an answer navigates to the precomputed result for that scenario (no research, no model call); without
 // JavaScript the same form submits as a GET. "Not decided" is a real choice and stays distinct from every answer. Only question
 // text crosses to the client, never the guide.
-import { useState, useTransition, type FormEvent } from "react";
+//
+// The panel is ONE native <details> whose `open` attribute is the visible state at every width, kept in React state: it renders
+// open (so it is complete without JavaScript and hydration matches), collapses once after hydration on a narrow viewport unless the
+// visitor has already toggled it, and a toggle the visitor makes is remembered by this instance, which stays mounted while an answer
+// navigates to the next precomputed variant. Nothing touches the DOM before hydration.
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { scenarioUrlFor } from "../../../src/lib/guide/scenarioUrl.ts";
 import { Icon } from "./Icon.tsx";
@@ -12,11 +17,28 @@ export interface PanelOption { id: string; label: string; full: string; scopes: 
 export interface PanelQuestion { id: string; prompt: string; reason: string; selectedId: string | null; selectedLabel: string | null; options: PanelOption[]; collapsed: boolean; list: boolean }
 type Answers = Record<string, string>;
 
+const SHORT: Record<string, string> = { capability: "Capability", audience: "Audience", data: "Data" };
+
 export function ScenarioPanel({ basePath, scenarioKey, questions, resultText }: { basePath: string; scenarioKey: string; questions: PanelQuestion[]; resultText: string }) {
   const router = useRouter();
   const fromServer = (): Answers => Object.fromEntries(questions.flatMap((q) => (q.selectedId ? [[q.id, q.selectedId]] : [])));
   const [state, setState] = useState<{ key: string; answers: Answers }>({ key: scenarioKey, answers: fromServer() });
   const [pending, start] = useTransition();
+  const [open, setOpen] = useState(true);
+  const touched = useRef(false);
+  // Collapse once after hydration on a narrow viewport unless the visitor already chose; a link to #scenario (the "Personalize this
+  // guide" jump under the verdict, or a shared address) opens it, so the editor is never hidden behind its own anchor.
+  useEffect(() => {
+    const targeted = () => window.location.hash === "#scenario";
+    const show = () => { touched.current = true; setOpen(true); };
+    if (targeted()) touched.current = true;
+    else if (window.matchMedia("(max-width: 63.99rem)").matches) setOpen(false);
+    const onClick = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('a[href="#scenario"]')) show(); };
+    const onHash = () => { if (targeted()) show(); };
+    document.addEventListener("click", onClick);
+    window.addEventListener("hashchange", onHash);
+    return () => { document.removeEventListener("click", onClick); window.removeEventListener("hashchange", onHash); };
+  }, []);
   // the address is the source of truth (back and forward buttons): follow it when it changes
   if (state.key !== scenarioKey) setState({ key: scenarioKey, answers: fromServer() });
 
@@ -30,11 +52,14 @@ export function ScenarioPanel({ basePath, scenarioKey, questions, resultText }: 
 
   if (questions.length === 0) return null;
   const answered = questions.filter((q) => state.answers[q.id] !== undefined).length;
+  const chosen = questions.flatMap((q) => { const o = q.options.find((x) => x.id === state.answers[q.id]); return o ? [`${SHORT[q.id] ?? q.prompt}: ${o.label}`] : []; });
+  const summary = answered === 0 ? "Nothing selected: showing the supported range" : `${chosen.join(" · ")}${answered < questions.length ? ` · ${questions.length - answered} not decided` : ""}`;
   return (
     <section id="scenario" className="g-scenario" aria-labelledby="scenario-h" aria-busy={pending}>
-      <details open>
+      <details open={open} onToggle={(e) => { const now = e.currentTarget.open; if (now !== open) { touched.current = true; setOpen(now); } }}>
         <summary>
-          <span className="g-scenario-text"><span id="scenario-h" className="g-scenario-title">Personalize this guide</span><span className="g-scenario-sum">{answered === 0 ? "nothing selected: showing the supported range" : `${answered} of ${questions.length} answered`}</span></span>
+          <span className="g-scenario-text"><span id="scenario-h" className="g-scenario-title">Personalize this guide</span><span className="g-scenario-sum">{summary}</span></span>
+          <span className="g-scenario-edit">{open ? "Hide" : "Edit scenario"}</span>
           <Icon name="chevron" size={18} className="g-disc-chevron g-scenario-chevron" />
         </summary>
         <form method="get" action={basePath} onSubmit={submit} className="g-scenario-form">

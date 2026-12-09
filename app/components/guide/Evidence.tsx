@@ -10,7 +10,8 @@ const LABEL_NOTE: Record<string, string> = { Tested: "observed by our own reques
 
 const short = (u: string) => { try { const x = new URL(u); const t = `${x.host}${x.pathname === "/" ? "" : x.pathname.replace(/\/$/, "")}`; return t.length > 72 ? `${t.slice(0, 71)}…` : t; } catch { return u; } };
 
-function Item({ v }: { v: EvidenceViewModel }) {
+/** One claim with its label, exact quotation, source link and retrieval date (also used for the homepage's evidence example). */
+export function EvidenceItem({ v }: { v: EvidenceViewModel }) {
   return (
     <div className="g-ev-item">
       <header className="g-ev-head">
@@ -42,7 +43,7 @@ export function Evidence({ ids, ctx, label = "Evidence" }: { ids: string[]; ctx:
   if (views.length === 0) return null;
   return (
     <Disclosure small summary={<><Icon name="quote" size={14} />{label}</>} meta={String(views.length)}>
-      {views.map((v) => <Item key={v.id} v={v} />)}
+      {views.map((v) => <EvidenceItem key={v.id} v={v} />)}
     </Disclosure>
   );
 }

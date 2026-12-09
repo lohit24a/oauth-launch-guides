@@ -2,7 +2,7 @@
 // for the rare icon that carries meaning on its own. No icon library.
 export type IconName =
   | "route" | "key" | "flask" | "rocket" | "shield" | "shield-check" | "building" | "user" | "clock" | "wrench" | "calendar"
-  | "quote" | "external" | "link" | "check" | "minus" | "question" | "chevron" | "file" | "sparkle" | "branch" | "alert" | "arrow";
+  | "quote" | "external" | "link" | "check" | "minus" | "question" | "chevron" | "file" | "sparkle" | "branch" | "alert" | "arrow" | "search" | "copy";
 
 const PATHS: Record<IconName, string> = {
   route: "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 17h3.5a4.5 4.5 0 0 0 4.5-4.5V11",
@@ -28,6 +28,8 @@ const PATHS: Record<IconName, string> = {
   branch: "M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0c0 4-4 5-8 6",
   alert: "M12 3 2.5 20h19L12 3Zm0 6v5m0 3h.01",
   arrow: "M5 12h14m-6-6 6 6-6 6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.3-4.3",
+  copy: "M9 9h11v11H9zM5 15V5a1 1 0 0 1 1-1h10",
 };
 
 export function Icon({ name, size = 18, title, className }: { name: IconName; size?: number; title?: string; className?: string }) {

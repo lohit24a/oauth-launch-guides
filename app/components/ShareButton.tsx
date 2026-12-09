@@ -21,8 +21,8 @@ export function ShareButton({ curatedSlug }: { curatedSlug?: string }) {
         link = `${window.location.origin}${body.path}${window.location.search}`;
       }
       setUrl(link);
-      try { await navigator.clipboard.writeText(link); setMessage("Link copied."); }
-      catch { setMessage("Copy the link below."); }
+      try { await navigator.clipboard.writeText(link); setMessage("Link copied. It keeps your selected scenario and this saved version."); }
+      catch { setMessage("Couldn't copy automatically. Copy the link below; it keeps your selected scenario and this saved version."); }
     } finally { setBusy(false); }
   }
 

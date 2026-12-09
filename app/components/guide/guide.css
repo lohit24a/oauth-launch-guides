@@ -71,8 +71,7 @@ html { scroll-padding-top: var(--s-4); }
 
 .g-glance { display: grid; gap: var(--s-4); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .g-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); }
-.g-glance-item--owners { grid-column: 1 / -1; }
-@media (min-width: 40rem) { .g-glance { grid-template-columns: 11.5rem 11.5rem minmax(0, 1fr); gap: var(--s-5); } .g-glance-item--owners { grid-column: auto; } }
+@media (min-width: 40rem) { .g-glance { grid-template-columns: repeat(2, minmax(0, 14rem)); gap: var(--s-5); } }
 @media (max-width: 39.99rem) { .g-seg { padding: 3px 8px; font-size: .75rem; } .g-owner-list { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 23.99rem) { .g-glance { grid-template-columns: minmax(0, 1fr); } }
 .g-glance-h { margin: 0 0 var(--s-2); font: 600 .75rem/1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
@@ -117,9 +116,32 @@ html { scroll-padding-top: var(--s-4); }
 .g-scenario > details { margin: 0; }
 .g-scenario summary { display: flex; align-items: center; gap: var(--s-3); min-height: 2.75rem; padding: var(--s-3) 0 var(--s-2); color: var(--ink); cursor: pointer; list-style: none; }
 .g-scenario summary::-webkit-details-marker { display: none; }
-.g-scenario-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); }
+.g-scenario-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.g-scenario-edit { flex: none; font-size: .8125rem; font-weight: 600; color: var(--action); }
 .g-scenario-title { font: 600 1.0625rem var(--font-display-stack); }
-.g-scenario-sum { font-size: .8125rem; color: var(--ink-2); }
+.g-scenario-sum { font-size: .8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.g-owners .g-glance-h { margin-bottom: var(--s-2); }
+.g-owners--stacked { padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); }
+/* one placement per width: beneath the timing in the desktop decision column, after the scenario on a phone */
+.g-owners--inline { display: none; margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+@media (min-width: 64rem) { .g-owners--inline { display: block; } .g-owners--stacked { display: none; } }
+@media (min-width: 40rem) { .g-owners .g-owner-list { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--s-2) var(--s-5); } }
+/* phone: a tighter decision block so the managed-OAuth and scenario panels start earlier; no fact is shortened */
+@media (max-width: 40rem) {
+  .g-top { gap: var(--s-3); margin-top: var(--s-4); }
+  .g-facts { gap: 8px; }
+  .g-fact { padding: 8px var(--s-3); }
+  .g-fact-body p { font-size: .9375rem; line-height: 1.4; }
+  .g-glance { margin-top: var(--s-3); padding-top: var(--s-3); }
+  .g-managed { padding: var(--s-3); }
+  .g-managed-head { margin-bottom: 6px; padding: 6px 10px; font-size: .8125rem; }
+  .g-check { padding: 5px 0; }
+}
+.g-back { margin: var(--s-3) 0 0; font-size: .875rem; }
+.g-back a { display: inline-flex; align-items: center; gap: 6px; min-height: 2.75rem; font-weight: 500; text-decoration: none; }
+.g-back a:hover { text-decoration: underline; }
+.g-back svg { transform: rotate(180deg); }
+.g-head { padding-top: 0; }
 .g-scenario-chevron { flex: none; color: var(--ink-2); }
 .g-scenario > details[open] > summary .g-scenario-chevron { transform: rotate(180deg); }
 .g-scenario-form { display: grid; gap: var(--s-3); padding-bottom: var(--s-4); }

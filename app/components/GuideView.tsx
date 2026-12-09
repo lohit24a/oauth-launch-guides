@@ -13,8 +13,10 @@ import { HeadsUp } from "./guide/HeadsUp.tsx";
 import { LaunchPath } from "./guide/LaunchPath.tsx";
 import { Managed } from "./guide/Managed.tsx";
 import { OpenQuestions } from "./guide/OpenQuestions.tsx";
+import { Owners } from "./guide/Owners.tsx";
 import { ScenarioPanel } from "./guide/ScenarioPanel.tsx";
 import { WeTriedIt } from "./guide/WeTriedIt.tsx";
+import { Icon } from "./guide/Icon.tsx";
 
 interface Props { guide: Guide; snapshot: Snapshot; scenarioKey: string; basePath: string; curatedSlug?: string; reviewDue?: boolean }
 
@@ -26,6 +28,7 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
   return (
     <div className="g-page">
       <article className="g-wrap g-root">
+        <p className="g-back"><a href="/"><Icon name="arrow" size={14} />Check another application</a></p>
         <GuideHeader guide={guide} snapshot={snapshot} {...(curatedSlug ? { curatedSlug } : {})} {...(reviewDue !== undefined ? { reviewDue } : {})} />
         <nav className="g-nav" aria-label="On this guide">
           <a href="#decision">Decision</a><a href="#path">Launch path</a><a href="#approvals">Who has to say yes</a><a href="#managed">Managed OAuth</a><a href="#tried">We tried it</a><a href="#details">Details</a>
@@ -35,6 +38,7 @@ export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug,
           <Decision ctx={ctx} />
           <Managed ctx={ctx} />
           <ScenarioPanel basePath={basePath} scenarioKey={scenarioKey} questions={questions} resultText={guide.verdict.sentence} />
+          <Owners ctx={ctx} placement="stacked" />
         </div>
 
         <LaunchPath ctx={ctx} />

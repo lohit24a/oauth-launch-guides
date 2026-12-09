@@ -34,6 +34,14 @@ header.site { background: var(--surface); border-bottom: 1px solid var(--line); 
 .brand { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--ink); text-decoration: none; font: 600 1rem/1 var(--font-display-stack); letter-spacing: -.01em; min-height: 2.75rem; }
 .brand svg { flex: none; }
 .brand:hover { color: var(--action-hover); }
+.site-inner { flex-wrap: wrap; gap: 0 var(--s-5); }
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-5); margin-left: auto; }
+.site-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; color: var(--ink-2); font-size: .9375rem; font-weight: 500; text-decoration: none; }
+.site-nav a:hover { color: var(--action-hover); text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 36rem) { .site-nav { margin-left: 0; width: 100%; gap: 0 var(--s-4); border-top: 1px solid var(--line); } .site-inner { min-height: 0; } }
+.site-foot { margin: var(--s-7) 0 0; border-top: 1px solid var(--line); background: var(--surface); }
+.site-foot-inner { width: min(80rem, 100% - 2rem); margin-inline: auto; padding-block: var(--s-5); display: grid; gap: var(--s-2); font-size: .875rem; color: var(--ink-2); }
+.site-foot-inner p { margin: 0; max-width: 46rem; }
 
 a { color: var(--action); text-underline-offset: .18em; }
 a:hover { color: var(--action-hover); }
