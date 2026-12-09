@@ -6,6 +6,7 @@ import "./components/home/home.css";
 import { CATALOG } from "../src/lib/curated/catalog.ts";
 import { productionCurated } from "../src/lib/curated/registry.ts";
 import { demoModel, evidenceExample, libraryCard } from "../src/lib/guide/home.ts";
+import { pageMetadata, SITE_DESCRIPTION, webApplicationJsonLd } from "../src/lib/app/site.ts";
 import { TileDefs } from "./components/guide/LaunchTile.tsx";
 import { Icon } from "./components/guide/Icon.tsx";
 import { Discover } from "./components/home/Discover.tsx";
@@ -16,10 +17,12 @@ import { ProductDemo } from "./components/home/ProductDemo.tsx";
 
 export const dynamic = "force-dynamic";
 
+// Indexable only on the production deployment (canonical and Open Graph are absolute; see src/lib/app/site.ts).
+export const metadata = pageMetadata(process.env, { path: "/", description: SITE_DESCRIPTION });
+
 const ORDER = ["gmail", "github-oauth-apps", "slack"];
-const DESCRIPTION = "Find out what you can test today, what needs approval and what stands between your OAuth integration and production, with the evidence behind every line.";
-// One minimal, accurate description of the site. No URLs: no origin has been established yet.
-const JSON_LD = JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "OAuth Launch Guides", description: DESCRIPTION, applicationCategory: "DeveloperApplication" }).replace(/</g, "\\u003c");
+// One minimal, accurate description of the site; the url is added only when the production origin is known.
+const JSON_LD = JSON.stringify(webApplicationJsonLd(process.env)).replace(/</g, "\\u003c");;
 
 export default function Page() {
   const today = new Date().toISOString().slice(0, 10);

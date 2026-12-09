@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { DEFAULT_TITLE, SITE_DESCRIPTION, SITE_NAME, siteOrigin } from "../src/lib/app/site.ts";
 import "./globals.css";
 
 // Space Grotesk (display) and Inter (body): vendored variable woff2, Latin subset, SIL OFL 1.1 (licences next to the files).
@@ -7,11 +9,14 @@ import "./globals.css";
 const display = localFont({ src: "./fonts/space-grotesk-latin-wght-normal.woff2", variable: "--font-display", weight: "300 700", display: "swap", fallback: ["system-ui", "sans-serif"] });
 const body = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", variable: "--font-body", weight: "100 900", display: "swap", fallback: ["system-ui", "sans-serif"] });
 
-// Everything stays noindex (next.config.ts also sends X-Robots-Tag): no origin or canonical URL has been established yet.
-export const metadata = {
-  title: { default: "OAuth Launch Guides: know what it takes to launch", template: "%s · OAuth Launch Guides" },
-  description: "Find out what you can test today, what needs approval and what stands between your OAuth integration and production, with the evidence behind every line.",
-  applicationName: "OAuth Launch Guides",
+// Fail-closed default: every page is noindex unless it opts in through pageMetadata (the homepage and the reviewed guides, and only
+// on the production deployment; src/lib/app/site.ts). The origin comes from Vercel's production host and is unknown in local builds.
+const origin = siteOrigin(process.env);
+export const metadata: Metadata = {
+  ...(origin ? { metadataBase: new URL(origin) } : {}),
+  title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   robots: { index: false, follow: false },
 };
 
