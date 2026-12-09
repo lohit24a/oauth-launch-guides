@@ -11,7 +11,7 @@ This is a **decision-support product**. It is not an OAuth tutorial, and it does
 - **Three human-reviewed guides** with personalization: [Gmail](https://oauth-launch-guides.vercel.app/guides/gmail), [GitHub OAuth Apps](https://oauth-launch-guides.vercel.app/guides/github-oauth-apps) and [Slack](https://oauth-launch-guides.vercel.app/guides/slack). Choose what the integration must do, who will connect and (for Gmail) how data is handled; the verdict, approvals and launch path change with the answers.
 - **A verdict first, evidence on demand.** One of six categories per stage (Self-service, Conditional, Approval required, Restricted access, Not supported, Unknown), the biggest blocker, who approves, the condition that triggers it and a next action. Every claim carries a label: **Tested** (a logged observation), **Sourced** (a retrieved official page, with the quotation), **Reported** or **Unknown**.
 - **Actual setup observations.** Each reviewed guide shows what a person really did in a test account ("We tried it"), kept apart from what a provider's documents say.
-- **Live generation for other applications** (when switched on): the same pipeline researches an unfamiliar application and streams factual activity. Generated guides are labelled AI-generated and are never indexed. *Live research is currently switched off on the deployed site; see [Known limitations](#known-limitations).*
+- **Live research for any other application.** Type an application name or its public website: the same pipeline researches it from its public documentation, streams factual progress, opens the finished guide automatically, and lets you personalize and share it. Generated guides are labelled **AI-generated**, are not reviewed by a person and are never indexed; what could not be established is shown as Unknown. See [Known limitations](#known-limitations).
 - **Frozen share links** that keep the guide version and the chosen scenario.
 
 ## Why it is different
@@ -43,7 +43,7 @@ flowchart LR
 
 ### Safeguards for live generation
 
-Switched off by default, and enabled only when **both** an environment flag and a database flag are on. Each request is reserved first (per-visitor hourly and daily limits, concurrency, a per-run reservation, daily and cumulative budgets, all enforced in the database); each run has a call, search and spend guard, held-back validation capacity, and a 175-second cutoff. A stream that ends without a terminal event is treated as interrupted, never as success. Amounts are estimates, not a billing cap. Model keys and database secrets are server-side only. Composio-managed OAuth assessment is not enabled in the current release.
+Open to the public on the production site, and enabled only when **both** an environment flag and a database flag are on (either one off, or a missing key, refuses every request; a new environment starts off). Each request is reserved first in the database (per-visitor hourly and daily limits, concurrency, a per-run reservation, daily and cumulative budgets; as configured on 2026-12-09: 6 per visitor per hour and 24 per day, 3 concurrent, $0.50 per run, $5.00 per rolling day, $16.97 cumulative, with $1.97 already recorded); each run has a call, search and spend guard, held-back validation capacity, and a 175-second cutoff. A stream that ends without a terminal event is treated as interrupted, never as success. Amounts are estimates, not a billing cap. Model keys and database secrets are server-side only. Composio-managed OAuth assessment is not enabled in the current release.
 
 ## Run it locally
 
@@ -100,11 +100,11 @@ Historical wrong or misleading guides stay visible with their correction rather 
 
 ## Release status
 
-The release (approved by the owner on 2026-12-09) is the **reviewed library with live generation switched off** (a reduced-scope release; the generation capability is kept, documented and was exercised once end to end on a protected preview deployment). Enabling public generation is a separate decision that needs a new cumulative spending limit, because historical use ($1.97 recorded) already exceeds the restored $1.00 limit. The nine-criterion assessment with its evidence is in [`sample-checks/release-assessment-2026-12-09.md`](sample-checks/release-assessment-2026-12-09.md).
+On 2026-12-09 the owner approved a reviewed-library release with generation off, then reversed that decision the same day: **public live generation is open on the production site**. It was exercised once end to end on a protected deployment before opening (Strava) and once through the public site afterwards (see the build log). The cumulative spending limit was raised from $1.00 to $16.97 because historical use ($1.97 recorded) already exceeded the old limit; history was kept. The nine-criterion assessment with its evidence is in [`sample-checks/release-assessment-2026-12-09.md`](sample-checks/release-assessment-2026-12-09.md).
 
 ## Known limitations
 
-- **Live research is switched off** on the deployed site. Live generation worked end to end in local runs and in one controlled run on a protected deployment, but live usefulness is only partly demonstrated: many guides for unfamiliar applications are still Unknown where official evidence exists, the AI support check and the normalizer vary on identical material, and live generalization has been shown on a small set of applications.
+- **Live research is open, and its results are only partly reliable.** It works end to end, but live usefulness is only partly demonstrated: many guides for unfamiliar applications are still Unknown where official evidence exists, the AI support check and the normalizer vary on identical material, and live generalization has been shown on a small set of applications.
 - Managed OAuth assessment is not enabled (see finding 11).
 - Setup observations describe one configuration on one date, not universal provider behaviour.
 - Reviewed guides carry a recheck date (2027-01-04); provider policies change in between.

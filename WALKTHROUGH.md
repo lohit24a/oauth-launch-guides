@@ -4,7 +4,7 @@ A script for a screen recording or a live demonstration of the deployed product.
 
 ## 0:00 Homepage and discovery (30 s)
 
-Open `/`. *"This helps a developer answer one question before building: given my scenario, what does it take to get this OAuth integration live, and who has to say yes?"* Point to the search box and the three reviewed guides (each card shows who reviewed it and when). Point out the notice: *"Live research for new applications is switched off on this deployment."* This is deliberate and stays honest on every page.
+Open `/`. *"This helps a developer answer one question before building: given my scenario, what does it take to get this OAuth integration live, and who has to say yes?"* Point to the search box and the three reviewed guides (each card shows who reviewed it and when). Point out the line under the search box: reviewed guides open instantly, and any other application is researched live and labelled AI-generated.
 
 ## 0:30 Gmail personalization (60 s)
 
@@ -26,7 +26,7 @@ Back on Gmail, open **Evidence** under the biggest blocker. Show the label (**So
 
 ## 3:25 The live generation (45 s)
 
-Open the stored result of the real run: `/g/VoHhGNkoiVb7usuAIX_-kw` (Strava, labelled **AI-generated**). *"Live research is off on the public site. This is the saved result of one actual run on 2026-12-09 on a protected deployment of the same code: first progress in 2.4 seconds, saved in about 96 seconds, about eleven cents, 19 official pages retrieved."* Read the honest outcome: **Unknown for testing and for public launch**, with a stated next step. *"The pipeline found the right official statements (new apps start in single-player mode; review is needed beyond ten athletes) but the AI support check rejected them, so the product refused to guess. A person finds those answers in under a minute, so these Unknowns are avoidable. That is the main limit of live generation today."* It is a real run, not a replay and not a fixture.
+Open the stored result of the real run: `/g/VoHhGNkoiVb7usuAIX_-kw` (Strava, labelled **AI-generated**). *"Live research is open to anyone on the public site. This saved result is from an earlier controlled run on 2026-12-09 on a protected deployment of the same code: first progress in 2.4 seconds, saved in about 96 seconds, about eleven cents, 19 official pages retrieved."* Read the honest outcome: **Unknown for testing and for public launch**, with a stated next step. *"The pipeline found the right official statements (new apps start in single-player mode; review is needed beyond ten athletes) but the AI support check rejected them, so the product refused to guess. A person finds those answers in under a minute, so these Unknowns are avoidable. That is the main limit of live generation today."* It is a real run, not a replay and not a fixture.
 
 ## 4:10 Frozen, scenario-specific sharing (30 s)
 
@@ -34,10 +34,10 @@ Open `/g/Glf_T4fOdmm4VFZlAPpiIg?capability=private_repositories&audience=organiz
 
 ## 4:40 Findings and limits (20 s)
 
-*"The README lists what was learned, each finding tied to evidence: testing and public launch are different questions; approvals depend on who is involved; internal installation is not distribution; policy dates matter. Limits, stated plainly: live research is off; many live Unknowns were avoidable; managed OAuth is not assessed; setup observations describe one configuration; the 15-second target was checked by a manual walkthrough, not by user testing."*
+*"The README lists what was learned, each finding tied to evidence: testing and public launch are different questions; approvals depend on who is involved; internal installation is not distribution; policy dates matter. Limits, stated plainly: live results are AI-generated and only partly reliable; many live Unknowns were avoidable; managed OAuth is not assessed; setup observations describe one configuration; the 15-second target was checked by a manual walkthrough, not by user testing."*
 
 ## Before recording
 
 - Use the production URL above; the pages listed are all public and noindex where they are shares.
 - Do not click **Share this guide** during the demonstration: it saves a snapshot row. The two shares above already exist.
-- Do not type an unfamiliar application into the search box: live research is off, and the page will say so.
+- Typing an unfamiliar application into the search box starts a real, paid research run (about a minute and a half, roughly eleven cents) that counts against the daily limits; do it live only if you want to show it.

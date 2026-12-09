@@ -95,7 +95,7 @@ export function llmsTxt(env: Env, entries: ReviewedEntry[]): string {
     "- A reviewed guide was read against its sources by a person on the stated date. Provider policies change, so check the recheck date.",
     "- A setup observation describes one configuration on one date and does not generalise to other accounts or workspaces.",
     "- Managed OAuth assessment is not enabled in the current release; guides show it as not assessed.",
-    "- Guides generated live for other applications are labelled AI-generated, are not indexed and are not listed here.",
+    "- Any other application can be researched live from the search box on the homepage. Those guides are labelled AI-generated, are not reviewed by a person, are not indexed and are not listed here; treat an Unknown in them as not established, not as an answer.",
     "",
   ].join("\n");
 }

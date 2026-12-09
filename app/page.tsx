@@ -45,7 +45,7 @@ export default function Page() {
           <>
             <p className="h-kicker"><Icon name="route" size={16} />OAuth launch intelligence for developers</p>
             <h1 id="hero-h" className="h-title">Know what it takes to <em>launch.</em></h1>
-            <p className="h-lead">Find out what you can test today, what needs approval and what stands between your OAuth integration and production.</p>
+            <p className="h-lead">Find out what you can test today, what needs approval and what stands between your OAuth integration and production. Reviewed guides open instantly; type any other application and it is researched live.</p>
           </>
         )}
       />

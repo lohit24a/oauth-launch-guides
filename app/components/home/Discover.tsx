@@ -90,7 +90,7 @@ export function Discover({ copy, visual, researchEnabled, reviewedQueries, quick
               <div className="h-row">
                 <div className="h-field">
                   <Icon name="search" size={20} />
-                  <input ref={input} id="q" name="q" type="text" value={query} onChange={(e) => { setQuery(e.target.value); if (empty) setEmpty(false); }} maxLength={200} placeholder="Try Gmail, Slack or an application website" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-invalid={empty} aria-describedby={empty ? "q-error q-hint" : "q-hint"} disabled={running} />
+                  <input ref={input} id="q" name="q" type="text" value={query} onChange={(e) => { setQuery(e.target.value); if (empty) setEmpty(false); }} maxLength={200} placeholder="Any application name or its website" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-invalid={empty} aria-describedby={empty ? "q-error q-hint" : "q-hint"} disabled={running} />
                 </div>
                 <button type="submit" className="h-go" disabled={running}>{running ? "Researching…" : <>Get launch guide<Icon name="arrow" size={18} /></>}</button>
               </div>
@@ -101,8 +101,8 @@ export function Discover({ copy, visual, researchEnabled, reviewedQueries, quick
               <span>Reviewed guides:</span>
               {quick.map((q) => <a key={q.href} href={q.href}>{q.name}</a>)}
             </div>
-            <p className="h-honest">Three guides are reviewed by a person. Other applications are researched on request when live research is available.</p>
-            {researchEnabled ? null : <p className="h-notice" role="note"><Icon name="alert" size={16} />Live research for new applications is switched off on this deployment. The reviewed guides open normally.</p>}
+            <p className="h-honest">Three guides are reviewed by a person. Any other application is researched live from its public documentation and labelled AI-generated: it is not reviewed, and what could not be established is shown as Unknown.</p>
+            {researchEnabled ? null : <p className="h-notice" role="note"><Icon name="alert" size={16} />Live research isn&apos;t configured on this deployment, so only the reviewed guides open here.</p>}
           </div>
           <div className="h-hero-visual">{visual}</div>
         </div>

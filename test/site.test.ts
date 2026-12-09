@@ -79,6 +79,9 @@ test("llms.txt states what the product is and is not, lists only the reviewed gu
   assert.match(t, /not an OAuth tutorial/i);
   assert.match(t, /Unknown/);
   assert.match(t, /Managed OAuth assessment is not enabled/);
+  assert.match(t, /researched live from the search box/, "public live research is announced");
+  assert.match(t, /AI-generated, are not reviewed by a person, are not indexed/, "generated guides stay distinguished from reviewed ones");
+  assert.ok(!/switched off|not available/i.test(t), "no statement that live research is unavailable");
   assert.ok(!/\/g\//.test(t), "no share link");
   assert.ok(!/[A-Za-z0-9_-]{22,}/.test(t.replace(/https:\/\/[^\s)]+/g, "")), "no share-id-shaped token outside URLs");
   assert.ok(!/api[_ -]?key|secret|token|\.research|trace/i.test(t.replace(/OAuth tokens?/gi, "")), "nothing internal");
