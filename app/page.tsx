@@ -12,7 +12,7 @@ export default function Page() {
     return r.kind === "guide" ? [{ g, guide: r.guide }] : [];
   });
   return (
-    <>
+    <div className="narrow">
       <h1>Can you launch your OAuth app, and what will block it?</h1>
       <p>Search an application. You get what you can do today, what stands between you and a public launch, who has to approve it, and the evidence behind each line.</p>
       <SearchPanel />
@@ -27,6 +27,6 @@ export default function Page() {
           </li>
         ))}</ul>
       ) : <p className="muted">No guide has been reviewed by a person yet. Guides you generate are labelled AI-generated.</p>}
-    </>
+    </div>
   );
 }
