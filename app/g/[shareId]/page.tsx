@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!isShareId(shareId)) notFound();
   let snapshot;
   try { snapshot = await snapshotStore(process.env).get(shareId); }
-  catch { return <p>The saved guide could not be loaded right now. Nothing has been changed; please try again.</p>; }
+  catch { return <div className="narrow"><p>The saved guide could not be loaded right now. Nothing has been changed; please try again.</p></div>; }
   if (!snapshot) notFound();
   const basePath = `/g/${shareId}`;
   const correction = correctionFor(shareId);

@@ -2,6 +2,7 @@
 // Share the current frozen result. A reviewed guide first saves a frozen copy, so later updates cannot change what was
 // shared; the selected scenario stays in the link.
 import { useState } from "react";
+import { Icon } from "./guide/Icon.tsx";
 
 export function ShareButton({ curatedSlug }: { curatedSlug?: string }) {
   const [message, setMessage] = useState("");
@@ -26,10 +27,10 @@ export function ShareButton({ curatedSlug }: { curatedSlug?: string }) {
   }
 
   return (
-    <div>
-      <button type="button" className="secondary" onClick={() => void share()} disabled={busy}>Share this guide</button>{" "}
-      <span role="status">{message}</span>
-      {url ? <p><label>Share link <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} /></label></p> : null}
+    <div className="g-share">
+      <button type="button" className="secondary g-share-btn" onClick={() => void share()} disabled={busy}><Icon name="link" size={16} />Share this guide</button>
+      <span role="status" className="g-share-msg">{message}</span>
+      {url ? <p className="g-share-url"><label>Share link <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} /></label></p> : null}
     </div>
   );
 }

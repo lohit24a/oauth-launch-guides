@@ -71,7 +71,7 @@ export function verdictSentence(app: string, test: StageFacts, prod: StageFacts,
   return `${lead}${stages}${assumption}${documented ? ` ${documented}` : ""}`;
 }
 
-const SHORT: Record<Verdict, string> = { self_service: "no approval identified", conditional: "possible with conditions", approval_required: "approval required", restricted_access: "restricted access", not_supported: "not supported", unknown: "not established" };
+export const SHORT: Record<Verdict, string> = { self_service: "no approval identified", conditional: "possible with conditions", approval_required: "approval required", restricted_access: "restricted access", not_supported: "not supported", unknown: "not established" };
 
 /** The headline when the answers still decide the outcome: what differs, never an assumed answer. */
 export function dependsSentence(app: string, stages: Array<{ label: string; verdicts: Verdict[] }>): string {
