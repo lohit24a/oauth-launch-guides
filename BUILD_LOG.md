@@ -767,3 +767,11 @@ Run once on the final repository state, before the documentation commits: root t
 Open at the time of writing (user side, Vercel dashboard): the Preview target still on `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and the protected preview deployment `dpl_9b2a8wwUC9KSM91uq4EaEPAQbxjj`. Neither can spend: the database flag is off and the production deployment holds no model key.
 
 Generation stays **disabled**: limits row restored, production without a model key, the preview deployment protected. Release recommendation: Option B (reviewed library, generation off), pending the owner's decision.
+
+## 2026-12-09 - Phase 5B, part 3: final release decision and closure (23:26 IST)
+
+The owner approved **Option B** (reviewed library, public live generation disabled) as the final release configuration, accepted the documented limitations and the reduced scope, and closed all phases; no further research, paid experiment, engineering change or optimization is authorized.
+
+Final read-only verification: the limits row equals the original (disabled, 3 per hour, 8 per day, 2 concurrent, $0.50 reservation, $1.00 daily and total, 300 s); 32 runs, 0 running, 0 unreconciled, recorded spend $1.970743; 24 snapshots; `POST /api/generate` on production answers `generation_disabled` and the homepage shows the switched-off notice; production serves deployment `dpl_ApsyxageAv9mk2EpyQDVf4E39WTF` on `dbd1d4b`; the Production variables are only `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; local `HEAD` equals `origin/main`. The owner reported the Vercel cleanup as complete and then stated that the two remaining items are not required; the platform API at 23:26 still lists the Preview target on the two Supabase variables and the protected preview deployment `dpl_9b2a8wwUC9KSM91uq4EaEPAQbxjj` (it cannot reserve: the database flag is off and production has no model key). They are left as recorded leftovers. The owner's Anthropic key was never revoked or rotated.
+
+Decision record: `sample-checks/release-assessment-2026-12-09.md`. The deployed revision after this closing commit is confirmed in the final handoff, because a commit cannot name its own hash.

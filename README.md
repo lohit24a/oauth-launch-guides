@@ -100,7 +100,7 @@ Historical wrong or misleading guides stay visible with their correction rather 
 
 ## Release status
 
-The recommended release is the **reviewed library with live generation switched off** (a reduced-scope release; the generation capability is kept, documented and was exercised once end to end on a protected preview deployment). Enabling public generation is a separate decision that needs a new cumulative spending limit, because historical use ($1.97 recorded) already exceeds the restored $1.00 limit. The nine-criterion assessment with its evidence is in [`sample-checks/release-assessment-2026-12-09.md`](sample-checks/release-assessment-2026-12-09.md).
+The release (approved by the owner on 2026-12-09) is the **reviewed library with live generation switched off** (a reduced-scope release; the generation capability is kept, documented and was exercised once end to end on a protected preview deployment). Enabling public generation is a separate decision that needs a new cumulative spending limit, because historical use ($1.97 recorded) already exceeds the restored $1.00 limit. The nine-criterion assessment with its evidence is in [`sample-checks/release-assessment-2026-12-09.md`](sample-checks/release-assessment-2026-12-09.md).
 
 ## Known limitations
 
