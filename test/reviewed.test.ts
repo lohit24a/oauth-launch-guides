@@ -236,7 +236,7 @@ test("a condition needing the provider's approval is the named blocker, and a sh
 test("with Composio switched off the managed section says Not assessed, even when a scope is already identified", () => {
   const scope = gateClaim("scope_mapping", "any", { capabilityId: "send", scopes: ["mail.send"] }, { text: "Scope mail.send: Send mail.", evidence: quoted("mail.send sends mail") });
   const summary = managedSummary(build([credential(), testAccess(), scope], { capability: "send" }));
-  assert.match(summary.headline, /^Not assessed\. Composio data is switched off/);
+  assert.match(summary.headline, /^Not assessed\. Managed OAuth assessment is not enabled in the current release\./);
 });
 
 test("the named blocker lists only the answers it depends on", () => {

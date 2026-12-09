@@ -164,8 +164,8 @@ test("an invented source id, a mismatched quote and an unsupported number never 
 
 test("Gmail human record: Tested, narrowly scoped, user-confirmed and screenshot-described stay distinct; production is not inferred", async () => {
   const human = loadHumanObservations(path.join("experiments", "phase1", "human-observations"));
-  assert.equal(human.length, 1);
-  assert.equal(human[0]!.id, "H-gmail-001");
+  assert.deepEqual(human.map((h) => h.id).sort(), ["H-github-001", "H-gmail-001", "H-slack-001"]);
+  // both records are loaded, but only the Gmail one may attach to a Gmail ledger (exact identity keys): the count of 8 below proves it
   const gmail = packetWithFindings({ identity: { canonicalName: "Gmail", provider: "Google", officialHosts: ["mail.google.com"] } });
   const llm = ledgerModel({ claims: [] });
   const l = await buildLedger(gmail, { llm, evaluationDate: D, human });

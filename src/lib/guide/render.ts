@@ -28,23 +28,28 @@ export function launchLabel(audience?: string): string {
 interface Fact { text: string; claimIds: string[] }
 interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }>; blockers?: Fact[] }
 /** Known facts are stated even when the rest of that stage is not established. */
-const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string) => {
+const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string, live = false) => {
   if (f.verdict === "conditional" && f.conditional?.length) {
     // the open condition leads: it is what decides whether anything more is needed
     const conditions = f.conditional.slice(0, 2).map((c) => `If ${c.trigger}: ${sentence(c.text)}`).join(" ");
     return `${subject} is possible${f.prerequisites?.length ? " once the documented prerequisites are met" : ""}. ${conditions}`;
   }
   if (f.verdict !== "unknown") return templates[f.verdict];
-  if (f.approvals.length) return `${subject} requires approval; its other requirements are not yet established.`;
+  // live guides: a validated conditional requirement is established information even when the route's verdict is not (reviewed guides keep their approved sentences)
+  const known = live ? (f.conditional ?? []).filter((c) => c.trigger).slice(0, 2).map((c) => ` If ${c.trigger}: ${sentence(c.text)}`).join("") : "";
+  if (f.approvals.length) return `${subject} requires approval; its other requirements are not yet established.${known}`;
   // an established restriction or unavailability is stated even when something higher could not be verified
   const limit = (f.blockers ?? [])[0];
-  if (limit) return `${subject} is limited: ${sentence(limit.text)} Its other requirements are not yet established.`;
-  if (f.credential) return subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : `Whether review or other limits apply to ${lower(subject)} is not yet confirmed.`;
-  return templates.unknown;
+  if (limit) return `${subject} is limited: ${sentence(limit.text)} Its other requirements are not yet established.${known}`;
+  if (f.credential) return (subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : `Whether review or other limits apply to ${lower(subject)} is not yet confirmed.`) + known;
+  return templates.unknown + known;
 };
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 
-export function verdictSentence(app: string, test: StageFacts, prod: StageFacts, capability?: string, audience?: string): string {
+export function verdictSentence(app: string, test: StageFacts, prodIn: StageFacts, capability?: string, audience?: string, live = false): string {
+  // a live condition already stated for an Unknown testing stage is not repeated for the launch
+  const stated = new Set(live && test.verdict === "unknown" ? (test.conditional ?? []).slice(0, 2).map((c) => c.claimIds.join()) : []);
+  const prod: StageFacts = stated.size ? { ...prodIn, conditional: (prodIn.conditional ?? []).filter((c) => !stated.has(c.claimIds.join())) } : prodIn;
   const lead = capability ? `${app} (${capability.replace(/_/g, " ")}): ` : `${app}: `;
   // exemptions are quoted as documented; "no approval needed" only when a source says so without limitation
   const facts = new Map([...(test.exemptions ?? []), ...(prod.exemptions ?? [])].map((e) => [e.claimIds.join(), e.text]));
@@ -61,10 +66,10 @@ export function verdictSentence(app: string, test: StageFacts, prod: StageFacts,
   const repeats = prod.verdict === "conditional" && rest.length < (prod.conditional?.length ?? 0);
   const launch = repeats
     ? `${label} is possible${prod.prerequisites?.length ? " once the documented prerequisites are met" : ""}; the condition above applies too.${rest.slice(0, 2).map((c) => ` If ${c.trigger}: ${sentence(c.text)}`).join("")}`
-    : stageSentence(production(label), prod, label);
+    : stageSentence(production(label), prod, label, live);
   const stages = both
     ? stageSentence(TEST, test, `Testing and ${lower(label)}`).replace(" is possible", " are possible")
-    : `${stageSentence(TEST, test, "Testing")} ${launch}`;
+    : `${stageSentence(TEST, test, "Testing", live)} ${launch}`;
   // a condition lying beside a Self-service route is stated once, after the verdicts
   const beside = new Map([test, prod].filter((f) => f.verdict === "self_service").flatMap((f) => f.conditional ?? []).map((c) => [c.claimIds.join(), ` If ${c.trigger}: ${sentence(c.text)}`]));
   const assumption = beside.size ? ` That assumes the following does not apply to your app.${[...beside.values()].join("")}` : "";

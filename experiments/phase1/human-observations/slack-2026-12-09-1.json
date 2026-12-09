@@ -1,0 +1,208 @@
+{
+  "id": "H-slack-001",
+  "provider": "slack",
+  "recordedBy": "human",
+  "account": "dedicated Slack test workspace (workspace name, app name, app ID, client ID, tokens and secrets withheld; no email address recorded)",
+  "identityKeys": ["slack"],
+  "attemptDate": "2026-12-09",
+  "attemptStartIst": "unknown",
+  "attemptEndIst": "unknown",
+  "activeMinutes": "unknown",
+  "providerWaitMinutes": "unknown",
+  "steps": [
+    {
+      "step": "Open Create New App and choose Pick features, then complete the four-step creation wizard (app name and workspace, scopes, events, review)",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Review and Create and Install screen showing one configured capability and zero event subscriptions.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "The interface stated that the development workspace cannot be changed later and that leaving the workspace results in losing access to the app.",
+      "evidenceRef": "user report of 2026-12-09; screenshots held by the user (some showed a verification token and identifiers), not supplied to or retained by the agent"
+    },
+    {
+      "step": "Select minimal permissions and events: bot scope chat:write, no user scopes, no bot events, no workspace events",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "",
+      "evidenceRef": "user report of 2026-12-09; screenshots not supplied to or retained by the agent"
+    },
+    {
+      "step": "Create and Install the app into the dedicated test workspace and click Allow on the consent screen",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Slack confirmed: Your app was created and installed to the selected workspace.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "No separate administrator approval, provider review, payment requirement or OAuth redirect URL was encountered, and no application code, CLI installation or hosted callback was needed.",
+      "evidenceRef": "user report of 2026-12-09; screenshots not supplied to or retained by the agent"
+    },
+    {
+      "step": "Inspect what Slack displayed after installation (credentials and developer tools) and the Basic Information page",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Inspection only; no credential was intentionally copied or used to make an API request.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "",
+      "evidenceRef": "user report of 2026-12-09; screenshots not supplied to or retained by the agent"
+    },
+    {
+      "step": "Open Manage Distribution read-only and view the Marketplace submission navigation",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Public distribution requirements listed; the Activate Public Distribution button was disabled; public distribution was not activated and no Marketplace terms were accepted.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "",
+      "evidenceRef": "user report of 2026-12-09; screenshots not supplied to or retained by the agent"
+    },
+    {
+      "step": "API requests with credentials and message sending",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not attempted in this session.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Custom OAuth callback and token exchange",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not implemented or tested in this session.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Installation in another workspace, public distribution activation and Marketplace submission or approval",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not attempted in this session.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Delete the temporary Slack app",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "The temporary application was deleted; the user confirmed this after the attempt.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "",
+      "evidenceRef": "user report after the attempt; no artifact retained in the repository"
+    }
+  ],
+  "findings": [
+    {
+      "id": "HF-1",
+      "statement": "Create New App offered five creation options (AI agent template, Starter app template, Paste a manifest, Pick features, Coding-agent-assisted setup); Pick features led to a four-step wizard: app name and workspace, scopes, events, and Review and Create and Install.",
+      "support": "user_confirmed",
+      "scope": "observed_creation: the Slack developer portal interface on 2026-12-09, one session in one dedicated test workspace",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-2",
+      "statement": "The wizard stated that the development workspace cannot be changed later and that leaving the workspace results in losing access to the app; bot and user scopes were presented separately, and the event step stated that Slack adds the scopes required by selected event subscriptions.",
+      "support": "user_confirmed",
+      "scope": "observed_creation: interface wording on 2026-12-09; no event subscription was selected",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-3",
+      "statement": "With bot scope chat:write, no user scopes and no event subscriptions, Create and Install showed a consent screen naming the selected test workspace and the actions the app could perform; after Allow, Slack confirmed that the app was created and installed to the selected workspace.",
+      "support": "user_confirmed",
+      "scope": "observed_installation: one app in the dedicated test workspace on 2026-12-09, installed by the person who created it; not another workspace",
+      "generalizesTo": "none",
+      "field": "testing",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-4",
+      "statement": "In that installation no separate administrator approval, provider review or payment requirement was encountered, no OAuth redirect URL was configured or required, and no application code, CLI installation or externally hosted callback was needed. This does not show that administrator approval is never required in other workspaces.",
+      "support": "user_confirmed",
+      "scope": "observed_installation: the dedicated test workspace on 2026-12-09 only; not other workspaces or workspace policies",
+      "generalizesTo": "none",
+      "field": "testing",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-5",
+      "statement": "After installation Slack displayed a bot token, an app-level token with scope connections:write (distinct from the selected bot scope chat:write), an agent setup prompt, Slack CLI setup instructions, Node.js and Python project templates, a download of app files, and documentation and app settings links. No credential was intentionally copied or used.",
+      "support": "user_confirmed",
+      "scope": "observed_installation: what the interface displayed after one installation on 2026-12-09; no API request was made",
+      "generalizesTo": "none",
+      "field": "authentication",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-6",
+      "statement": "The Basic Information page showed an app ID, client ID, client secret, signing secret, verification token and app-level token settings; the interface stated that an app can have at most 10 app-level tokens at one time (an interface statement, not tested), and app-level token rotation was an opt-in option that was disabled.",
+      "support": "user_confirmed",
+      "scope": "observed_configuration: the Basic Information page of one app on 2026-12-09; the 10-token limit was not tested",
+      "generalizesTo": "none",
+      "field": "authentication",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-7",
+      "statement": "The app list showed app type Modern and distribution status Not distributed. Manage Distribution listed Enable Features & Functionality (satisfied: Bots and Permissions configured), Add OAuth Redirect URLs (pending), Remove Hard Coded Information (confirmation pending) and Use HTTPS For Your Features (satisfied); the Activate Public Distribution button was disabled.",
+      "support": "user_confirmed",
+      "scope": "observed_distribution_requirements: the Manage Distribution page of one app on 2026-12-09, read-only; public distribution was not activated",
+      "generalizesTo": "none",
+      "field": "production",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-8",
+      "statement": "Slack stated that at least one redirect URL is required to activate the Slack button or shareable URL, described redirect URLs as how other workspaces authorize the app, and asked developers to remove hardcoded OAuth tokens and webhook URLs before public distribution.",
+      "support": "user_confirmed",
+      "scope": "observed_distribution_requirements: interface wording on 2026-12-09; not tested by attempting activation",
+      "generalizesTo": "none",
+      "field": "production",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-9",
+      "statement": "The Marketplace submission navigation showed App listing, Review scopes, Security and compliance, Testing information and Automated checks. No additional Marketplace terms were accepted and nothing was submitted, so submission requirements were not tested beyond this visible navigation.",
+      "support": "user_confirmed",
+      "scope": "observed_distribution_requirements: visible navigation of one app on 2026-12-09, read-only",
+      "generalizesTo": "none",
+      "field": "production",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-10",
+      "statement": "The attempt stopped after internal workspace installation and read-only inspection of public distribution requirements. API requests with credentials, message sending, a custom OAuth callback and token exchange, installation in another workspace, public distribution and Marketplace approval were not attempted. Installation is not production eligibility or an independently implemented OAuth integration.",
+      "support": "user_confirmed",
+      "scope": "observed_stopping_point: this experiment only",
+      "generalizesTo": "none",
+      "field": "human_handover",
+      "topic": "human_step"
+    }
+  ],
+  "approvalGatesSeen": [],
+  "redactionChecked": true,
+  "provenance": "Written from the user's report of 2026-12-09 of a manual Slack app creation and installation in a dedicated test workspace. Every finding is user_confirmed: the user's screenshots (some of which showed a verification token and application identifiers) were not supplied to the agent and are not retained in this repository, so no finding is screenshot_described. Nothing was measured: active time and provider waiting time are unknown, and the attempt start and end times were not given. No credential, application identifier, workspace identifier or account identifier is recorded. GitHub is recorded separately."
+}

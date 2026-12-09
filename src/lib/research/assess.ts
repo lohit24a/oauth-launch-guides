@@ -129,7 +129,7 @@ export function baseFields(identity: Identity, composio: ComposioLookup, officia
   };
   let mo: FieldAssessment;
   const disclaimer = "This is not evidence that no managed route exists or that OAuth is unsupported; managed scope availability is never treated as provider approval.";
-  if (composio.status === "disabled") mo = unresolved("managed_oauth", "composio_disabled", `Composio metadata is disabled by default because its reuse rights are unresolved, so action/trigger coverage, limits and token custody were not checked. ${disclaimer}`, false);
+  if (composio.status === "disabled") mo = unresolved("managed_oauth", "composio_disabled", `Managed OAuth assessment is not enabled in the current release (Composio metadata is disabled), so action/trigger coverage, limits and token custody were not checked. ${disclaimer}`, false);
   else if (composio.status === "skipped") mo = unresolved("managed_oauth", `composio_skipped:${composio.reason}`, `Composio lookup was skipped (${composio.reason}). ${disclaimer}`, false);
   else if (composio.status === "failed") mo = unresolved("managed_oauth", `composio_failed:${composio.reason}`, `Composio lookup failed (${composio.reason}). ${disclaimer}`, true);
   else if (composio.found === false) mo = unresolved("managed_oauth", "composio_toolkit_not_found", `The application is not in the Composio catalog on this date; that is not evidence of no OAuth. ${disclaimer}`, true);

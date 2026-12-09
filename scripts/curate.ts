@@ -28,8 +28,8 @@ import { FIELD_IDS, FIELD_SPECS, ResearchPacketSchema, type ProbeObservation, ty
 import { classifySource } from "../src/lib/sources/classify.ts";
 import { SourceStore, type SourceRecord } from "../src/lib/sources/store.ts";
 
-const SPEND_CAP_USD = 0.1;
-const SPEND_CAP_CALLS = 33; // cumulative across runs; raise only with the user's approval
+const SPEND_CAP_USD = 0.11; // cumulative across runs; raised from 0.10 with the user's approval (2026-12-09)
+const SPEND_CAP_CALLS = 34; // cumulative across runs; raised from 33 with the user's approval (2026-12-09); raise only with the user's approval
 
 const SpecSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,60}$/),
@@ -218,7 +218,7 @@ function writeSheet(l: Ledger) {
     l.observationRefs.filter((o) => o.recordedBy === "code").map((o) => `- Agent GET ${o.target}: ${o.status} at ${o.atIst}. ${o.outcome}`).join("\n"),
     l.observationRefs.filter((o) => o.recordedBy === "human").map((o) => `- Human record ${o.id} (${o.atIst}): ${o.statements?.map((s) => s.text).join(" ")}`).join("\n") || "- No human setup record yet.",
     "## 8. Not established", l.fields.flatMap((f) => f.components.filter((c) => c.status === "missing").map((c) => `- ${f.title}: ${c.label}`)).join("\n"),
-    "- Managed OAuth: not assessed (Composio is disabled until permitted use is clarified).",
+    "- Managed OAuth: not assessed (managed OAuth assessment is not enabled in the current release).",
   ].filter(Boolean).join("\n\n");
   fs.writeFileSync(sheetFile, `${md}\n`);
   console.log(`review sheet: ${sheetFile}\napproval hash: ${hash}`);

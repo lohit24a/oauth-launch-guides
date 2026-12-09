@@ -1,5 +1,5 @@
 // Permitted-metadata Composio lookup. DISABLED BY DEFAULT: Composio's terms restrict derivative use and data
-// gathering, so metadata reuse rights are unresolved. When enabled it makes ONE read-only GET and returns only a few
+// gathering, and no permission to reuse its metadata has been obtained. When enabled it makes ONE read-only GET and returns only a few
 // derived facts; raw responses are never returned, stored or republished. Never fatal; absence is not evidence.
 import { SERVICE_ROUTES, SERVICE_RULES, type LaneRules, type ServiceRoute } from "../net/policy.ts";
 import type { RunGovernor } from "../net/governor.ts";

@@ -92,7 +92,7 @@ export function managedSummary(g: Guide): { headline: string; checks: Array<{ qu
   // a scope identified from provider documentation says nothing about the managed app: without a lookup it is unassessed
   const notChecked = disabled || g.managed.properties.every((p) => p.state === "not_checked");
   const headline = notChecked
-    ? `Not assessed. ${disabled ? "Composio data is switched off until its permitted use is clarified." : "The Composio lookup did not run."} This says nothing about whether it would work.`
+    ? `Not assessed. ${disabled ? "Managed OAuth assessment is not enabled in the current release." : "The Composio lookup did not run."} This says nothing about whether it would work.`
     : g.managed.verdict === "not_supported" ? "Evidence indicates the managed route does not cover this application." : "Not established: managed coverage could not be confirmed.";
   const answer = (c: Guide["managed"]["checks"][number]) => {
     if (c.state === "not_checked") return "Not assessed";

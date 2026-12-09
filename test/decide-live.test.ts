@@ -119,3 +119,80 @@ test("a validated restriction whose condition is unanswered is shown as establis
   assert.doesNotMatch(prod.nextAction.text, /Not verified/);
   assert.match(prod.nextAction.text, /depends on your case: "Spotify only accepts quota extension applications from organizations, not individuals\."/i);
 });
+
+// ---- Phase 5A: honest explanations for a live Unknown (verdict logic is unchanged) ----
+const pageRef = (id: string, url: string) => ({ id, url, class: "official" as const, retrievedAt: "2026-12-08T10:00:00.000Z", sha256: id });
+const MISMATCH = ["semantic:text_partial", "semantic:structure_partial", "semantic:applicability_mismatch"];
+
+test("a rejected claim the check judged not applicable still blocks; the Unknown says so neutrally and points to another official page (Dropbox testing)", () => {
+  const refs = [pageRef(SRC.official, "https://acme.test/developers/legacy-alpha"), pageRef(SRC.other, "https://acme.test/docs/oauth")];
+  const redirect = rejected({ gate: { kind: "prerequisite", route: "any", requirement: "registered_redirect_uri" }, reasons: MISMATCH, text: "The redirect_uri must exactly match a registered URI.", sourceIds: [SRC.official] });
+  const g = live(base(), [redirect], { sourceRefs: refs });
+  assert.deepEqual(v(g), ["unknown", "unknown"], "no exclusion: a rejection never stops blocking");
+  const next = g.routes[0]!.nextAction.text;
+  assert.match(next, /This evidence could not be established as applicable to your selected route, so it is not used\. Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+  assert.doesNotMatch(next, /product|version|Not verified|legacy-alpha/i, "it claims nothing about why, and never sends the reader to the rejected page");
+  // when no other official page exists, no page is named
+  const only = live(base(), [redirect], { sourceRefs: [pageRef(SRC.official, "https://acme.test/developers/legacy-alpha")], identity: { status: "resolved", canonicalName: "Acme", provider: "Acme Inc", entityKey: "acme.test", officialHosts: ["acme.test"], candidates: [] } });
+  assert.match(only.routes[0]!.nextAction.text, /not used\. Ask Acme Inc\./);
+  assert.doesNotMatch(only.routes[0]!.nextAction.text, /legacy-alpha|Check /);
+});
+
+test("other rejections keep their wording and their own page", () => {
+  const refs = [pageRef(SRC.official, "https://acme.test/docs/oauth")];
+  for (const reasons of [["semantic:text_partial"], ["semantic:applicability_unclear"]]) {
+    const g = live(base(), [rejected({ gate: { kind: "prerequisite", route: "any", requirement: "redirect_url" }, reasons, text: "A redirect URL must be configured.", sourceIds: [SRC.official] })], { sourceRefs: refs });
+    assert.deepEqual(v(g), ["unknown", "unknown"]);
+    assert.match(g.routes[0]!.nextAction.text, /Not verified: "A redirect URL must be configured\." Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+  }
+});
+
+test("the registration sentence, not a test-access sentence, leads the next action in a live guide; curated text is unchanged", () => {
+  const testRoute = gateClaim("route_available", "own_test", { mechanism: "oauth_app" }, { field: "testing", component: "test_access", text: "A new app gets development status and can only be connected to its owner's account.", evidence: at("A new app starts in development status, connected to its owner's account.") });
+  const claims = [testRoute, credential(), openUse()];
+  const g = live(claims);
+  assert.equal(g.routes[0]!.verdict, "self_service");
+  assert.match(g.routes[0]!.nextAction.text, /^Register your app: Create an app in the console\./);
+  assert.equal(g.routes[0]!.credential?.text, "Create an app in the console.");
+  const curated = buildGuide(mkLedger(claims), {}, D, { mode: "curated" });
+  assert.equal(curated.kind, "guide");
+  if (curated.kind === "guide") assert.match(curated.guide.routes[0]!.nextAction.text, /^Register your app: A new app gets development status/, "approved reviewed-guide behaviour is untouched");
+});
+
+const fifty = () => gateClaim("mandatory_approval", "own_production", { requirement: "production_status", trigger: "app links 50 users", approver: "provider" }, { field: "production", component: "mandatory_approval", text: "Once an app links 50 users, you have two weeks to apply for production approval, or linking is frozen.", evidence: at("Once an app links 50 users you have two weeks to apply for production approval.") });
+
+test("an Unknown with an established conditional approval names its owner, trigger and window, and stays Unknown (Dropbox production)", () => {
+  const g = live([credential(), testAccess(), fifty()]);
+  const prod = g.routes[1]!;
+  assert.equal(prod.verdict, "unknown");
+  assert.equal(prod.approvals.length, 0, "a model-proposed trigger is still not enforced");
+  assert.match(g.verdict.sentence, /If app links 50 users: Once an app links 50 users, you have two weeks to apply for production approval, or linking is frozen\./);
+  assert.match(g.verdict.biggestBlocker!.text, /^If app links 50 users: Once an app links 50 users/);
+  assert.match(prod.nextAction.text, /Established, but whether it applies depends on your case: "Once an app links 50 users, you have two weeks/, "the established window stays in the next action");
+});
+
+test("a higher-ranked unresolved gap is not displaced by the known conditional approval", () => {
+  const restriction = rejected({ gate: { kind: "restricted_access", route: "own_production" }, text: "Only partners may launch.", sourceIds: [SRC.official] });
+  const g = live([credential(), testAccess(), fifty()], [restriction]);
+  assert.equal(g.routes[1]!.verdict, "unknown");
+  assert.doesNotMatch(g.verdict.biggestBlocker!.text, /^If app links 50 users/);
+  assert.match(g.verdict.biggestBlocker!.text, /^Not established/);
+});
+
+test("an unvalidated trigger claim is never shown as established; an unconditional approval stays Approval required", () => {
+  const weak = { ...fifty(), validation: { layers: { schema: "pass", source: "pass", quote_numeric: "pass", observation: "n/a", semantic: "not_run" }, outcome: "unvalidated", reasons: ["semantic_not_covered"] } } as Claim;
+  const g = live([credential(), testAccess(), weak]);
+  assert.doesNotMatch(g.verdict.sentence, /If app links 50 users/);
+  const plain = live([credential(), testAccess(), gateClaim("mandatory_approval", "own_production", { approver: "provider" }, { field: "production", text: "A review by the provider is required before launch.", evidence: at("The provider reviews every app before it can launch.") })]);
+  assert.equal(plain.routes[1]!.verdict, "approval_required");
+  assert.match(plain.verdict.sentence, /Public launch requires approval\./);
+});
+
+test("the conditional line is live-only: a reviewed (curated) guide's sentences are byte-identical to before", () => {
+  const r = buildGuide(mkLedger([credential(), testAccess(), fifty()]), {}, D, { mode: "curated", reviewed: true });
+  assert.equal(r.kind, "guide");
+  if (r.kind === "guide") {
+    assert.doesNotMatch(r.guide.verdict.sentence, /If app links 50 users/);
+    assert.match(r.guide.verdict.sentence, /Whether review or other limits apply to public launch is not yet confirmed\./);
+  }
+});

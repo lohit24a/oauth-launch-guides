@@ -53,9 +53,15 @@ function accessStatements(claims: Claim[], route: "own_test" | "own_production",
 }
 
 /** The retrieved official page a person should open first: authorization docs, then developer docs, then the homepage. */
+/** The retrieved official page to open first, never one of `exclude` (pages whose evidence the check refused to apply); undefined when none is left. */
+function officialPage(ledger: Ledger, exclude: string[] = []): string | undefined {
+  const out = new Set(exclude);
+  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://") && !out.has(r.url)).map((r) => r.url);
+  const home = ledger.identity.homepageUrl && !out.has(ledger.identity.homepageUrl) ? ledger.identity.homepageUrl : undefined;
+  return official.find((u) => /oauth|authori[sz]|authenticat/i.test(u)) ?? official.find((u) => /developer|\/docs|\/api(?:\/|$)/i.test(u)) ?? home;
+}
 function bestOfficialPage(ledger: Ledger): string {
-  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://")).map((r) => r.url);
-  return official.find((u) => /oauth|authori[sz]|authenticat/i.test(u)) ?? official.find((u) => /developer|\/docs|\/api(?:\/|$)/i.test(u)) ?? ledger.identity.homepageUrl ?? "see the identity section";
+  return officialPage(ledger) ?? "see the identity section";
 }
 
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
@@ -123,13 +129,19 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   const top = [...(parts.material ?? [])].sort((a, b) => b.rank - a.rank)[0];
   let open: string | undefined;
   let where: string | undefined;
-  if (top?.rejected) { open = `Not verified: "${sentence(clip(top.rejected.text))}"`; where = pageOf(top.rejected.sourceIds); }
+  // The check judged the evidence not applicable (another product, a wrong route or an unsupported condition: the record cannot say which),
+  // so the claim keeps blocking but is not presented as evidence, and the reader is never sent to the page it came from.
+  const notApplicable = !!top?.rejected && top.rejected.reasons.includes("semantic:applicability_mismatch");
+  if (top?.rejected && notApplicable) {
+    open = "This evidence could not be established as applicable to your selected route, so it is not used.";
+    where = officialPage(ledger, (top.rejected.sourceIds ?? []).flatMap((id) => ledger.sourceRefs.find((r) => r.id === id)?.url ?? []));
+  } else if (top?.rejected) { open = `Not verified: "${sentence(clip(top.rejected.text))}"`; where = pageOf(top.rejected.sourceIds); }
   // a validated statement whose condition is unanswered is established; only whether it applies is open
   else if (top?.claim) { open = top.claim.validation.outcome === "validated" ? `Established, but whether it applies depends on your case: "${sentence(clip(top.claim.text))}"` : `Not verified: "${sentence(clip(top.claim.text))}"`; where = pageOf(top.claim.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : []))); }
   else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";
   else if (parts.reasons.some((r) => r.startsWith("coverage_missing:"))) open = "The permissions this capability needs were not established.";
   else if (!parts.hasAccess) { open = route === "own_test" ? "No page read says whether you can test your own app before any review." : "No page read says whether you may offer your app to other people."; where = terms; }
-  if (open) steps.push(`${open} Check ${where ?? bestOfficialPage(ledger)} or ask ${provider}.`);
+  if (open) steps.push(notApplicable ? (where ? `${open} Check ${where} or ask ${provider}.` : `${open} Ask ${provider}.`) : `${open} Check ${where ?? bestOfficialPage(ledger)} or ask ${provider}.`);
   return { text: steps.join(" "), claimIds: [...new Set(ids)] };
 }
 
@@ -266,6 +278,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   const conditional = [...uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind)), ...openRequired, ...asideRequired];
   const prereqs = of("prerequisite", "paid_tier");
   const credential = of("route_available").filter(appRoute);
+  // live guides: how to register is the registration claim, not a test-access sentence that happens to be listed first
+  if (live) credential.sort((a, b) => Number(b.component === "registration_path") - Number(a.component === "registration_path"));
   const exemptions = active.filter((c) => c.gate!.kind === "no_approval_required"); // an exemption cannot be "optional"
   const access = accessStatements(claims, route, s, live);
   const hasAvail = credential.length > 0;
@@ -315,6 +329,12 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access].map((c) => c.id))],
   };
   return { result, active, blockers, unresolved, material: shown };
+}
+
+/** True when a material unresolved gap on this route ranks above every conditional requirement it states (an unverified restriction must not be displaced by a known conditional approval). */
+export function conditionOutranked(e: RouteEval, claims: Claim[]): boolean {
+  const top = Math.max(0, ...e.result.conditional.map((r) => rank(claims.find((c) => c.id === r.claimIds[0])?.gate?.kind)));
+  return (e.material ?? e.unresolved).some((u) => u.rank > top);
 }
 
 // ---- managed OAuth suitability (six internal properties verbatim; three customer checks) ----

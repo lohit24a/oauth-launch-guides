@@ -4,7 +4,7 @@ import { classifyPolicy } from "../evidence/policy.ts";
 import type { Claim, Ledger, Rejected } from "../evidence/ledger.ts";
 import { AUDIENCES, DATA_MODES } from "../evidence/ledger.ts";
 import { capabilityOptions, matchWhen, parseScenario, type Scenario } from "./scenario.ts";
-import { evalManaged, evalOwnRoute, managedRouteResult, timelineFor, unresolvedGaps, type RouteEval } from "./decide.ts";
+import { conditionOutranked, evalManaged, evalOwnRoute, managedRouteResult, timelineFor, unresolvedGaps, type RouteEval } from "./decide.ts";
 import { dependsSentence, humanizeReason, launchLabel, routeLabel, verdictSentence } from "./render.ts";
 import { VERDICT_NAMES, type ByAnswer, type Guide, type GuideResult, type RangeOut, type Ref, type Verdict } from "./types.ts";
 
@@ -174,7 +174,9 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   }
   // an open condition that needs someone's approval outranks "something could not be checked"
   const condition = [core.prod, core.test].find((e) => e.result.verdict === "conditional" && e.result.conditional.length)
-    ?? [core.prod, core.test].find((e) => e.result.verdict === "self_service" && e.result.conditional.length);
+    ?? [core.prod, core.test].find((e) => e.result.verdict === "self_service" && e.result.conditional.length)
+    // live guides: an Unknown route that still states a validated conditional requirement says so, unless a higher-ranked gap is open
+    ?? (mode === "live" ? [core.prod, core.test].find((e) => e.result.verdict === "unknown" && e.result.conditional.length && !conditionOutranked(e, claims)) : undefined);
   if (!blockers[0] && condition) { const c = heaviest(condition.result.conditional)!; biggest = { text: `If ${c.trigger}: ${c.text}`, claimIds: c.claimIds }; }
   const lead = [core.test, core.prod].find((e) => viable.has(e.result.verdict)) ?? core.prod;
   const questions = questionsFor(ledger, claims, rejected, s, mode);
@@ -197,7 +199,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
     scenario: s, assumptions,
     verdict: depends
       ? { sentence: dependsSentence(id.canonicalName, [{ label: "Testing", verdicts: depends.verdicts("test_ready") ?? [core.test.result.verdict] }, { label: launchLabel(s.audience), verdicts: depends.verdicts("production_ready") ?? [core.prod.result.verdict] }]), biggestBlocker: depends.blocker ?? biggest, nextAction: depends.nextAction }
-      : { sentence: verdictSentence(id.canonicalName, core.test.result, core.prod.result, s.capability, s.audience), biggestBlocker: biggest, nextAction: lead.result.nextAction },
+      : { sentence: verdictSentence(id.canonicalName, core.test.result, core.prod.result, s.capability, s.audience, mode === "live"), biggestBlocker: biggest, nextAction: lead.result.nextAction },
     ...(depends ? { byAnswer: depends.stages } : {}),
     routes, timelines: core.timelines, managed: core.managed.managed,
     capabilities: { ...(s.capability ? { selected: s.capability } : {}), options: caps.map((o) => ({ id: o.id, scopes: o.scopes, claimIds: o.claimIds })) },

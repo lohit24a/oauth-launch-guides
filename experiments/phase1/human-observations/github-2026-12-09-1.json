@@ -1,0 +1,139 @@
+{
+  "id": "H-github-001",
+  "provider": "github-oauth-apps",
+  "recordedBy": "human",
+  "account": "personal GitHub test account (account identifier and client ID withheld; no secret, token or email recorded)",
+  "identityKeys": ["github oauth apps"],
+  "attemptDate": "2026-12-09",
+  "attemptStartIst": "unknown",
+  "attemptEndIst": "unknown",
+  "activeMinutes": "unknown",
+  "providerWaitMinutes": "unknown",
+  "steps": [
+    {
+      "step": "Register a temporary OAuth App from the OAuth Apps settings of a personal account",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Successful registration; the application was created and a client ID was generated automatically.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "No additional verification, provider approval or payment was required; no warnings or restrictions were encountered.",
+      "evidenceRef": "user report of 2026-12-09; four screenshots held by the user, not supplied to or inspected by the agent"
+    },
+    {
+      "step": "Inspect the registered application's configuration and optional features",
+      "outcome": "completed",
+      "support": "user_confirmed",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "Configuration inspection of the registered application; nothing further was done.",
+      "providerWait": "",
+      "humanNextAction": "",
+      "surprises": "",
+      "evidenceRef": "user report of 2026-12-09; four screenshots held by the user, not supplied to or inspected by the agent"
+    },
+    {
+      "step": "Organisation context (organisation-owned app and third-party access restrictions)",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not attempted in this session.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Client secret generation, user authorization, token exchange and API access",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not attempted by design: no secret was generated and no OAuth access was granted.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Marketplace listing and production eligibility",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Not attempted in this session.",
+      "surprises": "",
+      "evidenceRef": "none"
+    },
+    {
+      "step": "Delete the temporary OAuth App",
+      "outcome": "not-attempted",
+      "support": "none",
+      "activeMinutes": "unknown",
+      "stoppingPoint": "",
+      "providerWait": "",
+      "humanNextAction": "Deletion of the temporary application was pending when this record was written.",
+      "surprises": "",
+      "evidenceRef": "user report of 2026-12-09"
+    }
+  ],
+  "findings": [
+    {
+      "id": "HF-1",
+      "statement": "A personal GitHub account registered a temporary OAuth App; no additional verification, provider approval or payment was required during registration.",
+      "support": "user_confirmed",
+      "scope": "observed_registration: one OAuth App on a personal account, 2026-12-09; not organisation-owned; no secret generated; no authorization performed",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-2",
+      "statement": "The registration form marked the application name and homepage URL as required and the description as optional, and accepted an example.com homepage and redirect URI.",
+      "support": "user_confirmed",
+      "scope": "observed_registration: one OAuth App on a personal account, 2026-12-09",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-3",
+      "statement": "The registration interface stated that up to 10 redirect URIs are supported; wildcard redirect matching and Device Flow were available and disabled by default.",
+      "support": "user_confirmed",
+      "scope": "observed_registration: interface wording on 2026-12-09",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-4",
+      "statement": "Expire user access tokens was enabled by default; the Optional features page stated that access tokens expire after 8 hours and a refresh token is provided, and an opt-out option was available on the observation date.",
+      "support": "user_confirmed",
+      "scope": "observed_configuration: interface wording and defaults of one new OAuth App on 2026-12-09; no token was issued or exchanged",
+      "generalizesTo": "none",
+      "field": "authentication",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-5",
+      "statement": "A client ID was generated automatically; client secret generation, ownership transfer, user-token revocation and Marketplace listing were offered as separate options, and the registered application showed zero users.",
+      "support": "user_confirmed",
+      "scope": "observed_configuration: the registered application's settings page on 2026-12-09",
+      "generalizesTo": "none",
+      "field": "registration",
+      "topic": "human_step"
+    },
+    {
+      "id": "HF-6",
+      "statement": "No additional warnings or restrictions were encountered; the attempt stopped after registration and configuration inspection, and client secret generation, user authorization, token exchange, API access, organisation approval, Marketplace listing and production eligibility were not tested.",
+      "support": "user_confirmed",
+      "scope": "observed_stopping_point: this registration experiment only; successful registration is not production eligibility and not completed OAuth",
+      "generalizesTo": "none",
+      "field": "human_handover",
+      "topic": "human_step"
+    }
+  ],
+  "approvalGatesSeen": [],
+  "redactionChecked": true,
+  "provenance": "Written from the user's report of 2026-12-09 of a manual GitHub OAuth Apps registration attempt on a personal account. Every finding is user_confirmed: the user took four screenshots of the registration and configuration interfaces, but they are not retained in this repository and were not supplied to or inspected by the agent, so no finding is screenshot_described. Nothing was measured: active time and provider waiting time are unknown, and the attempt start and end times were not given. Account identifiers and the client ID are withheld. Slack is recorded separately."
+}
