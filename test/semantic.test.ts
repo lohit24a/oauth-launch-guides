@@ -143,3 +143,15 @@ test("R3/R6 conflict pairs ride in the same batch: confirmed => conflicted, 'no'
   const rep = await semanticCheck({ claims: [unchecked(a), unchecked(b)], pairs, ctx, llm: failed, timeoutMs: 1000, onlyCritical: false, maxClaims: 40, maxChars: 90_000 });
   assert.equal(resolveConflicts(applySemantic([unchecked(a), unchecked(b)], rep).claims, pairs, rep).conflicts[0]!.status, "unresolved_applicability");
 });
+
+test("a claim too large for the remaining context is skipped and stays unvalidated; later claims are still checked (W7)", async () => {
+  const big = unchecked(gateClaim("mandatory_approval", "own_production", {}, { text: `A mandatory review precedes launch. ${"x".repeat(5000)}` }));
+  const small = unchecked(gateClaim("mandatory_approval", "own_production", {}, { text: "A mandatory review precedes launch." }));
+  const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ results: ids(c.user).map((i) => verdict(i)), pairs: [] }) }));
+  const rep = await run(llm, [big, small], { maxChars: 3000 });
+  assert.deepEqual(rep.checked, [small.id], "the smaller claim after the oversized one is still checked");
+  const applied = applySemantic([big, small], rep);
+  const after = applied.claims.find((c) => c.id === big.id)!;
+  assert.notEqual(after.validation.outcome, "validated", "a skipped claim is never accepted");
+  assert.ok(after.validation.reasons.some((r) => /semantic_not_covered/.test(r)), after.validation.reasons.join(","));
+});

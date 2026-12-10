@@ -122,7 +122,9 @@ export async function semanticCheck(a: SemanticArgs): Promise<SemanticReport> {
   let chars = 0;
   for (const c of pool) {
     const b = item(c, a.ctx);
-    if (chosen.length >= a.maxClaims || chars + b.length > a.maxChars) break;
+    if (chosen.length >= a.maxClaims) break;
+    // a claim too large for the context left is skipped (it stays unvalidated: semantic_not_covered); later claims are still checked
+    if (chars + b.length > a.maxChars) continue;
     chosen.push(c); blocks.push(b); chars += b.length;
   }
   if (chosen.length === 0) return empty;

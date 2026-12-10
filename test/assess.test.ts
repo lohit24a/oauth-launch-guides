@@ -293,3 +293,52 @@ test("a rejected citation keeps its real reason, the component it was credited t
   assert.match(bad?.reason ?? "", /^malformed_id:[\w.:-]*$/, "model text in a reason is reduced to safe characters");
   assert.deepEqual(bad?.passages, [], "only well-formed passage ids are kept");
 });
+
+test("source choice scores the passages that would be shown, so a short decisive page is not crowded out by long pages (W7)", async () => {
+  const filler = (i: number) => Array.from({ length: 140 }, (_, k) => `Section ${i}.${k} of a long reference page about OAuth endpoints and data formats for this product.`).join("\n");
+  const longs = Array.from({ length: 10 }, (_, i) => page(`src_long${i}`, filler(i)));
+  const short = page("src_upload", Array.from({ length: 6 }, () => "Upload access needs review and approval; production apps on the free plan must submit a request, and approval follows a review.").join("\n"));
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  const r = await assessFields({ identity: pid, sources: [...longs, short], observations: [], fields: ["production"] }, llm);
+  assert.ok(llm.calls[0]!.user.includes("SOURCE src_upload "), "the short decisive page is shown");
+  // what the assessor saw is recorded: considered, chosen (with passages shown of total, and whether content was cut) and excluded
+  const sel = r.selection!;
+  assert.equal(sel.considered, 11);
+  assert.equal(sel.chosen.length, 10);
+  const up = sel.chosen.find((c) => c.id === "src_upload")!;
+  assert.equal(up.cut, false);
+  assert.ok(sel.chosen.some((c) => c.cut && c.shown < c.total), "a long page shows only part of itself");
+  assert.equal(sel.excluded.length, 1);
+  assert.equal(sel.excluded[0]!.reason, "source_limit");
+});
+
+test("one malformed finding in a complete reply keeps the valid findings, never credits the unresolved component, never says truncated (W7)", async () => {
+  const text = "Create an app in the developer console to receive a client id. Each user approves the requested scopes on the consent screen. Production apps require a review before launch.";
+  const src = [page("src_doc", text)];
+  const llm = new FakeLlm((c) => reply({ status: "completed", text: JSON.stringify({ requirements: [], fields: [
+    { field: "registration", components: [{ id: "registration_path", status: "satisfied", findingIds: ["r1", "r2"] }, { id: "alternative_mechanisms", status: "not_applicable", findingIds: ["r2"] }], findings: [
+      { id: "r1", text: "Apps are created in the developer console.", evidence: { kind: "source", passages: cite(c.user, "src_doc", "Create an app in the developer console to receive a client id.") }, publishedAt: null, effectiveAt: null, appliesTo: null },
+      { id: "r2", text: "Broken finding.", evidence: { kind: "source" } },
+    ] },
+    { field: "production", components: [{ id: "mandatory_approval", status: "satisfied", findingIds: ["p1"] }], findings: [
+      { id: "p1", text: "Production apps require a review.", evidence: { kind: "source", passages: cite(c.user, "src_doc", "Production apps require a review before launch.") }, publishedAt: null, effectiveAt: null, appliesTo: null },
+    ] },
+  ] }) }));
+  const r = await assessFields({ identity: pid, sources: src, observations: [], fields: ["registration", "production"] }, llm);
+  const reg = r.fields.find((f) => f.field === "registration")!;
+  assert.equal(reg.findings.length, 1, "the valid finding survives");
+  assert.notEqual(reg.status, "supported", "a field that lost a finding is never complete");
+  assert.equal(reg.gap?.reason, "assessment_unavailable:unparseable_output:schema_mismatch");
+  assert.equal(reg.components.find((c) => c.id === "alternative_mechanisms")?.status, "missing", "a component credited only by the lost finding stays missing");
+  const prod = r.fields.find((f) => f.field === "production")!;
+  assert.ok(prod.findings.length === 1 && !/truncated_output/.test(prod.gap?.reason ?? ""), JSON.stringify(prod.gap));
+});
+
+test("the citation contract matches the resolver (1-6 ids, every id of the run) and asks for operational limits without component credit", async () => {
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["production"] }, llm);
+  const u = llm.calls[0]!.user;
+  assert.match(u, /1-6 consecutive ids of that source, listing EVERY id of the run \(never only the first and last\)/);
+  assert.match(u, /token lifetimes, refresh behaviour, rate limits and quotas/);
+  assert.match(u, /do not credit them to a component/);
+});
