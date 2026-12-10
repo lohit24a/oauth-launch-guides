@@ -105,7 +105,8 @@ test("an Unknown next action names what is established, the open item and the pa
   assert.match(open.routes[1]!.nextAction.text, /Register your app/);
   assert.match(open.routes[1]!.nextAction.text, /No page read says whether you may offer your app to other people\. Check https:\/\/acme\.test\/terms or ask Acme Inc\./);
   const unverified = live(base(), [rejected({ gate: { kind: "prerequisite", route: "own_production", requirement: "video" }, text: "A demo video is required before launch.", sourceIds: [SRC.official] })], { sourceRefs: refs });
-  assert.match(unverified.routes[1]!.nextAction.text, /Not verified: "A demo video is required before launch\." Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+  assert.match(unverified.routes[1]!.nextAction.text, /An applicable requirement could not be confirmed from the available evidence\. Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+  assert.doesNotMatch(unverified.routes[1]!.nextAction.text, /demo video|Not verified/, "the rejected statement is never quoted");
   const keys = live([gateClaim("route_available", "any", { mechanism: "api_key" }, { field: "authentication", text: "Requests use an API key from account settings.", evidence: at("Use an API key from your account settings.") })], [], { sourceRefs: refs });
   assert.match(keys.routes[1]!.nextAction.text, /API keys, which reach your own account, not an OAuth app/);
   assert.doesNotMatch(keys.routes[1]!.nextAction.text, /Register your app/);
@@ -138,12 +139,13 @@ test("a rejected claim the check judged not applicable still blocks; the Unknown
   assert.doesNotMatch(only.routes[0]!.nextAction.text, /legacy-alpha|Check /);
 });
 
-test("other rejections keep their wording and their own page", () => {
+test("other rejections point to their own page without quoting the rejected statement", () => {
   const refs = [pageRef(SRC.official, "https://acme.test/docs/oauth")];
   for (const reasons of [["semantic:text_partial"], ["semantic:applicability_unclear"]]) {
     const g = live(base(), [rejected({ gate: { kind: "prerequisite", route: "any", requirement: "redirect_url" }, reasons, text: "A redirect URL must be configured.", sourceIds: [SRC.official] })], { sourceRefs: refs });
     assert.deepEqual(v(g), ["unknown", "unknown"]);
-    assert.match(g.routes[0]!.nextAction.text, /Not verified: "A redirect URL must be configured\." Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+    assert.match(g.routes[0]!.nextAction.text, /An applicable requirement could not be confirmed from the available evidence\. Check https:\/\/acme\.test\/docs\/oauth or ask Acme Inc\./);
+    assert.doesNotMatch(g.routes[0]!.nextAction.text, /redirect URL must be configured|Not verified/);
   }
 });
 

@@ -4,8 +4,8 @@ import { classifyPolicy } from "../evidence/policy.ts";
 import type { Claim, Ledger, Rejected } from "../evidence/ledger.ts";
 import { AUDIENCES, DATA_MODES } from "../evidence/ledger.ts";
 import { capabilityOptions, matchWhen, parseScenario, type Scenario } from "./scenario.ts";
-import { conditionOutranked, evalManaged, evalOwnRoute, managedRouteResult, timelineFor, unresolvedGaps, type RouteEval } from "./decide.ts";
-import { dependsSentence, humanizeReason, launchLabel, routeLabel, verdictSentence } from "./render.ts";
+import { conditionOutranked, evalManaged, evalOwnRoute, managedRouteResult, timelineFor, unresolvedGaps, type RouteEval, type Unresolved } from "./decide.ts";
+import { dependsSentence, humanizeReason, isMissingEvidence, launchLabel, routeLabel, UNCONFIRMED_GAP, verdictSentence } from "./render.ts";
 import { VERDICT_NAMES, type ByAnswer, type Guide, type GuideResult, type RangeOut, type Ref, type Verdict } from "./types.ts";
 
 export interface GuideOptions { mode?: "live" | "curated"; reviewed?: boolean }
@@ -167,9 +167,15 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   const blockers = [...core.test.blockers, ...core.prod.blockers].sort((a, b) => b.rank - a.rank || (a.route === "own_production" ? -1 : 1));
   let biggest: Ref | null = blockers[0] ? { text: `${routeLabel(blockers[0].route)}: ${blockers[0].text}`, claimIds: blockers[0].claimIds } : null;
   if (!biggest) {
-    const gaps = [core.test, core.prod].flatMap((e) => (e.material ?? e.unresolved).map((u) => ({ route: e.result.route, u }))).sort((a, b) => b.u.rank - a.u.rank);
+    // Live guides, presentation order only (verdicts are unchanged): an item the checks rejected keeps blocking but never
+    // heads the page under the kind it claimed; validated gaps come first, then a question about missing evidence.
+    const shownRank = (u: Unresolved) => (mode === "live" && u.rejected ? -1 : u.rank);
+    const gaps = [core.test, core.prod].flatMap((e) => (e.material ?? e.unresolved).map((u) => ({ route: e.result.route, u }))).sort((a, b) => shownRank(b.u) - shownRank(a.u));
     const firstUnknown = [core.prod, core.test].find((e) => e.result.verdict === "unknown");
-    if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind)}`, claimIds: gaps[0].u.claimIds };
+    const missing = mode === "live" && gaps[0]?.u.rejected ? [core.prod, core.test].flatMap((e) => (e.result.verdict === "unknown" ? e.result.reasons.filter(isMissingEvidence).slice(0, 1).map((r) => ({ route: e.result.route, r })) : []))[0] : undefined;
+    if (missing) biggest = { text: `Not established (${routeLabel(missing.route)}): ${humanizeReason(missing.r)}`, claimIds: [] };
+    else if (gaps[0] && mode === "live" && gaps[0].u.rejected) biggest = { text: `Open question (${routeLabel(gaps[0].route)}): ${UNCONFIRMED_GAP}.`, claimIds: gaps[0].u.claimIds };
+    else if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind)}`, claimIds: gaps[0].u.claimIds };
     else if (firstUnknown) biggest = { text: `Not established (${routeLabel(firstUnknown.result.route)}): ${humanizeReason(firstUnknown.result.reasons[0] ?? "not_established")}`, claimIds: [] };
   }
   // an open condition that needs someone's approval outranks "something could not be checked"

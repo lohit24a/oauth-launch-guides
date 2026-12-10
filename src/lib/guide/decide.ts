@@ -5,7 +5,7 @@ import { isAccessCredit, type Claim, type GateFact, type GateKind, type Ledger, 
 import { FIELD_SPECS } from "../research/types.ts";
 import { normalizeQuoteText } from "../evidence/text.ts";
 import { capabilityOptions, matchWhen, type Scenario } from "./scenario.ts";
-import { humanizeReason } from "./render.ts";
+import { humanizeReason, UNCONFIRMED_ACTION } from "./render.ts";
 import { PROPERTY_NAMES, VERDICT_NAMES, type Managed, type RangeOut, type Ref, type RouteResult, type Timeline, type Verdict } from "./types.ts";
 
 const BLOCKER_RANK: Partial<Record<GateKind, number>> = { route_unavailable: 5, restricted_access: 4, mandatory_approval: 3, security_assessment: 3, prerequisite: 2, paid_tier: 2 };
@@ -115,11 +115,19 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   } else {
     // an API key or personal token is access to one's own account: say so instead of inventing an OAuth route
     const alt = ledger.claims.find((c) => usable(c) && (c.gate?.mechanism === "api_key" || c.gate?.mechanism === "personal_token"));
+    // registration is separate from eligibility: say what IS established about credentials, never that nothing was found
+    const forTesting = route === "own_production" ? ledger.claims.find((c) => usable(c) && c.gate?.kind === "route_available" && c.gate.route === "own_test" && appRoute(c)) : undefined;
+    // only a registration statement whose structure passed the checks (a gate fact, such as "create a team and an app
+    // first"); a bare registration credit can be marketing text (Healthchecks, 2026-12-08) and is never offered as one
+    const registered = ledger.claims.find((c) => usable(c) && c.field === "registration" && c.component === "registration_path" && (c.componentStatus ?? "satisfied") === "satisfied" && !!c.gate && appRoute(c));
     if (alt) { steps.push(`The pages read describe ${alt.gate!.mechanism === "api_key" ? "API keys" : "personal access tokens"}, which reach your own account, not an OAuth app that other people can authorize: ${sentence(alt.text)}`); ids.push(alt.id); }
+    else if (forTesting) { steps.push(`Register your app: ${sentence(forTesting.text)} This is established for testing; whether the same app may be used for public launch is not established.`); ids.push(forTesting.id); }
+    else if (registered) { steps.push(`Registering an app is documented: ${sentence(registered.text)} Whether it gives you OAuth credentials for this route is not established.`); ids.push(registered.id); }
     else steps.push("No way to create OAuth credentials was found in the pages read.");
   }
   for (const b of [...parts.unavailable, ...parts.restricted, ...parts.approvals]) { steps.push(`Established: ${sentence(b.text)}`); ids.push(b.id); }
-  if (parts.prereqs.length) { steps.push(`Meet the documented requirement${parts.prereqs.length > 1 ? "s" : ""}: ${parts.prereqs.map((p) => sentence(p.text)).join(" ")}`); ids.push(...parts.prereqs.map((p) => p.id)); }
+  const prereqs = parts.prereqs.filter((p) => !ids.includes(p.id)); // a statement already given above is not repeated
+  if (prereqs.length) { steps.push(`Meet the documented requirement${prereqs.length > 1 ? "s" : ""}: ${prereqs.map((p) => sentence(p.text)).join(" ")}`); ids.push(...prereqs.map((p) => p.id)); }
   for (const c of parts.open) { steps.push(`If ${c.gate!.trigger}: ${sentence(c.text)}`); ids.push(c.id); }
   const authorize = parts.credential ? probed(ledger, "authorize-dummy") : undefined;
   if (authorize) steps.push(`Send your authorization request to ${authorize} (the agent only tried it with a dummy client id).`);
@@ -135,7 +143,7 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   if (top?.rejected && notApplicable) {
     open = "This evidence could not be established as applicable to your selected route, so it is not used.";
     where = officialPage(ledger, (top.rejected.sourceIds ?? []).flatMap((id) => ledger.sourceRefs.find((r) => r.id === id)?.url ?? []));
-  } else if (top?.rejected) { open = `Not verified: "${sentence(clip(top.rejected.text))}"`; where = pageOf(top.rejected.sourceIds); }
+  } else if (top?.rejected) { open = UNCONFIRMED_ACTION; where = pageOf(top.rejected.sourceIds); } // never the rejected model statement
   // a validated statement whose condition is unanswered is established; only whether it applies is open
   else if (top?.claim) { open = top.claim.validation.outcome === "validated" ? `Established, but whether it applies depends on your case: "${sentence(clip(top.claim.text))}"` : `Not verified: "${sentence(clip(top.claim.text))}"`; where = pageOf(top.claim.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : []))); }
   else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";

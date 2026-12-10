@@ -156,10 +156,10 @@ export type Rejected = z.infer<typeof RejectedSchema>;
 export const GATE_ROLES: Record<GateKind, string> = {
   route_available: "how a developer obtains credentials for their own OAuth app on this route: creating or registering an app, or (mechanism public_client) using OAuth without registering one. A personal token or API key is not this",
   no_approval_required: "that the named review, certification or approval (requirement) is not needed on this route; with no requirement named, that no review or approval of any kind is needed. Silence is not this",
-  prerequisite: "a condition the developer must meet on this route, such as a redirect URL to configure, a required header, a privacy policy, a domain, or adding each tester or user to an allowlist the developer manages; not how to format requests",
+  prerequisite: "a condition the developer must meet on this route, such as a redirect URL to configure, a required header, a privacy policy, a domain, an account or developer team to hold, terms that every user must accept, a customer administrator installing the app, or adding each tester or user to an allowlist the developer manages; not how to format requests",
   mandatory_approval: "a review or approval that someone (the approver) must give before this route can be used",
   security_assessment: "a security assessment that must be passed before this route can be used",
-  restricted_access: "a restriction on which developers or organisations may use this route: partners only, eligibility, product access granted by the provider, or organisations only. A list of testers or users that the developer manages themselves (an allowlist they add people to) is a prerequisite, not this",
+  restricted_access: "a material restriction the provider sets on which developers or organisations may use this route: partners only, an application, waitlist or approval needed before credentials are granted, product access granted by the provider, or organisations only. Terms that every user must meet (a minimum age, capacity to enter a contract, accepting the terms, lawful use, an account in good standing) are not this: they are prerequisites. A list of testers or users that the developer manages themselves (an allowlist they add people to) is a prerequisite, not this. Nor is a customer administrator's control over apps in their own organisation (an approval or install with approver customer_admin)",
   route_unavailable: "that this route cannot be used",
   wait_time: "how long a review or approval takes to come back (a stated duration); never a deadline, usage cap, threshold or token lifetime",
   effort_time: "how long the developer's own setup work takes (a stated duration)",
@@ -173,7 +173,7 @@ export const GATE_ROLES: Record<GateKind, string> = {
 /** Field credits a verdict reads as statements that access is open (and one it must not). */
 export const ACCESS_ROLES = {
   open_use: "an ACCESS STATEMENT: that a developer may use the API in their own application and offer it to other people (use or distribution is open). A restriction, a requirement, advice, or a sentence that only explains how to register is not this",
-  test_access: "an ACCESS STATEMENT for testing: that a developer can test their own OAuth app (with their own account or invited testers) before any review. Advice ('should'), a restriction, or a personal or test token for one's own account is not this",
+  test_access: "an ACCESS STATEMENT for testing: evidence that a developer can test their own OAuth app with their own account, team or workspace, or with invited testers, under the conditions the evidence states. It does not establish that testing is available before a provider review unless the evidence says so. Advice ('should'), a restriction, or a personal or test token for one's own account alone is not this",
   test_blocker: "a documented obstacle to testing, not evidence that testing is open",
 } as const;
 /** An access statement: open use for production, or test access for testing. */

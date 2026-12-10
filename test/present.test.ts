@@ -88,7 +88,9 @@ test("an unresolved result is worded for the reader and points at an official pa
   const g = r.guide;
   const shown = [g.verdict.biggestBlocker?.text, g.verdict.nextAction.text, ...uncertainties(g).flatMap((u) => [...u.notEstablished, u.nextAction])].join(" | ");
   assert.doesNotMatch(shown, /layer|rejected|unresolved critical|_/i);
-  assert.match(g.verdict.biggestBlocker!.text, /prerequisite/i);
+  // the rejected statement still blocks, but the headline asks for the missing evidence instead of naming the kind it claimed
+  assert.match(g.verdict.biggestBlocker!.text, /^Not established \(own app for production\): no validated evidence that this route can be used/);
+  assert.doesNotMatch(g.verdict.biggestBlocker!.text, /prerequisite/i);
   assert.match(g.verdict.nextAction.text, /https:\/\/developer\.acme\.test\/api\/v1\/authorization\.md/);
 });
 

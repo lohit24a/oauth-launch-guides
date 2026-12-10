@@ -96,6 +96,13 @@ const REASON_TEXT: Record<string, string> = {
   applicability_unresolved: "the answer depends on a scenario choice that has not been made",
 };
 
+/** Live guides: an item the checks rejected keeps blocking, but is never named by the kind it claimed (that was not established). */
+export const UNCONFIRMED_ACTION = "An applicable requirement could not be confirmed from the available evidence.";
+export const UNCONFIRMED_GAP = "an applicable requirement could not be established";
+const MISSING_EVIDENCE = new Set(["no_route_viability_evidence", "setup_requirements_not_assessed", "no_testing_access_statement", "no_public_use_statement", "prerequisite_without_viability_evidence"]);
+/** A route reason that names evidence nobody found (a question someone can answer), not an unverified statement. */
+export const isMissingEvidence = (reason: string) => MISSING_EVIDENCE.has(reason) || reason.startsWith("coverage_missing:");
+
 const KIND_TEXT: Record<string, string> = {
   scope_mapping: "the permissions needed", mandatory_approval: "a required approval", security_assessment: "a security assessment",
   restricted_access: "restricted or partner access", route_unavailable: "whether the route exists", prerequisite: "a prerequisite", paid_tier: "a paid plan",
