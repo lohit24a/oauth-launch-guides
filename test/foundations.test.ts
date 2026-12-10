@@ -42,7 +42,7 @@ test("continuation limits come from the recorded usage: shared deadline, remaini
   assert.equal(a.claude.maxCalls, 3, "the smaller of the build limit (3) and the remaining end-to-end allowance (12-6)");
   assert.equal(a.claude.maxSearches, 0);
   assert.equal(a.claude.maxNativeFetches, 0);
-  assert.equal(a.cost.perRunUsd, 0.1);
+  assert.equal(a.cost.perRunUsd, 0.4, "the protected validation allowance (owner decision 2026-12-10)");
   const b = continuationLimits(base, { elapsedMs: 67_895, claudeCalls: 11 });
   assert.equal(b.claude.maxCalls, 1, "the end-to-end allowance is the smaller limit");
   const c = continuationLimits(base, { elapsedMs: 70_000, claudeCalls: 12 });

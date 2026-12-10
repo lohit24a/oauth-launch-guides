@@ -11,6 +11,9 @@ function msg(over: Partial<PaidMessage> = {}): PaidMessage {
 }
 function build(send: (p: PaidParams, ctl: CallControl) => Promise<PaidMessage>, opts: { hardMs?: number; guardLimits?: ConstructorParameters<typeof BudgetGuard>[1]; signal?: AbortSignal } = {}) {
   const l = defaultLimits();
+  // the legacy Anthropic port (Phase 1 and rollback code) under its own Haiku limits; production is covered by responses.test.ts
+  l.claude.model = "claude-haiku-5-5";
+  l.claude.maxTokens = 6000;
   l.deadlineHardMs = opts.hardMs ?? 5000;
   const gov = new RunGovernor(l, { signal: opts.signal });
   const guard = new BudgetGuard(0.5, opts.guardLimits ?? { maxRequests: 12, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 6000, maxPromptTokens: 60000 });

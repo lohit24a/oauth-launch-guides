@@ -2,6 +2,7 @@
 // Scripted model replies and synthetic pages: these prove the code's handling, not how accurately a live model judges.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { MODEL } from "../src/lib/claude/model.ts";
 import { assessFields, evaluateField, mergeField, type ModelFieldOut } from "../src/lib/research/assess.ts";
 import { roundTargets } from "../src/lib/research/run.ts";
 import { buildLedger } from "../src/lib/evidence/build.ts";
@@ -90,10 +91,13 @@ test("assessment asks for no empty date fields and has room for its reply", asyn
   await assessFields({ identity, sources: official, observations: [], fields: ["production"] }, llm);
   const call = llm.calls[0]!;
   const required = (call.jsonSchema as { properties: { fields: { items: { properties: { findings: { items: { required: string[] } } } } } } }).properties.fields.items.properties.findings.items.required;
-  assert.deepEqual(required, ["id", "text", "evidence"]);
+  // strict structured output needs every key listed; the date fields stay optional in meaning: null, never an invented date
+  assert.deepEqual(required, ["id", "text", "evidence", "publishedAt", "effectiveAt", "appliesTo"]);
+  const props = (call.jsonSchema as { properties: { fields: { items: { properties: { findings: { items: { properties: Record<string, { type: unknown }> } } } } } } }).properties.fields.items.properties.findings.items.properties;
+  for (const k of ["publishedAt", "effectiveAt", "appliesTo"]) assert.deepEqual(props[k]!.type, ["string", "null"], k);
   assert.doesNotMatch(call.user, /empty string/);
   assert.equal(call.maxTokens, 6000);
-  assert.equal(defaultLimits().claude.maxTokens, 6000, "the port clips to this limit");
+  assert.equal(defaultLimits().claude.maxTokens, 10_000, "the reply ceiling, reasoning included (6,000 + 4,000)");
 });
 
 test("a cut-off setup field is the first target of the next round", () => {
@@ -192,9 +196,12 @@ test("the live support check states its reason before its verdict, with enough t
 });
 
 test("the larger check fits the validation money and call allowance held back from research", () => {
-  assert.deepEqual([STAGE_DEFAULTS.maxTokens, STAGE_DEFAULTS.semanticTimeoutMs], [8000, 30_000]);
+  assert.deepEqual([STAGE_DEFAULTS.maxTokens, STAGE_DEFAULTS.semanticTimeoutMs], [12_000, 30_000]);
   const guard = new BudgetGuard(RUN_PLAN.ledgerUsd, { maxRequests: RUN_PLAN.ledgerCalls, maxSearchUses: 0, maxFetchUses: 0, maxSonnet: 0, maxPerRequestSearch: 0, maxPerRequestFetch: 0, maxTokensPerRequest: STAGE_DEFAULTS.maxTokens, maxPromptTokens: 60_000 });
-  for (const maxTokens of [6000, 8000, 8000]) assert.equal(guard.reserve({ model: "claude-haiku-5-5", promptTokens: 60_000, maxTokens, searchUses: 0, fetchUses: 0, maxContentTokens: 0 }).ok, true);
+  // GPT-6.2 Sol: normalization (24,000 shown characters + prompt, about 14,000 tokens) and the support check (90,000
+  // characters + prompt, about 38,000 tokens), each at the 12,000-token reply ceiling, fit the protected $0.40
+  assert.ok(RUN_PLAN.ledgerCalls >= 2);
+  for (const promptTokens of [14_000, 38_000]) assert.equal(guard.reserve({ model: MODEL, promptTokens, maxTokens: STAGE_DEFAULTS.maxTokens, searchUses: 0, fetchUses: 0, maxContentTokens: 0 }).ok, true, `${promptTokens}`);
 });
 
 test("a longer check timeout never moves the request cutoff: it is clipped to the time left", async () => {
@@ -265,7 +272,7 @@ test("normalization has room for its thinking and claims, within the evidence st
   const llm = ledgerModel({ claims: standardClaims() });
   await buildLedger(makePacket(), { llm, evaluationDate: "2026-12-08" });
   const call = llm.calls.find((c) => c.purpose === "normalization")!;
-  assert.deepEqual([call.maxTokens, call.timeoutMs, STAGE_DEFAULTS.maxTokens], [8000, 45_000, 8000]);
+  assert.deepEqual([call.maxTokens, call.timeoutMs, STAGE_DEFAULTS.maxTokens], [8000, 45_000, 12_000], "8,000 for the reply plus 4,000 for reasoning, within the stage ceiling");
 });
 
 // ---- found live (Dropbox, 2026-12-08) ----
@@ -355,4 +362,16 @@ test("a requirement is never counted as the statement that access is open", () =
     assert.deepEqual([testing([credential, header(c)]).verdict, testing([credential, header(c)]).reasons.includes("no_testing_access_statement")], ["unknown", true]);
     assert.equal(testing([credential, header(c), open]).verdict, "conditional");
   }
+});
+
+test("a missing registration path takes a first gap-round slot; later rounds keep the usual order", () => {
+  const map = (over: Partial<Record<FieldId, FieldAssessment>>) => new Map<FieldId, FieldAssessment>(FIELD_IDS.map((f) => [f, over[f] ?? unresolvedField(f)]));
+  assert.deepEqual(roundTargets(map({}), { round: 1 }), ["registration", "production", "capabilities"]);
+  assert.deepEqual(roundTargets(map({}), { round: 2 }), ["production", "capabilities", "cost"]);
+  const done = { ...unresolvedField("registration"), status: "partial" as const, components: unresolvedField("registration").components.map((c) => (c.id === "registration_path" ? { ...c, status: "satisfied" as const, findingIds: ["r1"] } : c)) };
+  assert.deepEqual(roundTargets(map({ registration: done }), { round: 1 }), ["production", "capabilities", "cost"], "an established registration path is not researched again");
+  const absent = map({}); absent.delete("registration");
+  assert.deepEqual(roundTargets(absent, { round: 1 })[0], "registration");
+  const cut = (f: FieldId): FieldAssessment => ({ ...unresolvedField(f, "assessment_unavailable:truncated_output"), checked: false });
+  assert.deepEqual(roundTargets(map({ testing: cut("testing") }), { round: 1 }), ["testing", "registration", "production"], "a cut-off setup field still comes first");
 });

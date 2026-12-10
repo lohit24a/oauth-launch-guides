@@ -52,14 +52,16 @@ test("a stream that ends without a terminal event is interrupted, not successful
 });
 
 test("production composition is disabled unless every safeguard is configured; research is refused, not attempted", async () => {
-  const base = { ANTHROPIC_API_KEY: "k", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_x", VISITOR_HASH_SECRET: "0123456789abcdef0123456789abcdef", GENERATION_ENABLED: "true" };
+  const base = { OPENAI_API_KEY: "k", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_x", VISITOR_HASH_SECRET: "0123456789abcdef0123456789abcdef", GENERATION_ENABLED: "true" };
   assert.equal(composeGeneration(base, new Headers()).enabled, true);
-  for (const missing of ["GENERATION_ENABLED", "ANTHROPIC_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "VISITOR_HASH_SECRET"]) {
+  for (const missing of ["GENERATION_ENABLED", "OPENAI_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "VISITOR_HASH_SECRET"]) {
     const c = composeGeneration({ ...base, [missing]: undefined }, new Headers());
     assert.equal(c.enabled, false, missing);
     assert.deepEqual(await c.deps.control.reserve("v"), { ok: false, reason: "generation_disabled" });
   }
   assert.equal(composeGeneration({ ...base, SUPABASE_URL: "https://evil.example.com" }, new Headers()).enabled, false, "only a Supabase project host is accepted");
+  const { OPENAI_API_KEY: _o, ...anthropicOnly } = base;
+  assert.equal(composeGeneration({ ...anthropicOnly, ANTHROPIC_API_KEY: "k" }, new Headers()).enabled, false, "the old model key alone never enables generation");
   assert.equal(composeGeneration(base, new Headers()).deps.provenance, "production");
 });
 
@@ -82,7 +84,7 @@ test("sharing a reviewed guide stores one frozen reviewed snapshot per content, 
 });
 
 test("the task spend cap is wired into the web composition, and an unusable value refuses research", async () => {
-  const env = { GENERATION_ENABLED: "true", ANTHROPIC_API_KEY: "KEY-NOT-REAL", SUPABASE_URL: "https://abcdefgh.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_not_real", VISITOR_HASH_SECRET: "v".repeat(64) };
+  const env = { GENERATION_ENABLED: "true", OPENAI_API_KEY: "KEY-NOT-REAL", SUPABASE_URL: "https://abcdefgh.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_not_real", VISITOR_HASH_SECRET: "v".repeat(64) };
   const on = composeGeneration({ ...env, GENERATION_TASK_CAP_USD: "0.45" }, new Headers());
   assert.equal(on.enabled, true);
   assert.equal(on.deps.spend?.taskCapUsd, 0.45);
