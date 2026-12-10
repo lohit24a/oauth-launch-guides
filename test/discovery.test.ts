@@ -237,3 +237,38 @@ test("a gap round's missing fields break ties in favour of their topics", () => 
   assert.deepEqual(rankLinks([`${d}/install-your-app`, `${d}/oauth-scopes`], [], 1), [`${d}/install-your-app`]);
   assert.deepEqual(rankLinks([`${d}/install-your-app`, `${d}/oauth-scopes`], [], 1, { focus: new Set(["scopes"]) }), [`${d}/oauth-scopes`]);
 });
+
+// ---- 2026-12-10: tracking twins, installer files and registration pages ----
+test("a search result and its tracking-parameter twin take one slot, and the untracked address is the one fetched", () => {
+  const d = "https://docs.acme.test/apps";
+  const r = freshPages([`${d}/submitting-your-app?utm_source=openai`, `${d}/submitting-your-app`, `${d}/guide?topic=a`, `${d}/guide?topic=b`], [], []);
+  assert.deepEqual(r.pages, [`${d}/submitting-your-app`, `${d}/guide?topic=a`, `${d}/guide?topic=b`]);
+  assert.deepEqual(r.skipped, [`${d}/submitting-your-app?utm_source=openai`]);
+  const lang = freshPages([`${d}/terms?lang=de`, `${d}/terms`], [], []);
+  assert.equal(lang.pages.length, 2, "a language or legal parameter is meaningful and stays distinct");
+});
+
+test("registration and credential-creation pages have their own topic, ahead of generic authentication for a registration gap", () => {
+  const topic = (p: string) => linkTopic(new URL(`https://acme.test${p}`)).topic;
+  for (const p of ["/docs/register-an-app", "/docs/app-registration", "/docs/create-an-app", "/docs/creating-a-new-app", "/docs/client-credentials", "/docs/client-id", "/docs/app-credentials", "/docs/developer-console"]) assert.equal(topic(p), "registration", p);
+  for (const p of ["/docs/oauth-overview", "/docs/authorization-code-flow", "/docs/create-authorization-request-link"]) assert.equal(topic(p), "auth", p);
+  const d = "https://acme.test/docs";
+  const links = [`${d}/distribute-your-app`, `${d}/install-links`, `${d}/oauth-scopes`, `${d}/permissions`, `${d}/oauth-overview`, `${d}/register-an-app`];
+  assert.ok(!rankLinks(links, [], 3).includes(`${d}/register-an-app`), "without a registration gap, distribution and scopes come first");
+  const picked = rankLinks(links, [], 3, { focus: new Set(["registration", "auth"]), lead: "registration" });
+  assert.equal(picked[0], `${d}/register-an-app`, "a registration gap takes its first slot for the best registration page, not a generic authentication page");
+  assert.ok(picked.includes(`${d}/distribute-your-app`) || picked.includes(`${d}/oauth-scopes`), "other topics keep the remaining slots");
+  assert.equal(rankLinks([`${d}/oauth-overview`], [], 3, { lead: "registration" })[0], `${d}/oauth-overview`, "with no registration page, ranking is unchanged");
+});
+
+test("installer and binary downloads in search results are never fetched as documentation", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    site.set(HOST, "/download/Install-Lichessish.dmg", { body: "binary" });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/oauth`, `${origin}/download/Install-Lichessish.dmg`, `${origin}/download/setup.exe`, `${origin}/download/app.AppImage`] }));
+    const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    assert.ok(!site.log.some((l) => /\/download\//.test(l.path)), site.log.map((l) => l.path).join(" "));
+    assert.ok(p.skipped.some((s) => s.reason === "not_documentation"));
+  } finally { await site.close(); }
+});

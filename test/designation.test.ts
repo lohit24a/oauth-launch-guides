@@ -66,3 +66,13 @@ test("at most two hosts are designated", () => {
   assert.equal(d.length, 2);
   assert.equal(d[0]!.host, "docs.one.test", "the best-designated host first");
 });
+
+test("two provider addresses that redirect to one retained page still count as two designations (redirect aliases)", () => {
+  const first = rec("https://www.acme.test/developers/documentation", `${DOCS}/acme-api/docs/welcome`);
+  (first.provenance as { redirectAliases?: unknown }).redirectAliases = [{ url: "https://developers.acme.test/docs/start", redirectChain: [`${DOCS}/acme-api/docs/welcome`], requestedBy: "crawl" }];
+  const d = designatedDocHosts([first], scope);
+  assert.deepEqual(d.map((x) => [x.host, x.via.length]), [["docs.acmeapi.test", 2]]);
+  const viaForwarder = rec("https://www.acme.test/developers/documentation", `${DOCS}/acme-api/docs/welcome`);
+  (viaForwarder.provenance as { redirectAliases?: unknown }).redirectAliases = [{ url: "https://developers.acme.test/docs/start", redirectChain: ["https://tracker.example/go", `${DOCS}/acme-api/docs/welcome`], requestedBy: "crawl" }];
+  assert.deepEqual(designatedDocHosts([viaForwarder], scope), [], "an alias is checked with its own hops: a third-party forwarder never designates");
+});

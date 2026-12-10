@@ -4,7 +4,7 @@
 import { validateUrl } from "../net/policy.ts";
 import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
-import type { SourceStore, SourceRecord } from "../sources/store.ts";
+import { isShell, normalizeUrl, type SourceStore, type SourceRecord } from "../sources/store.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import { scopeOf } from "./identity.ts";
@@ -29,9 +29,7 @@ const errCode = (e: unknown): string => (e instanceof LimitError ? `limit_${e.co
 const pathOf = (u: string) => { try { const x = new URL(u); return `${x.host}${x.pathname}`; } catch { return "invalid-url"; } };
 
 /** An HTML body with almost no readable text: a JavaScript shell or empty page. Not retained as evidence. */
-export function isShell(r: SourceRecord): boolean {
-  return r.sourceType === "html" && r.textBytes < 300 && (r.bodyBytes > 3000 || (r.bodyBytes > 400 && r.textToBodyRatio < 0.1));
-}
+export { isShell };
 
 export function officialRecords(s: RunState): SourceRecord[] {
   return s.store.all().filter((r) => r.classification.class === "official" && r.httpStatus === 200 && r.text.length > 0 && !isShell(r));
@@ -43,6 +41,7 @@ export async function retrieve(s: RunState, url: string, requestedBy: string): P
   try {
     const rec = await s.store.fetch(url, { requestedBy });
     if (duplicate) s.events.emit("source_deduplicated", `Already retrieved: ${pathOf(rec.finalUrl)} (no second request)`, { source: rec.id });
+    else if (rec.provenance.redirectAliases?.some((a) => a.url === normalizeUrl(url))) s.events.emit("source_deduplicated", `Redirects to a page already retained: ${pathOf(rec.finalUrl)} (no second copy kept)`, { source: rec.id });
     else if (rec.httpStatus >= 400) {
       s.events.emit("source_failed", `Not available: ${pathOf(rec.finalUrl)} (HTTP ${rec.httpStatus}); nothing retained`, { status: rec.httpStatus });
       s.skipped.push({ operation: `retrieve ${pathOf(rec.finalUrl)}`, reason: `http_${rec.httpStatus}` });
@@ -124,6 +123,7 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
     const v = validateUrl(u, s.gov.rules);
     if (!v.ok) { s.skipped.push({ operation: `result ${pathOf(u)}`, reason: `unsafe_url:${v.reason}` }); continue; }
     const cls = classifySource(v.url, scope);
+    if (cls.class === "official" && NOT_DOCUMENTATION.test(v.url.pathname)) { s.skipped.push({ operation: `result ${pathOf(u)}`, reason: "not_documentation" }); continue; }
     if (cls.class === "official") official.push(v.url.toString());
     else if (s.leads.length < 8 && !s.leads.some((l) => l.url === v.url.toString())) s.leads.push({ id: `L${s.leads.length + 1}`, url: v.url.toString(), via: "native-search", note: `search result not classified official (${cls.basis}); not retained as evidence`, validated: false });
   }
@@ -168,11 +168,15 @@ const TOPICS: ReadonlyArray<{ id: string; weight: number; word: RegExp }> = [
   { id: "scopes", weight: 8, word: /^(?:scopes?|permissions?|manifests?)$/ },
   { id: "review", weight: 7, word: /^(?:market(?:place)?s?|listings?|reviews?|approv\w*|verif\w*|certif\w*|submi\w*)$/ },
   { id: "admin", weight: 7, word: /^(?:admins?|administrat\w*|eligib\w*|quotas?|ratelimit\w*)$/ },
-  { id: "auth", weight: 6, word: /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|regist\w*|consent)$/ },
+  // registering an app and creating its credentials is its own question, apart from how authorization works
+  { id: "registration", weight: 6, word: /^(?:regist\w*|credentials?)$/ },
+  { id: "auth", weight: 6, word: /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|consent)$/ },
   { id: "spec", weight: 6, word: /^(?:openapi|swagger)$/ },
   { id: "legal", weight: 2, word: /^(?:terms|tos|legal|privacy|agreements?|eula|licen[cs]es?)$/ },
   { id: "docs", weight: 1, word: DOC_WORD },
 ];
+/** Creating an app or its credentials, as path words: "create-an-app", "creating-a-new-app", "client-id", "developer-console". */
+const REGISTRATION_PHRASE = /(?:^|-)(?:(?:create|creating|new)-(?:an?-)?(?:new-)?(?:apps?|applications?|integrations?)|client-(?:ids?|secrets?)|app-credentials?|developer-console)(?:-|$)/;
 const DEVELOPER_WORD = /^(?:developers?|apis?|platform)$/;
 const COMMUNITY_WORD = /^(?:community|communities|forums?)$/;
 const DOCS_PATH = /\/(?:docs?|developers?|reference)\//i;
@@ -182,7 +186,7 @@ export function linkTopic(u: URL): { topic: string; score: number } {
   const words = u.pathname.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   let best: { topic: string; score: number } = { topic: "", score: 0 };
   for (const t of TOPICS) {
-    let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) ? t.weight : 0;
+    let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) || (t.id === "registration" && REGISTRATION_PHRASE.test(words.join("-"))) ? t.weight : 0;
     if (weight && t.id === "legal") weight = words.some((w) => COMMUNITY_WORD.test(w)) ? 1 : words.some((w) => DEVELOPER_WORD.test(w)) ? 5 : weight;
     if (weight > best.score) best = { topic: t.id, score: weight };
   }
@@ -235,6 +239,7 @@ function keyer(all: readonly string[]): (u: URL) => { key: string; translated: b
  * in flight, and the second copy of a twin pair in this batch are left out (the Markdown copy goes first). An exact repeat
  * stays: the store answers it without a request.
  */
+const tracked = (l: string) => { const u = parse(l); return Boolean(u && [...u.searchParams.keys()].some((k) => TRACKING_PARAM.test(k))); };
 export function freshPages(urls: readonly string[], requested: readonly string[], readable: readonly string[], pending: readonly string[] = []): { pages: string[]; skipped: string[] } {
   const keyOf = keyer([...urls, ...requested]);
   const exact = new Set(requested.map(exactOf));
@@ -245,7 +250,8 @@ export function freshPages(urls: readonly string[], requested: readonly string[]
   for (const c of cands) if (!groupAt.has(c.variant)) groupAt.set(c.variant, c.order);
   const best = new Map<string, number>();
   for (const c of cands) best.set(c.variant, Math.max(best.get(c.variant) ?? 0, c.score));
-  cands.sort((a, b) => best.get(b.variant)! - best.get(a.variant)! || groupAt.get(a.variant)! - groupAt.get(b.variant)! || Number(b.md) - Number(a.md) || a.order - b.order);
+  // within one group of likely twins the address without tracking parameters (e.g. ?utm_source=) is the one fetched
+  cands.sort((a, b) => best.get(b.variant)! - best.get(a.variant)! || groupAt.get(a.variant)! - groupAt.get(b.variant)! || Number(tracked(a.url)) - Number(tracked(b.url)) || Number(b.md) - Number(a.md) || a.order - b.order);
   const pages: string[] = [], skipped: string[] = [];
   const taken = new Set<string>();
   for (const c of cands) {
@@ -266,6 +272,8 @@ export interface RankOptions {
   focus?: ReadonlySet<string>;
   /** Gap rounds with consequential evidence missing: held-back twins of read pages that may fill slots left over. */
   recover?: number;
+  /** A gap round's leading question: its best page (within the directory and topic caps) takes the first slot. */
+  lead?: string;
 }
 
 /** Pick the most relevant links: best topic first, one copy per page (untranslated preferred), none already requested. */
@@ -301,6 +309,8 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
     out.push(c.url);
   };
   const held: typeof ranked = [];
+  const lead = opts.lead ? ranked.find((c) => c.topic === opts.lead && !seen.has(c.key) && !taken.has(c.variant) && !pending.has(c.variant) && !read.has(c.variant) && fits(c)) : undefined;
+  if (lead && cap > 0) take(lead);
   for (const c of ranked) {
     if (out.length >= cap) break;
     if (seen.has(c.key) || taken.has(c.variant) || pending.has(c.variant)) continue;
@@ -317,15 +327,15 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
   }
   return out;
 }
-const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf|map|zip|gz|mp4|mp3|pdf)$|\/(?:assets|static|images|img|fonts)\//i;
+const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf|map|zip|gz|mp4|mp3|pdf|dmg|exe|msi|pkg|deb|rpm|appimage)$|\/(?:assets|static|images|img|fonts)\//i;
 
 /** Topics that answer each field, so a gap round looks first where its missing evidence usually is. */
 const FIELD_TOPICS: Partial<Record<FieldId, readonly string[]>> = {
-  production: ["distribution", "review", "admin"], capabilities: ["scopes"], testing: ["distribution", "auth"], registration: ["auth"], time: ["review"],
+  production: ["distribution", "review", "admin"], capabilities: ["scopes"], testing: ["distribution", "auth"], registration: ["registration", "auth"], time: ["review"],
 };
 
 /** Depth-1 crawl: follow official, keyword-relevant links from already retained official pages (bounded per round). */
-export async function crawlOfficial(s: RunState, requestedBy: string, round: { focus?: readonly FieldId[]; recover?: boolean } = {}): Promise<{ retrieved: number }> {
+export async function crawlOfficial(s: RunState, requestedBy: string, round: { focus?: readonly FieldId[]; recover?: boolean; lead?: string } = {}): Promise<{ retrieved: number }> {
   const scope = scopeOf(s.identity);
   const cap = s.gov.limits.text.maxLinksPerRound;
   const claimed = inflight(s);
@@ -339,7 +349,7 @@ export async function crawlOfficial(s: RunState, requestedBy: string, round: { f
     }
   }
   const focus = new Set((round.focus ?? []).flatMap((f) => FIELD_TOPICS[f] ?? []));
-  const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0 });
+  const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}) });
   const got = await Promise.all(pick.map((u) => retrieveClaimed(s, u, requestedBy)));
   return { retrieved: got.filter(Boolean).length };
 }

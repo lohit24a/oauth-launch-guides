@@ -3,7 +3,7 @@
 import { LimitError, RunGovernor } from "../net/governor.ts";
 import type { LaneRules } from "../net/policy.ts";
 import type { TransportDeps } from "../net/transport.ts";
-import type { LlmPort } from "../claude/port.ts";
+import { replyDiagnostics, type LlmPort, type ReplyDiagnostics } from "../claude/port.ts";
 import { SourceStore } from "../sources/store.ts";
 import { classifySource, isSharedPlatformHost } from "../sources/classify.ts";
 import { designatedDocHosts } from "../sources/designation.ts";
@@ -69,9 +69,22 @@ const SPEC_TOPIC = "the published OpenAPI specification or official documentatio
 const CONSEQUENTIAL = new Set<FieldId>(["production", "capabilities", "managed_oauth", "cost", "time"]);
 /** A setup field whose assessment was cut off can hide a requirement, so it is researched first. */
 const SETUP_FIELDS: FieldId[] = ["testing", "registration", "production"];
-export function roundTargets(fields: ReadonlyMap<FieldId, FieldAssessment>): FieldId[] {
+/** No current registration path (or documented unavailability) is established yet. Says nothing about testing or launch. */
+export function registrationPathMissing(fields: ReadonlyMap<FieldId, FieldAssessment>): boolean {
+  const f = fields.get("registration");
+  if (f?.status === "supported") return false;
+  const c = f?.components.find((x) => x.id === "registration_path");
+  return c?.status !== "satisfied" && c?.status !== "not_applicable";
+}
+/**
+ * The fields a gap round researches (at most 3). In the FIRST gap round a missing registration path takes a slot right
+ * after cut-off setup fields: how to create credentials is the first thing a developer needs, and the usual order would
+ * leave it behind launch questions every time. Later rounds keep the usual order, so cost, time and testing are reached.
+ */
+export function roundTargets(fields: ReadonlyMap<FieldId, FieldAssessment>, opts: { round?: number } = {}): FieldId[] {
   const cut = SETUP_FIELDS.filter((f) => fields.get(f)?.gap?.reason.startsWith("assessment_unavailable"));
-  return [...new Set([...cut, ...PRIORITY.filter((f) => fields.get(f)?.status !== "supported")])].slice(0, 3);
+  const registration: FieldId[] = opts.round === 1 && registrationPathMissing(fields) ? ["registration"] : [];
+  return [...new Set([...cut, ...registration, ...PRIORITY.filter((f) => fields.get(f)?.status !== "supported")])].slice(0, 3);
 }
 const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0);
 
@@ -86,7 +99,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
   const callMs: number[] = [];
   // Per-run model limits are enforced HERE for any port (defense in depth with the governed client and spend guard);
   // the packet's Claude metrics come from the replies themselves, never from the port's own bookkeeping.
-  const cc = { calls: 0, searches: 0, nativeFetches: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, refused: 0 };
+  const cc = { calls: 0, searches: 0, nativeFetches: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, refused: 0, replies: [] as Array<ReplyDiagnostics & { purpose: string }> };
   const llm: LlmPort = {
     call: async (c) => {
       const L = limits.claude;
@@ -102,6 +115,9 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       const r = await baseLlm.call(c);
       if (r.refused) { cc.refused++; cc.calls--; }
       cc.inputTokens += r.usage.inputTokens; cc.outputTokens += r.usage.outputTokens; cc.searches += r.usage.searches; cc.nativeFetches += r.usage.fetches; cc.estimatedUsd += r.usd;
+      // the reply's own diagnostics (never text) are kept in the model metrics; bounded, no activity event
+      const diag = replyDiagnostics(r);
+      if (diag && cc.replies.length < 24) cc.replies.push({ purpose: c.purpose.slice(0, 60), ...diag });
       if (r.ok) callMs.push(r.elapsedMs);
       return r;
     },
@@ -243,7 +259,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         const maxRounds = limits.rounds.targeted + limits.rounds.gap;
         for (let n = 1; n <= maxRounds; n++) {
           if (announceAbort()) break;
-          const targets = roundTargets(fields);
+          const targets = roundTargets(fields, { round: n });
           if (targets.length === 0) break; // adequate: stop early
           const kind = n === 1 ? "targeted" : "gap";
           const est = Math.max(25_000, 2 * median(callMs) + 4_000);
@@ -258,7 +274,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           await searchOfficial(state, topics, `round-${n}`);
           // the round looks first where its missing fields are usually answered; while consequential evidence is missing,
           // one held-back copy (HTML or Markdown) of a page already read may fill a slot nothing else took
-          await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)) });
+          await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)), ...(targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {}) });
           designate();
           const fresh = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));

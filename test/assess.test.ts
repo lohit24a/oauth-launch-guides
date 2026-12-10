@@ -257,3 +257,23 @@ test("assessment spends its reply on launch decisions first; scope lists are lef
   assert.match(call.user, /scope lists are read separately/);
   assert.equal(call.maxTokens, 6000);
 });
+
+test("an unparseable assessment says why: cut off at the output limit, invalid JSON or the wrong shape (G7)", async () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, canonicalName: "X", officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [] } satisfies Identity;
+  const official = [{ id: "src_aaa", finalUrl: "https://x.test/a", httpStatus: 200, text: sources.get("src_aaa")!, classification: { class: "official", basis: "verified_apex" } } as unknown as PacketSource];
+  const reasonFor = async (over: Parameters<typeof reply>[0]) => (await assessFields({ identity, sources: official, observations: [], fields: ["production"] }, new FakeLlm(() => reply(over)))).fields[0]!.gap?.reason;
+  assert.equal(await reasonFor({ text: '{"fields":[{"field":"produc', status: "incomplete", incompleteReason: "max_output_tokens" }), "assessment_unavailable:unparseable_output:incomplete_max_output_tokens");
+  assert.equal(await reasonFor({ text: "I cannot answer in JSON.", status: "completed" }), "assessment_unavailable:unparseable_output:invalid_json");
+  assert.equal(await reasonFor({ text: JSON.stringify({ answer: 42 }), status: "completed" }), "assessment_unavailable:unparseable_output:schema_mismatch");
+});
+
+test("the assessment prompt says ids across an omission mark are not consecutive, and separate runs become separate findings (G3)", async () => {
+  const identity = { status: "resolved", input: { raw: "X", kind: "name" }, canonicalName: "X", officialHosts: ["x.test"], officialApexes: ["x.test"], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [] } satisfies Identity;
+  const official = [{ id: "src_aaa", finalUrl: "https://x.test/a", httpStatus: 200, text: sources.get("src_aaa")!, classification: { class: "official", basis: "verified_apex" } } as unknown as PacketSource];
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  await assessFields({ identity, sources: official, observations: [], fields: ["production"] }, llm);
+  const u = llm.calls[0]!.user;
+  assert.match(u, /never consecutive across a \[…\] mark/);
+  assert.match(u, /Cite only ids shown in this request/);
+  assert.match(u, /separate findings, each with its own condition/);
+});

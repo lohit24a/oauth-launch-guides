@@ -34,7 +34,16 @@ export interface SourceRecord {
   links: string[];
   pageMeta: PageMeta;
   retention: { purpose: "verification"; republish: "review-required"; restricted: boolean };
-  provenance: { method: "direct-fetch"; requestedBy: string; elapsedMs: number; redirectChain: string[] };
+  provenance: {
+    method: "direct-fetch"; requestedBy: string; elapsedMs: number; redirectChain: string[];
+    /** Other requested addresses that redirected to this same readable page with identical text, each with its own hops. */
+    redirectAliases?: Array<{ url: string; redirectChain: string[]; requestedBy: string }>;
+  };
+}
+
+/** A page that arrived as an empty JavaScript shell: almost no text from a sizeable HTML body. */
+export function isShell(r: Pick<SourceRecord, "sourceType" | "textBytes" | "bodyBytes" | "textToBodyRatio">): boolean {
+  return r.sourceType === "html" && r.textBytes < 300 && (r.bodyBytes > 3000 || (r.bodyBytes > 400 && r.textToBodyRatio < 0.1));
 }
 
 export function normalizeUrl(u: string): string {
@@ -232,6 +241,21 @@ export class SourceStore {
     const raw = res.body.toString("utf8");
     let text = sourceType === "html" ? htmlToText(raw) : sourceType === "markdown" ? markdownHtmlTables(raw) : raw;
     let truncated = res.truncated;
+    // Another address that redirected to a page already retained, readable and byte-for-byte identical, with the same
+    // classification: recorded as an alias of that record (its own redirect hops kept) instead of a second copy. The
+    // request itself was needed to learn the redirect, so it stays counted. Anything else is retained as before.
+    const finalKey = normalizeUrl(res.finalUrl);
+    if (finalKey !== requested && res.status === 200 && !truncated) {
+      const sha = createHash("sha256").update(text).digest("hex");
+      const cls = this.classifyFn ? this.classifyFn(finalUrl, new URL(requested)) : classifySource(finalUrl, this.scope);
+      const same = [...this.records.values()].find((e) => normalizeUrl(e.finalUrl) === finalKey && e.httpStatus === 200 && !e.truncated && !isShell(e)
+        && e.textSha256 === sha && e.sourceType === sourceType && e.classification.class === cls.class && e.classification.basis === cls.basis && e.provenance.method === "direct-fetch");
+      if (same) {
+        if (!same.aliases.includes(requested)) same.aliases.push(requested);
+        (same.provenance.redirectAliases ??= []).push({ url: requested, redirectChain: res.redirectChain, requestedBy: opts.requestedBy ?? "unspecified" });
+        return same;
+      }
+    }
     const remaining = this.maxTotalChars - this.totalChars;
     if (remaining < 1000) throw new LimitError("retained_chars", `${this.maxTotalChars}`);
     // one cut to whichever cap is tighter (characters never exceed bytes), keeping an API description's security scheme

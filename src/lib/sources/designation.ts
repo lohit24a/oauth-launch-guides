@@ -19,10 +19,12 @@ const MIN_DESIGNATIONS = 2;
 
 export function designatedDocHosts(records: readonly SourceRecord[], scope: IdentityScope, max = 2): Designation[] {
   const found = new Map<string, { via: Set<string>; prefixes: Set<string> }>();
-  for (const r of records) {
+  // each requested address counts on its own, with its own redirect hops: the record's own, and any redirect alias
+  const arrivals = records.flatMap((r) => [{ r, url: r.url, hops: r.provenance?.redirectChain ?? [] }, ...(r.provenance?.redirectAliases ?? []).map((a) => ({ r, url: a.url, hops: a.redirectChain }))]);
+  for (const { r, url, hops } of arrivals) {
     if (r.httpStatus !== 200) continue;
     let from: URL, to: URL;
-    try { from = new URL(r.url); to = new URL(r.finalUrl); } catch { continue; }
+    try { from = new URL(url); to = new URL(r.finalUrl); } catch { continue; }
     const host = normalizeHost(to.hostname);
     if (normalizeHost(from.hostname) === host || isSharedPlatformHost(host) || isPlaceholderHost(host)) continue;
     // only a host not yet trusted in any way: not official, not a shared platform, not community or user content
@@ -33,7 +35,6 @@ export function designatedDocHosts(records: readonly SourceRecord[], scope: Iden
     const segs = from.pathname.split("/").filter(Boolean);
     if (!DOC_WORDS.test(from.pathname) || segs.some((s) => REDIRECT_SEGMENT.test(s) || CATALOG_SEGMENT.test(s))) continue;
     // every hop is on an official host or the destination: no third-party forwarder in between
-    const hops = r.provenance?.redirectChain ?? [];
     const direct = hops.every((h) => { try { const u = new URL(h); return normalizeHost(u.hostname) === host || classifySource(u, scope).class === "official"; } catch { return false; } });
     if (!direct) continue;
     const first = to.pathname.split("/").filter(Boolean)[0];

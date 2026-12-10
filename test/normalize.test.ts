@@ -256,3 +256,24 @@ test("normalization rules: self-service credentials without widening the route o
   assert.ok(sys.includes(ACCESS_ROLES.test_access) && /team or workspace/.test(ACCESS_ROLES.test_access));
   assert.match(ACCESS_ROLES.test_access, /before a provider review unless the evidence says so/);
 });
+
+test("normalization keeps the reply diagnostics (status, incomplete reason, served model, reasoning tokens) and says why a reply was unusable", async () => {
+  const p = withFindings();
+  const cut = await normalizePacket(p, ctxOf(p), new FakeLlm(() => reply({ text: '{"claims":[{"key":"n1","fie', status: "incomplete", incompleteReason: "max_output_tokens", servedModel: "gpt-6.2-sol-2026-11-30", reasoningTokens: 7000 })), { timeoutMs: 1000 });
+  assert.equal(cut.status, "fallback");
+  assert.equal(cut.reason, "unparseable_output:incomplete_max_output_tokens");
+  assert.deepEqual(cut.reply, { status: "incomplete", incompleteReason: "max_output_tokens", servedModel: "gpt-6.2-sol-2026-11-30", reasoningTokens: 7000 });
+  const refused = await normalizePacket(p, ctxOf(p), new FakeLlm(() => reply({ ok: false, text: "", error: "model_refusal", refusedByModel: true, status: "completed" })), { timeoutMs: 1000 });
+  assert.equal(refused.reply?.refusedByModel, true);
+});
+
+test("the normalizer never offers a listing as an example of an optional gate; optional needs cited evidence for the route", async () => {
+  const p = withFindings();
+  const llm = call([out()]);
+  await normalizePacket(p, ctxOf(p), llm, { timeoutMs: 1000 });
+  const prompt = llm.calls[0]!.system + llm.calls[0]!.user;
+  assert.doesNotMatch(prompt, /optional gates such as a marketplace listing/);
+  assert.match(prompt, /optional=true only when the cited evidence establishes that this specific listing or review is optional for the route being evaluated/);
+  assert.match(prompt, /not optional merely because it is a listing/);
+  assert.match(prompt, /not a requirement for direct distribution/);
+});

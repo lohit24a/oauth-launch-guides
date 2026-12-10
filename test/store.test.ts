@@ -181,3 +181,51 @@ test("requests ask for English, and a Markdown page's embedded table is retained
   assert.match(calls[0]?.["accept"] ?? "", /text\/markdown/);
   assert.match(rec.text, /^\| boards:read \| Read boards \|$/m);
 });
+
+// ---- 2026-12-10: two addresses that redirect to one readable page keep one retained copy ----
+test("a second address redirecting to an already retained, readable, identical page becomes an alias: no second copy, no new id", async () => {
+  const f = await fixture((q, r) => {
+    if (q.url === "/ea/scopes" || q.url === "/v2/scopes") { r.statusCode = 302; r.setHeader("location", "/reference/scopes"); r.end(); }
+    else html("<p>Scopes: boards:read lets an app read boards. boards:write lets an app change boards. Each scope is requested on the authorization screen.</p>")(q, r);
+  });
+  try {
+    const store = new SourceStore({ rules, deps, scope: { officialHosts: [], officialApexes: ["p.test"], officialPathPrefixes: [] } });
+    const first = await store.fetch(`http://p.test:${f.port}/reference/scopes`, { requestedBy: "search" });
+    const second = await store.fetch(`http://p.test:${f.port}/ea/scopes`, { requestedBy: "crawl" });
+    assert.equal(second.id, first.id, "the retained record, under its own historical id");
+    assert.equal(store.all().length, 1);
+    assert.equal(store.stats.networkCalls, 2, "the redirect could only be known by asking: that request is still counted");
+    assert.ok(first.aliases.includes(`http://p.test:${f.port}/ea/scopes`));
+    assert.deepEqual(first.provenance.redirectAliases?.map((a) => [a.url, a.requestedBy]), [[`http://p.test:${f.port}/ea/scopes`, "crawl"]]);
+    assert.ok(first.provenance.redirectAliases?.[0]!.redirectChain.length, "its own redirect hops are kept for verification");
+    const hits = f.hits();
+    const again = await store.fetch(`http://p.test:${f.port}/ea/scopes`);
+    assert.equal(again.id, first.id);
+    assert.equal(f.hits(), hits, "a later lookup by the aliased address makes no request");
+  } finally { await f.close(); }
+});
+
+test("a failed, cut-off or different first copy is never the target of an alias: the later copy is retained as before", async () => {
+  let body = "<p>Old text of the page, long enough to be read as documentation by the store and the run.</p>";
+  const f = await fixture((q, r) => {
+    if (q.url === "/missing") { r.statusCode = 404; r.end("no"); return; }
+    if (q.url === "/to-missing") { r.statusCode = 302; r.setHeader("location", "/missing"); r.end(); return; }
+    if (q.url === "/alias") { r.statusCode = 302; r.setHeader("location", "/page"); r.end(); return; }
+    html(body)(q, r);
+  });
+  try {
+    const store = new SourceStore({ rules, deps });
+    const failed = await store.fetch(`http://p.test:${f.port}/missing`);
+    const viaRedirect = await store.fetch(`http://p.test:${f.port}/to-missing`);
+    assert.notEqual(viaRedirect.id, failed.id, "a failed page is never aliased");
+    const page = await store.fetch(`http://p.test:${f.port}/page`);
+    body = "<p>New text: the page changed between the two requests, so the copies differ and both are kept.</p>";
+    const changed = await store.fetch(`http://p.test:${f.port}/alias`);
+    assert.notEqual(changed.id, page.id, "different content is never merged");
+    const small = new SourceStore({ rules, deps, maxTextBytes: 20 });
+    const cut = await small.fetch(`http://p.test:${f.port}/page`);
+    assert.equal(cut.truncated, true);
+    const cut2 = await small.fetch(`http://p.test:${f.port}/alias`);
+    assert.notEqual(cut2.id, cut.id, "a cut-off copy is never aliased");
+  } finally { await f.close(); }
+});
