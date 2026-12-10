@@ -27,6 +27,8 @@ export const ClassificationSchema = z.object({ class: z.enum(["official", "third
 export const CandidateSchema = z.object({
   name: z.string(), homepageUrl: z.string(), entityKey: z.string(), verified: z.boolean(),
   matchStrength: z.enum(["exact", "partial"]), reason: z.string(),
+  /** The search model's own label for the candidate (primary, plausible, unlikely), when it gave one. */
+  likelihood: z.enum(["primary", "plausible", "unlikely"]).optional(),
 });
 export const IdentitySchema = z.object({
   status: z.enum(["resolved", "ambiguous", "unresolved", "rejected"]),
@@ -119,12 +121,28 @@ export const ReplyDiagnosticsSchema = z.object({ status: z.string().max(80).opti
 export const RoundSchema = z.object({ round: z.number(), kind: z.enum(["initial", "targeted", "gap"]), fields: z.array(z.string()), status: z.enum(["completed", "skipped"]), reason: z.string().optional(), httpRequests: z.number(), claudeCalls: z.number(), durationMs: z.number() });
 export const PolicyItemSchema = z.object({ topic: z.string(), publishedAt: z.string().optional(), effectiveAt: z.string().optional(), appliesTo: z.string().optional(), sourceId: z.string(), quote: z.string() });
 
+/** Bounded research diagnostics (no page text, no reply text): rejected citations and discovery decisions per stage. */
+export const DiscoveryStageSchema = z.object({
+  stage: z.string().max(40),
+  offered: z.number(), recorded: z.number(), clipped: z.number(),
+  /** Links or results dropped before ranking, by reason (already requested, in flight, not official, …). */
+  dropped: z.record(z.string(), z.number()),
+  entries: z.array(z.object({ url: z.string().max(160), decision: z.string().max(40), topic: z.string().max(20).optional(), score: z.number().optional(), outcome: z.string().max(40).optional() })).max(30),
+});
+export const DiagnosticsSchema = z.object({
+  citationIssues: z.array(z.object({ round: z.number(), field: z.string(), id: z.string().max(60), reason: z.string().max(60), component: z.string().max(80).optional(), sourceId: z.string().max(40).optional(), passages: z.array(z.string()).max(4).optional() })).max(24),
+  citationIssuesClipped: z.number(),
+  discovery: z.array(DiscoveryStageSchema).max(12),
+});
+export type Diagnostics = z.infer<typeof DiagnosticsSchema>;
+export type DiscoveryStage = z.infer<typeof DiscoveryStageSchema>;
 export const MetricsSchema = z.object({
   elapsedMs: z.number(),
   http: z.object({ total: z.number(), retries: z.number(), byHost: z.record(z.string(), z.number()), maxInFlight: z.number(), dedupHits: z.number() }),
   claude: z.object({ calls: z.number(), searches: z.number(), nativeFetches: z.number(), inputTokens: z.number(), outputTokens: z.number(), estimatedUsd: z.number(), refused: z.number(), replies: z.array(ReplyDiagnosticsSchema.extend({ purpose: z.string().max(60) })).max(24).optional() }),
   composioRequests: z.number(),
   limits: z.record(z.string(), z.union([z.number(), z.string()])),
+  diagnostics: DiagnosticsSchema.optional(),
 });
 
 export const EventSchema = z.object({ seq: z.number(), atMs: z.number(), at: z.string(), kind: z.string(), message: z.string(), data: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional() });

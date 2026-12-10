@@ -120,10 +120,13 @@ function productsOf(verified: Verified[]): Verified[] {
 }
 
 /**
- * Resolve only when the intended product is clearly established: a single product; a deep link inside exactly one; or
- * exactly one carrying the entered name (for an address: labelled primary) with every other judged unlikely.
+ * Resolve only when the intended product is clearly established: a single product; a deep link inside exactly one;
+ * exactly one carrying the entered name (for an address: labelled primary) with every other judged unlikely; or, for an
+ * entered name (owner decision 2026-12-10), exactly one carrying that name and explicitly labelled primary while no
+ * other product is labelled primary. Otherwise the person chooses. `isPrimary` reads the label across a product's
+ * aliases. The competing-entry guard runs before this, so an unverifiable rival never lets one product look certain.
  */
-function choose(products: Verified[], enteredName: string | null, enteredUrl: URL | null): Verified | "ask" | null {
+function choose(products: Verified[], enteredName: string | null, enteredUrl: URL | null, isPrimary: (v: Verified) => boolean = (v) => likelihood(v) === "primary"): Verified | "ask" | null {
   if (products.length === 0) return null;
   if (products.length === 1) return products[0]!;
   if (enteredUrl) {
@@ -137,6 +140,7 @@ function choose(products: Verified[], enteredName: string | null, enteredUrl: UR
   }
   const lead = enteredName ? products.filter((v) => sameName(v.cand.name, enteredName)) : products.filter((v) => likelihood(v) === "primary");
   if (lead.length === 1 && products.every((v) => v === lead[0] || likelihood(v) === "unlikely")) return lead[0]!;
+  if (enteredName && lead.length === 1 && isPrimary(lead[0]!) && products.every((v) => v === lead[0] || !isPrimary(v))) return lead[0]!;
   return "ask";
 }
 
@@ -167,7 +171,7 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
   };
 
   const verify = async (name: string, homepageUrl: string, strength: "exact" | "partial", corroborate: ((u: URL) => boolean) | null, nameForBrand: string | null, rawCand: RawCandidate | undefined, order: number) => {
-    const mk = (verifiedFlag: boolean, reason: string, entityKey = "", host = homepageUrl): IdentityCandidate => ({ name, homepageUrl: host, entityKey, verified: verifiedFlag, matchStrength: strength, reason });
+    const mk = (verifiedFlag: boolean, reason: string, entityKey = "", host = homepageUrl): IdentityCandidate => ({ name, homepageUrl: host, entityKey, verified: verifiedFlag, matchStrength: strength, reason, ...(rawCand?.likelihood ? { likelihood: rawCand.likelihood } : {}) });
     const note = (c: IdentityCandidate) => { considered.push(c); events.emit("identity_candidate", `Candidate "${c.name}" at ${safeHost(c.homepageUrl)}: ${c.verified ? "verified" : "rejected"} (${c.reason})`, { host: safeHost(c.homepageUrl), verified: c.verified, reason: c.reason }); };
     const v = validateUrl(homepageUrl, gov.rules);
     if (!v.ok) return note(mk(false, `unsafe_url:${v.reason}`));
@@ -296,7 +300,9 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
     events.emit("identity_unresolved", "Another possible application in the reply could not be checked, so no identity is asserted and no research will run", { competing: competing.length });
     return { ...emptyIdentity(raw, input.kind, "unresolved", "competing_candidate_unparseable"), candidates: considered, discarded: considered };
   }
-  const pick = competing.length ? "ask" : choose(products, input.kind === "name" ? input.name : null, addressName ? null : enteredUrl);
+  // a product counts as labelled primary when any of its verified aliases carries the label
+  const isPrimary = (p: Verified) => verified.some((v) => v.cand.entityKey === p.cand.entityKey && sameName(v.cand.name, p.cand.name) && v.raw?.likelihood === "primary");
+  const pick = competing.length ? "ask" : choose(products, input.kind === "name" ? input.name : null, addressName ? null : enteredUrl, isPrimary);
   if (pick === "ask" || pick === null) {
     const exactFirst = (v: Verified) => (input.kind === "name" && sameName(v.cand.name, input.name) ? 0 : 1);
     const ordered = [...products].sort((a, b) => exactFirst(a) - exactFirst(b) || RANK[likelihood(a)] - RANK[likelihood(b)] || a.order - b.order);
@@ -308,7 +314,9 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
   if (others.length) {
     const list = others.map((x) => `"${x.cand.name}" (${safeHost(x.cand.homepageUrl)})`).join(", ");
     assumptions.push(input.kind === "name"
-      ? `The name matched several real applications; "${chosen.cand.name}" was chosen as the only one with exactly that name, the others being judged unlikely. Other candidates: ${list}.`
+      ? (others.every((o) => likelihood(o) === "unlikely")
+        ? `The name matched several real applications; "${chosen.cand.name}" was chosen as the only one with exactly that name, the others being judged unlikely. Other candidates: ${list}.`
+        : `The name matched several real applications; "${chosen.cand.name}" was chosen as the only one with exactly that name, labelled by the search as the primary meaning of the name. Other applications with a similar name: ${list}.`)
       : `This address belongs to "${chosen.cand.name}"; the site also offers ${list}.`);
   }
 

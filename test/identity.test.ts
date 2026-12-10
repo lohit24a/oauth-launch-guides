@@ -94,9 +94,14 @@ test("one exact match among several verified candidates resolves with an explici
     assert.equal(r.canonicalName, "Acme");
     assert.ok(r.assumptions.some((s) => /Acme Extras/.test(s)));
     assert.equal(r.discarded.length, 1);
-    // a genuinely plausible alternative is asked about, even with a slightly different name (2026-12-08)
+    // the exact name labelled primary resolves over a plausible alternative, which is named (owner decision 2026-12-10)
     const plausible = llmWith([cand("Acme", a, { likelihood: "primary" }), cand("Acme Extras", b, { matchStrength: "partial", likelihood: "plausible" })], [a, b]);
-    assert.equal((await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, llm: plausible })).status, "ambiguous");
+    const p = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, llm: plausible });
+    assert.deepEqual([p.status, p.canonicalName], ["resolved", "Acme"]);
+    assert.ok(p.assumptions.some((x) => /Acme Extras/.test(x) && /primary/.test(x) && !/judged unlikely/.test(x)), p.assumptions.join(" | "));
+    // two products both labelled primary are still a choice
+    const twoPrimary = llmWith([cand("Acme", a, { likelihood: "primary" }), cand("Acme Extras", b, { matchStrength: "partial", likelihood: "primary" })], [a, b]);
+    assert.equal((await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, llm: twoPrimary })).status, "ambiguous");
   } finally { await e.done(); }
 });
 
@@ -192,11 +197,16 @@ test("products sharing one domain: the exact name wins, whichever homepage answe
       const r = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, store, llm: llmWith(order, [main]) });
       assert.deepEqual([r.status, r.canonicalName], ["resolved", "Acme"]);
     }
-    // distinct products on one site are never merged into one identity: when both are plausible, the person chooses
+    // distinct products on one site are never merged into one identity: the exact name labelled primary is chosen and the
+    // other is named (owner decision 2026-12-10); when both are labelled primary, the person chooses
     const store = new SourceStore({ fetcher: (url, o) => e.gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }) });
     const both = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, store, llm: llmWith([cand("Acme", main, { likelihood: "primary" }), cand("Acme Soloist", sub, { matchStrength: "partial", likelihood: "plausible" })], [main]) });
-    assert.equal(both.status, "ambiguous");
-    assert.deepEqual(both.candidates.filter((c) => c.verified).map((c) => c.name), ["Acme", "Acme Soloist"]);
+    assert.deepEqual([both.status, both.canonicalName], ["resolved", "Acme"]);
+    assert.ok(both.assumptions.some((x) => /Acme Soloist/.test(x)));
+    const store2 = new SourceStore({ fetcher: (url, o) => e.gov.fetch(url, { kind: "docs", timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }) });
+    const twoPrimary = await resolveIdentity(input("Acme"), "Acme", { ...e.ctx, store: store2, llm: llmWith([cand("Acme", main, { likelihood: "primary" }), cand("Acme Soloist", sub, { matchStrength: "partial", likelihood: "primary" })], [main]) });
+    assert.equal(twoPrimary.status, "ambiguous");
+    assert.deepEqual(twoPrimary.candidates.filter((c) => c.verified).map((c) => c.name).sort(), ["Acme", "Acme Soloist"]);
   } finally { await e.done(); }
 });
 
@@ -220,8 +230,11 @@ test("aliases of one product are merged (case, punctuation, company suffix); a s
     const one = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e.ctx, llm: llmWith([cand("Mercuryish", a, { likelihood: "primary" }), cand("Mercuryish, Inc.", alias, { likelihood: "plausible" })], [a]) });
     assert.deepEqual([one.status, one.canonicalName], ["resolved", "Mercuryish"], "an alias is the same product, not a choice");
     const two = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e.ctx, llm: llmWith([cand("Mercuryish", a, { likelihood: "primary" }), cand("Mercuryish Global", g, { matchStrength: "partial", likelihood: "plausible" })], [a, g]) });
-    assert.equal(two.status, "ambiguous");
-    assert.equal(two.candidates[0]!.name, "Mercuryish", "the exact name is offered first");
+    assert.deepEqual([two.status, two.canonicalName], ["resolved", "Mercuryish"], "the exact name labelled primary is chosen (owner decision 2026-12-10)");
+    assert.ok(two.assumptions.some((x) => /Mercuryish Global/.test(x)));
+    const asked = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e.ctx, llm: llmWith([cand("Mercuryish", a, { likelihood: "primary" }), cand("Mercuryish Global", g, { matchStrength: "partial", likelihood: "primary" })], [a, g]) });
+    assert.equal(asked.status, "ambiguous");
+    assert.equal(asked.candidates[0]!.name, "Mercuryish", "the exact name is offered first");
   } finally { await e.done(); }
 });
 
@@ -375,5 +388,52 @@ test("an address lookup uses the same parsing: null fields are accepted, a credi
     assert.deepEqual([offSite.status, offSite.canonicalName], ["resolved", "Alpha"], "an off-site entry is never this address's product");
     const garbage = await resolveIdentity(url, home, { ...e.ctx, llm: new FakeLlm(() => reply({ text: "nothing" })) });
     assert.deepEqual([garbage.status, garbage.reason], ["unresolved", "address_lookup_failed"]);
+  } finally { await e.done(); }
+});
+
+// ---- 2026-12-10: an exact name the model labels primary resolves (owner decision); genuine ambiguity still asks ----
+test("identity rule: the one exact name labelled primary resolves; two exact names, two primaries or an unlabelled exact name still ask", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const miro = e.site.url("miroish.test", "/"), gams = e.site.url("gamsish.test", "/miroish"), other = e.site.url("miroish-two.test", "/");
+    e.site.set("miroish.test", "/", { body: page("Miroish | Online whiteboard", "<p>Miroish developer platform.</p>") });
+    e.site.set("gamsish.test", "/miroish", { body: page("GAMSISH MIROISH", "<p>Miroish model deployment for GAMSISH.</p>") });
+    e.site.set("miroish-two.test", "/", { body: page("Miroish Two", "<p>Another Miroish.</p>") });
+    const resolveWith = (c: unknown[], results: string[]) => resolveIdentity(input("Miroish"), "Miroish", { ...e.ctx, llm: llmWith(c, results) });
+    // 1. exact primary + plausible non-exact alternative: resolves, the alternative is named, labels are recorded
+    const r = await resolveWith([cand("Miroish", miro, { likelihood: "primary" }), cand("GAMSISH MIROISH", gams, { matchStrength: "partial", likelihood: "plausible" })], [miro, gams]);
+    assert.deepEqual([r.status, r.canonicalName], ["resolved", "Miroish"]);
+    assert.ok(r.assumptions.some((x) => /GAMSISH MIROISH/.test(x)));
+    // 2. two exact-name products: ask
+    assert.equal((await resolveWith([cand("Miroish", miro, { likelihood: "primary" }), cand("Miroish", other, { likelihood: "plausible" })], [miro, other])).status, "ambiguous");
+    // 3. two primaries: ask
+    assert.equal((await resolveWith([cand("Miroish", miro, { likelihood: "primary" }), cand("GAMSISH MIROISH", gams, { matchStrength: "partial", likelihood: "primary" })], [miro, gams])).status, "ambiguous");
+    // 4. the exact name is not labelled primary (absent label, or plausible) while a plausible alternative remains: ask
+    assert.equal((await resolveWith([cand("Miroish", miro), cand("GAMSISH MIROISH", gams, { matchStrength: "partial", likelihood: "plausible" })], [miro, gams])).status, "ambiguous");
+    assert.equal((await resolveWith([cand("Miroish", miro, { likelihood: "plausible" }), cand("GAMSISH MIROISH", gams, { matchStrength: "partial", likelihood: "plausible" })], [miro, gams])).status, "ambiguous");
+    // 5. a credible malformed competitor still blocks a confident answer
+    const blocked = await resolveWith([cand("Miroish", miro, { likelihood: "primary" }), { name: "Miroish Labs", homepageUrl: e.site.url("labs.test", "/") }], [miro]);
+    assert.deepEqual([blocked.status, blocked.reason], ["unresolved", "competing_candidate_unparseable"]);
+    // 6. an unverified exact name is never chosen: the exact-name homepage does not verify, so the alternative is not "the" answer by default either
+    const unverified = await resolveWith([cand("Miroish", e.site.url("ghostish.test", "/"), { likelihood: "primary" }), cand("GAMSISH MIROISH", gams, { matchStrength: "partial", likelihood: "plausible" })], [e.site.url("ghostish.test", "/"), gams]);
+    assert.notEqual(unverified.canonicalName, "Miroish");
+    assert.ok(!unverified.officialHosts.includes("ghostish.test"));
+  } finally { await e.done(); }
+});
+
+test("identity rule: the primary label of an alias counts; an explicit website keeps its own rules", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const a = e.site.url("miroish.test", "/"), alias = e.site.url("miroish.test", "/company"), gams = e.site.url("gamsish.test", "/");
+    e.site.set("miroish.test", "/", { body: page("Miroish | Online whiteboard", "<p>Miroish API</p>") });
+    e.site.set("miroish.test", "/company", { body: page("Miroish, Inc.", "<p>About Miroish</p>") });
+    e.site.set("gamsish.test", "/", { body: page("Miroish Studio", "<p>Miroish Studio for GAMSISH</p>") });
+    // the first alias carries no label; the second alias of the same product is labelled primary
+    const r = await resolveIdentity(input("Miroish"), "Miroish", { ...e.ctx, llm: llmWith([cand("Miroish", a), cand("Miroish, Inc.", alias, { likelihood: "primary" }), cand("Miroish Studio", gams, { matchStrength: "partial", likelihood: "plausible" })], [a, gams]) });
+    assert.deepEqual([r.status, r.canonicalName], ["resolved", "Miroish"]);
+    assert.equal(r.candidates.find((c) => c.name === "Miroish Studio")?.likelihood, "plausible", "the model's label is recorded on the candidate");
+    // 7. an explicit website still resolves from its own page, without any model call
+    const site = await resolveIdentity({ ok: true, kind: "url", url: a }, a, { ...e.ctx, llm: llmWith([], []) });
+    assert.deepEqual([site.status, site.canonicalName], ["resolved", "Miroish"]);
   } finally { await e.done(); }
 });
