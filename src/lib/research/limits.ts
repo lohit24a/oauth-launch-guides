@@ -1,4 +1,5 @@
 // Per-run resource limits (conservative defaults). Targets are provisional and measured, not guarantees.
+import { MODEL } from "../claude/model.ts";
 export interface RunLimits {
   /** Intended research-stage target: no optional work projected to finish after it. */
   deadlineTargetMs: number;
@@ -38,8 +39,11 @@ export interface StageLimits { usefulMs: number; cutoffMs: number; buildMaxCalls
  * calls and totalUsd - ledgerUsd; the time left after its hard cutoff covers normalization, the support check and saving.
  */
 export const RUN_PLAN = {
-  totalCalls: 12, totalSearches: 8, totalFetches: 1, totalUsd: 0.5,
-  ledgerCalls: 3, ledgerUsd: 0.1,
+  // GPT-6.2 Sol (2026-12-10): $1.50 per run, equal to the database reservation. The validation holdback covers the
+  // normalization (~$0.156 reserved: ~14K estimated input tokens, 12K output ceiling) and support-check (~$0.219: ~38K,
+  // 12K) reservations together ($0.375), and is released as protected budget (BudgetGuard.releaseHold).
+  totalCalls: 12, totalSearches: 8, totalFetches: 1, totalUsd: 1.5,
+  ledgerCalls: 3, ledgerUsd: 0.4,
   researchTargetMs: 80_000, researchHardMs: 105_000,
   persistMs: 10_000, requestCutoffMs: 175_000,
 } as const;
@@ -49,11 +53,12 @@ export const STAGE_DEFAULTS: StageLimits = {
   usefulMs: 120_000,
   cutoffMs: 180_000,
   buildMaxCalls: 3,
-  buildUsd: 0.1,
+  buildUsd: 0.4,
   normalizationTimeoutMs: 45_000,
   semanticTimeoutMs: 30_000,
   maxPromptTokens: 40_000,
-  maxTokens: 8_000,
+  /** Output ceiling for normalization and the support check; reasoning tokens count against it. */
+  maxTokens: 12_000,
 };
 
 /**
@@ -76,8 +81,9 @@ export function defaultLimits(): RunLimits {
     deadlineTargetMs: 85_000,
     deadlineHardMs: 110_000,
     http: { maxRequests: 60, maxPerHost: 15, maxConcurrent: 4, docsTimeoutMs: 15_000, probeTimeoutMs: 10_000, docsMaxBytes: 2 * 1024 * 1024, probeMaxBytes: 1024 * 1024, maxRetries: 1 },
-    claude: { model: "claude-haiku-5-5", maxCalls: 12, maxSearches: 8, maxSearchesPerCall: 3, maxNativeFetches: 1, maxTokens: 6_000, maxPromptTokens: 60_000, callTimeoutMs: 60_000 },
-    cost: { perRunUsd: 0.5, taskUsd: 2.5 },
+    // maxTokens: the assessment's output ceiling, reasoning included (6,000 asked + 4,000 reasoning allowance)
+    claude: { model: MODEL, maxCalls: 12, maxSearches: 8, maxSearchesPerCall: 3, maxNativeFetches: 1, maxTokens: 10_000, maxPromptTokens: 60_000, callTimeoutMs: 60_000 },
+    cost: { perRunUsd: 1.1, taskUsd: 2.5 },
     text: { maxCharsPerSource: 150_000, maxCharsTotal: 1_000_000, maxSources: 40, maxLinksPerRound: 6 },
     rounds: { targeted: 1, gap: 2 },
     probes: { maxProbes: 12, maxPerHost: 2 },

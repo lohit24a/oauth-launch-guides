@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import type { LlmPort } from "../claude/port.ts";
 import type { EventSink } from "../research/events.ts";
+import { MODEL } from "../claude/model.ts";
 import { STAGE_DEFAULTS, type StageLimits } from "../research/limits.ts";
 import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.ts";
 import { istTimestamp } from "./sanitize.ts";
@@ -145,7 +146,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     claims, rejected, conflicts, sourceRefs, observationRefs, fields,
     lookups: { composio: packet.structured.composio },
     pipeline: {
-      normalization: { status: norm.status, ...(norm.reason ? { reason: norm.reason } : {}), model: norm.usage.inputTokens > 0 ? "claude-haiku-5-5" : "none", elapsedMs: norm.elapsedMs, inputTokens: norm.usage.inputTokens, outputTokens: norm.usage.outputTokens, usd: norm.usage.usd },
+      normalization: { status: norm.status, ...(norm.reason ? { reason: norm.reason } : {}), model: norm.usage.inputTokens > 0 ? MODEL : "none", elapsedMs: norm.elapsedMs, inputTokens: norm.usage.inputTokens, outputTokens: norm.usage.outputTokens, usd: norm.usage.usd },
       semantic: { status: report.status, ...(report.reason ? { reason: report.reason } : {}), checked: report.checked.length, method: "ai_batch_check", disclaimer: SEMANTIC_DISCLAIMER, elapsedMs: report.elapsedMs, inputTokens: report.usage.inputTokens, outputTokens: report.usage.outputTokens, usd: report.usage.usd },
     },
   };

@@ -124,7 +124,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
       limits: { ...over, deadlineTargetMs: over.deadlineTargetMs ?? RUN_PLAN.researchTargetMs, deadlineHardMs: over.deadlineHardMs ?? RUN_PLAN.researchHardMs, claude: { maxCalls: RUN_PLAN.totalCalls - RUN_PLAN.ledgerCalls, ...over.claude } },
       onEvent: (e) => activity("research", e.kind, e.message),
     });
-    guard.setHold({ usd: 0, requests: 0 });
+    guard.releaseHold(); // the validation money becomes protected budget for normalization and the support check
     trace?.save("packet", packet);
     if (signal.aborted) return cancelled();
 

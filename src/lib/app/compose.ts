@@ -1,9 +1,8 @@
 // Production composition root (server only). Live research is enabled only when every safeguard is configured;
 // otherwise the same pipeline runs with a control that refuses, so curated matches and disambiguation still work.
 import path from "node:path";
-import { PaidClient } from "../claude/client.ts";
 import { CostLedger } from "../claude/ledger.ts";
-import { GovernedLlm } from "../claude/port.ts";
+import { ResponsesLlm } from "../claude/responses.ts";
 import { productionCurated } from "../curated/registry.ts";
 import { loadHumanObservations } from "../evidence/humanObs.ts";
 import { collectSecrets } from "../evidence/sanitize.ts";
@@ -25,7 +24,7 @@ export function snapshotStore(env: Env): SnapshotStore {
 export function composeGeneration(env: Env, headers: Headers): { deps: GenerateDeps; visitor: string; enabled: boolean } {
   const secrets = [...collectSecrets(env), ...[env["SUPABASE_SECRET_KEY"], env["VISITOR_HASH_SECRET"]].filter((s): s is string => !!s && s.length >= 8)];
   const supabase = supabaseFromEnv(env);
-  const key = env["ANTHROPIC_API_KEY"];
+  const key = env["OPENAI_API_KEY"]; // the only production model provider (GPT-6.2 Sol, owner decision 2026-12-10)
   const visitor = visitorKey(headers, env);
   // a cap that was set but cannot be read refuses research rather than running without it
   const rawCap = env["GENERATION_TASK_CAP_USD"];
@@ -39,7 +38,7 @@ export function composeGeneration(env: Env, headers: Headers): { deps: GenerateD
   const deps: GenerateDeps = {
     ...spend,
     provenance: "production",
-    llm: (gov, guard) => new GovernedLlm(new PaidClient(key ?? "", guard), gov),
+    llm: (gov, guard) => new ResponsesLlm(key ?? "", guard, gov),
     store: snapshotStore(env),
     control: enabled ? new SupabaseControl(supabase!) : disabledControl,
     curated: productionCurated(),

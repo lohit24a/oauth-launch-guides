@@ -154,7 +154,8 @@ const RawFinding = z.object({
     z.object({ kind: z.literal("source"), passages: z.array(z.string()) }),
     z.object({ kind: z.literal("observation"), observationId: z.string() }),
   ]),
-  publishedAt: z.string().optional(), effectiveAt: z.string().optional(), appliesTo: z.string().optional(),
+  // strict Structured Outputs require every property: a date or condition that does not apply arrives as null
+  publishedAt: z.string().nullish(), effectiveAt: z.string().nullish(), appliesTo: z.string().nullish(),
 });
 type RawFinding = z.infer<typeof RawFinding>;
 const OutSchema = z.object({
@@ -215,7 +216,7 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
       properties: {
         field: { type: "string", enum: [...want].sort((a, b) => REPLY_ORDER.indexOf(a) - REPLY_ORDER.indexOf(b)) },
         components: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "status", "findingIds"], properties: { id: { type: "string" }, status: { type: "string", enum: ["satisfied", "not_applicable", "missing"] }, findingIds: { type: "array", items: { type: "string" } } } } },
-        findings: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "text", "evidence"], properties: { id: { type: "string" }, text: { type: "string" }, evidence: { anyOf: evidenceVariants }, publishedAt: { type: "string" }, effectiveAt: { type: "string" }, appliesTo: { type: "string" } } } },
+        findings: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "text", "evidence", "publishedAt", "effectiveAt", "appliesTo"], properties: { id: { type: "string" }, text: { type: "string" }, evidence: { anyOf: evidenceVariants }, publishedAt: { type: ["string", "null"] }, effectiveAt: { type: ["string", "null"] }, appliesTo: { type: ["string", "null"] } } } },
       },
     } } },
   };

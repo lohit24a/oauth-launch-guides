@@ -8,9 +8,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { BudgetGuard } from "../src/lib/claude/budgetGuard.ts";
-import { PaidClient } from "../src/lib/claude/client.ts";
 import { CostLedger } from "../src/lib/claude/ledger.ts";
-import { CappedLlm, GovernedLlm } from "../src/lib/claude/port.ts";
+import { CappedLlm } from "../src/lib/claude/port.ts";
+import { ResponsesLlm } from "../src/lib/claude/responses.ts";
 import { approvalHash, nextVersion, publishCurated, uncheckedCritical } from "../src/lib/curated/approval.ts";
 import { buildLedger } from "../src/lib/evidence/build.ts";
 import { loadHumanObservations, matchesIdentity, refFromHuman, humanCandidates } from "../src/lib/evidence/humanObs.ts";
@@ -151,8 +151,8 @@ if (command === "fetch") {
 }
 
 // ---- check: one paid, batched support check ----
-const key = process.env["ANTHROPIC_API_KEY"];
-if (!key) { console.error("ANTHROPIC_API_KEY is not set in the environment"); process.exit(2); }
+const key = process.env["OPENAI_API_KEY"];
+if (!key) { console.error("OPENAI_API_KEY is not set in the environment"); process.exit(2); }
 const cache = JSON.parse(fs.readFileSync(cacheFile, "utf8")) as Awaited<ReturnType<typeof fetchAll>>;
 const costFile = path.join(".research-data", "phase3b-ledger.jsonl");
 const costLedger = new CostLedger(costFile);
@@ -162,7 +162,7 @@ const base = defaultLimits();
 const limits = { ...base, claude: { ...base.claude, maxTokens: 8000, maxPromptTokens: STAGE_DEFAULTS.maxPromptTokens, callTimeoutMs: 150_000 } };
 const gov = new RunGovernor(limits);
 const guard = new BudgetGuard(SPEND_CAP_USD, { maxRequests: 1, maxSearchUses: 0, maxFetchUses: 0, maxSonnet: 0, maxPerRequestSearch: 0, maxPerRequestFetch: 0, maxTokensPerRequest: 8000, maxPromptTokens: limits.claude.maxPromptTokens }, { ledger: costLedger, runId: `curate-${slug}-${Date.now().toString(36)}`, taskCapUsd: SPEND_CAP_USD });
-const capped = new CappedLlm(new GovernedLlm(new PaidClient(key, guard), gov), 1);
+const capped = new CappedLlm(new ResponsesLlm(key, guard, gov), 1);
 // the check's short notes explain a rejection; the raw reply is kept (git-ignored) for diagnosis and decides nothing
 let reply = "";
 const llm = { call: async (c: Parameters<typeof capped.call>[0]) => { const r = await capped.call(c); reply = r.text; return r; } };

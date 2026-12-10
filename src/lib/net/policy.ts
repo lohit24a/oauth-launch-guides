@@ -177,7 +177,9 @@ export const SERVICE_ROUTES: readonly ServiceRoute[] = [
   { host: "backend.composio.dev", method: "POST", path: new RegExp(`^/api/v3\\.1/toolkits/${SLUG}/scopes/coverage$`) },
   { host: "backend.composio.dev", method: "GET", path: /^\/api\/v3\.1\/tools$/ },
   { host: "backend.composio.dev", method: "GET", path: /^\/api\/v3\.1\/triggers_types$/ },
-  // Anthropic: messages, token counting, model listing.
+  // OpenAI: the Responses API only (the production model, 2026-12-10).
+  { host: "api.openai.com", method: "POST", path: /^\/v1\/responses$/ },
+  // Anthropic: messages, token counting, model listing (Phase 1 code and local tools only).
   { host: "api.anthropic.com", method: "POST", path: /^\/v1\/messages$/ },
   { host: "api.anthropic.com", method: "POST", path: /^\/v1\/messages\/count_tokens$/ },
   { host: "api.anthropic.com", method: "GET", path: /^\/v1\/models$/ },

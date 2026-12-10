@@ -6,14 +6,13 @@ import { runResearch } from "../src/lib/research/run.ts";
 import { defaultLimits } from "../src/lib/research/limits.ts";
 import { BudgetGuard } from "../src/lib/claude/budgetGuard.ts";
 import { CostLedger } from "../src/lib/claude/ledger.ts";
-import { PaidClient } from "../src/lib/claude/client.ts";
-import { GovernedLlm } from "../src/lib/claude/port.ts";
+import { ResponsesLlm } from "../src/lib/claude/responses.ts";
 import { collectSecrets } from "../src/lib/evidence/sanitize.ts";
 
 const input = process.argv.slice(2).join(" ").trim();
 if (!input) { console.error('usage: npm run research -- "<application name or website>"'); process.exit(2); }
-const key = process.env["ANTHROPIC_API_KEY"];
-if (!key) { console.error("ANTHROPIC_API_KEY is not set in the environment (.env.local)"); process.exit(2); }
+const key = process.env["OPENAI_API_KEY"];
+if (!key) { console.error("OPENAI_API_KEY is not set in the environment (.env.local)"); process.exit(2); }
 
 const limits = defaultLimits();
 const runId = `run-${Date.now().toString(36)}`;
@@ -26,7 +25,7 @@ const packet = await runResearch(input, {
   secrets: collectSecrets(process.env),
   llm: (gov) => {
     const guard = new BudgetGuard(limits.cost.perRunUsd, { maxRequests: limits.claude.maxCalls, maxSearchUses: limits.claude.maxSearches, maxFetchUses: limits.claude.maxNativeFetches, maxSonnet: 0, maxPerRequestSearch: limits.claude.maxSearchesPerCall, maxPerRequestFetch: 1, maxTokensPerRequest: limits.claude.maxTokens, maxPromptTokens: limits.claude.maxPromptTokens }, { ledger, runId, taskCapUsd: limits.cost.taskUsd });
-    return new GovernedLlm(new PaidClient(key, guard), gov);
+    return new ResponsesLlm(key, guard, gov);
   },
   onEvent: (e) => console.log(`[${(e.atMs / 1000).toFixed(1).padStart(5)}s] ${e.kind.padEnd(20)} ${e.message}`),
 });
