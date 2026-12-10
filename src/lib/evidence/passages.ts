@@ -177,6 +177,74 @@ export const upTo = (segs: Seg[], limit: number) => segs.filter((s) => s.end <= 
 /** Page text that imitates a passage id is shown as plain text, so it cannot pass for a code-assigned id. */
 export const neutralizeMarkers = (s: string) => s.replace(/\[(P\d+\.\d+)\]/g, "($1)");
 
+/** Exactly what a call is shown for source number `n`: numbered passages in page order, omissions marked, never hidden. */
+export function renderPassages(n: number, text: string, shown: readonly Seg[]): string {
+  if (shown.length === 0) return "";
+  const out: string[] = [];
+  let prev: Seg | undefined;
+  for (const seg of shown) {
+    if (prev && seg.index !== prev.index + 1) out.push("[…]");
+    const body = neutralizeMarkers(collapse(text.slice(seg.start, seg.end)));
+    out.push(`[P${n}.${seg.index + 1}] ${seg.kind === "heading" && !/^(#|\*\*)/.test(body) ? `## ${body}` : body}`);
+    prev = seg;
+  }
+  const rest = text.length - prev!.end;
+  if (text.slice(prev!.end).trim()) out.push(`(${rest.toLocaleString("en-US")} more characters of this page were not shown)`);
+  return out.join("\n");
+}
+
+// Words that state rules: obligations, approvals, distribution, administrators, limits, scopes and fees (counted, capped).
+const RULE_TERMS = /\b(?:approv\w*|review\w*|verif\w*|certif\w*|submi\w*|eligib\w*|admin\w*|install\w*|distribut\w*|publish\w*|marketplace|listing|quotas?|rate limits?|scopes?|permissions?|credentials?|partners?|must|required?|unless|except|only|optional|fees?|paid|restrict\w*)\b/gi;
+const DURATION = /\b\d+(?:\s*(?:-|–|to)\s*\d+)?\s+(?:business\s+|working\s+)?(?:minutes?|hours?|days?|weeks?|months?)\b/i;
+/** The opening of a long page (title, overview) is always shown, up to this many characters. */
+const HEAD = 2000;
+
+/**
+ * The passages one call shows of one page, within `limit` characters of the ACTUAL serialized text (ids, heading
+ * markup, `[…]` separators and the closing note, as renderPassages writes them for source number `n`). The whole page is
+ * shown only when that fits. Otherwise: the opening, then the passages that state rules anywhere on the page (best first),
+ * each with its neighbours in the same section, its section heading and, for a table row, the table's header row, so a
+ * "must" keeps its subject and qualifier. Offsets stay exact; a citation can never span an omission (PassageView.resolve).
+ * Ideas from meet987654/OAuth-Runway lib/agent/discover.ts (rule lines with a neighbour each side, from the whole page) and
+ * Dev-31/permission-slip lib/trim.js (paragraph scoring with a duration bonus), reimplemented; the effect of a head-only
+ * cut was measured by swethankreddy/greenlight-oauth-guides' long-page evaluation.
+ */
+export function selectPassages(segs: Seg[], text: string, limit: number, n = 1): Seg[] {
+  const keep = new Set<number>();
+  const size = () => renderPassages(n, text, segs.filter((s) => keep.has(s.index))).length;
+  for (const s of segs) keep.add(s.index);
+  if (segs.length === 0 || size() <= limit) return segs;
+  keep.clear();
+  const tryAdd = (group: Seg[]): boolean => {
+    const add = group.filter((s) => !keep.has(s.index));
+    if (!add.length) return true;
+    for (const s of add) keep.add(s.index);
+    if (size() <= limit) return true;
+    for (const s of add) keep.delete(s.index);
+    return false;
+  };
+  const head = Math.min(HEAD, Math.floor(limit / 4));
+  for (const s of segs) if (s.end > head || !tryAdd([s])) break;
+  const headingOf = (s: Seg) => { for (let i = s.index - 1; i >= 0 && segs[i]!.section === s.section; i--) if (segs[i]!.kind === "heading") return segs[i]; return undefined; };
+  const headerRowOf = (s: Seg) => { for (let i = s.index - 1; i >= 0 && segs[i]!.kind === "row"; i--) if (segs[i]!.header) return segs[i]; return undefined; };
+  const ranked = segs.filter((s) => !keep.has(s.index) && s.kind !== "heading" && !s.header).flatMap((s) => {
+    const t = text.slice(s.start, s.end);
+    const words = (t.match(RULE_TERMS) ?? []).length;
+    return words ? [{ s, score: Math.min(words, 6) + (DURATION.test(t) ? 3 : 0) }] : [];
+  }).sort((a, b) => b.score - a.score || a.s.index - b.s.index);
+  for (const { s } of ranked) {
+    if (keep.has(s.index)) continue;
+    const group = [s];
+    for (const nb of [segs[s.index - 1], segs[s.index + 1]]) if (nb && nb.section === s.section && nb.kind !== "heading") group.push(nb);
+    const heading = headingOf(s);
+    if (heading) group.push(heading);
+    const header = s.kind === "row" ? headerRowOf(s) : undefined;
+    if (header) group.push(header);
+    tryAdd(group);
+  }
+  return segs.filter((s) => keep.has(s.index));
+}
+
 interface Entry { sourceId: string; n: number; text: string; seg: Seg }
 export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[] } | { ok: false; reason: string };
 
@@ -203,18 +271,7 @@ export class PassageView {
   /** Numbered lines for the prompt; omissions are marked, never hidden. */
   render(sourceId: string): string {
     const src = this.sources.find((s) => s.sourceId === sourceId);
-    if (!src || src.shown.length === 0) return "";
-    const out: string[] = [];
-    let prev: Seg | undefined;
-    for (const seg of src.shown) {
-      if (prev && seg.index !== prev.index + 1) out.push("[…]");
-      const body = neutralizeMarkers(collapse(src.text.slice(seg.start, seg.end)));
-      out.push(`[P${src.n}.${seg.index + 1}] ${seg.kind === "heading" && !/^(#|\*\*)/.test(body) ? `## ${body}` : body}`);
-      prev = seg;
-    }
-    const rest = src.text.length - prev!.end;
-    if (src.text.slice(prev!.end).trim()) out.push(`(${rest.toLocaleString("en-US")} more characters of this page were not shown)`);
-    return out.join("\n");
+    return src ? renderPassages(src.n, src.text, src.shown) : "";
   }
 
   /** Resolve one citation: shown ids, one source, consecutive, within one section; headings stay context. */

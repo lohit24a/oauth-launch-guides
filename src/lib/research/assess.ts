@@ -4,7 +4,7 @@
 import { z } from "zod";
 import type { LlmPort } from "../claude/port.ts";
 import { normalizeQuoteText } from "../evidence/text.ts";
-import { PassageView, segment, upTo } from "../evidence/passages.ts";
+import { PassageView, segment, selectPassages } from "../evidence/passages.ts";
 import { parseJsonReply, salvageObjects } from "./json.ts";
 import { FIELD_IDS, FIELD_SPECS, type FieldAssessment, type FieldId, type Finding, type Identity, type PacketSource, type ProbeObservation } from "./types.ts";
 import type { ComposioLookup } from "../composio/metadata.ts";
@@ -202,7 +202,8 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
   // the passages THIS call shows; only these can be cited (KB-GROUND-01: call-visible ids, exact slices by code)
   const longer = longerSlices(chosen);
   const view = new PassageView();
-  for (const s of chosen) view.add(s.id, s.text, upTo(segment(s.text), longer.has(s.id) ? LONG_SLICE : SLICE));
+  // rule-bearing passages from the whole page, within the same serialized budget (source n is the view's own numbering)
+  chosen.forEach((s, i) => view.add(s.id, s.text, selectPassages(segment(s.text), s.text, longer.has(s.id) ? LONG_SLICE : SLICE, i + 1)));
   const passagesSchema = { type: "array", items: { type: "string" } };
   const evidenceVariants: unknown[] = [];
   if (chosen.length) evidenceVariants.push({ type: "object", additionalProperties: false, required: ["kind", "passages"], properties: { kind: { type: "string", enum: ["source"] }, passages: passagesSchema } });
@@ -230,7 +231,8 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
 - A capabilities finding must cite the passage that contains the scope or permission name itself (for a table, its row).
 - Report statements that no review or certification is needed, or who may use or share an app or the API (including terms that invite anyone to use the API in their own applications): they are findings for production (component eligibility_gates, status not_applicable when use is open) and for testing where they cover development. A personal token is not an OAuth app.
 - First list under requirements every condition the sources state with must or required for registering the app, completing authorization or calling the API (for example a redirect URL that must be configured, or an identifying header every call must carry), not how to format request bodies and not the standard OAuth request parameters (client id or secret, grant type, content type, state, PKCE values): at most 6, one short sentence each with the passage ids that state it; an empty list if none is stated.
-- Report any stated user, connection or token limits.\n\n=== SOURCES ===\n${srcBlock || "(none)"}\n\n=== OBSERVATIONS (actual logged probes) ===\n${obsBlock || "(none)"}`,
+- Report any stated user, connection or token limits.
+- Keep four things apart: creating OAuth credentials, testing your own app, distributing it directly to other people or organisations (for example an installation or sharing link, or a private or unlisted app), and listing it in a marketplace or app directory. A listing's review or eligibility rules apply to the listing only: never report them as required for direct distribution unless the passage says so. Report whether a customer's administrator must approve the app, must install it, or may restrict apps under a stated policy, with the condition the passage gives. Never conclude that no approval is needed because a page does not mention one.\n\n=== SOURCES ===\n${srcBlock || "(none)"}\n\n=== OBSERVATIONS (actual logged probes) ===\n${obsBlock || "(none)"}`,
     maxTokens: 6000,
     jsonSchema: schema,
     effort: "low",

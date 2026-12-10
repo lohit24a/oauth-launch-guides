@@ -42,7 +42,7 @@ function mergeLimits(over: Section<RunLimits> | undefined): RunLimits {
 
 const PRIORITY: FieldId[] = ["production", "capabilities", "cost", "time", "testing", "registration", "authentication", "human_handover"];
 const QUERY: Partial<Record<FieldId, string>> = {
-  production: "OAuth app production approval, app review, verification requirements, security assessment, user or connection caps, required paid plans",
+  production: "OAuth app production eligibility and app review, direct installation or sharing with external organizations, private or unlisted distribution versus marketplace listing, customer administrator approval and app restrictions, verification requirements, security assessment, user or connection caps, required paid plans",
   capabilities: "OAuth scopes and permissions list for the API",
   cost: "API pricing, fees, developer program or registration cost",
   time: "app review or approval time and waiting period",
@@ -52,6 +52,16 @@ const QUERY: Partial<Record<FieldId, string>> = {
   human_handover: "developer account sign-in and identity requirements for creating an app",
 };
 const POLICY_TOPIC = "developer changelog and policy changes with effective dates";
+/** The one stage-1 search: how an app reaches other people's accounts is asked as directly as how it is registered. */
+const DISCOVERY_TOPIC = [
+  "OAuth authentication and registering an application",
+  "scopes and permissions",
+  "testing with the developer's own or test accounts",
+  "installing and distributing apps to external customers",
+  "direct or unlisted distribution versus marketplace publication",
+  "app review and verification, and customer administrator approval",
+  "rate limits, pricing, policy changes and changelog",
+].join("; ");
 const PROBE_SLOTS = 1; // three crowded out a Todoist approval page in a live run
 /** Documentation hosts outside the verified domain that the provider may designate in one run. */
 const MAX_DESIGNATED_HOSTS = 2;
@@ -182,7 +192,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       }));
       tasks.push(branch("agent-readable-docs", "llms.txt and auth.md on official hosts (read as untrusted text)", async () => { await discoverAgentReadable(state); return `${state.agentReadable.filter((a) => a.found).length}/${state.agentReadable.length} found`; }));
       tasks.push(branch("official-sources", "native search restricted to official domains plus depth-1 documentation links", async () => {
-        const [s, c] = await Promise.all([searchOfficial(state, "OAuth and authentication, registering an application, scopes and permissions, app review and verification, rate limits, pricing, policy changes and changelog", "discovery"), crawlOfficial(state, "crawl")]);
+        const [s, c] = await Promise.all([searchOfficial(state, DISCOVERY_TOPIC, "discovery"), crawlOfficial(state, "crawl")]);
         return `${s.retrieved + c.retrieved} official pages retained`;
       }));
       await Promise.allSettled(tasks);
@@ -246,7 +256,9 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
           const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
           await searchOfficial(state, topics, `round-${n}`);
-          await crawlOfficial(state, `round-${n}-crawl`);
+          // the round looks first where its missing fields are usually answered; while consequential evidence is missing,
+          // one held-back copy (HTML or Markdown) of a page already read may fill a slot nothing else took
+          await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)) });
           designate();
           const fresh = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));

@@ -36,7 +36,10 @@ function fromJson(block: string): Row[] {
 
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
-function fromMarkdown(text: string): Row[] {
+/** A short title-like line (no closing punctuation): in text converted from HTML, the heading a table sits under. */
+const TITLE_LINE = /^[^|#].{0,78}[^.:;,!?|]$/;
+
+function fromMarkdown(text: string, fromHtml = false): Row[] {
   const out: Row[] = [];
   const lines = text.split("\n");
   let heading = "";
@@ -45,10 +48,13 @@ function fromMarkdown(text: string): Row[] {
     if (h) { heading = h[1]!; continue; }
     if (!lines[i]!.trim().startsWith("|") || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? "")) continue;
     const header = cells(lines[i]!)[0] ?? "";
-    const isScopeTable = /^(?:scopes?|permissions?)(?: name)?$/i.test(header) || (/^name$/i.test(header) && /scope|permission/i.test(heading));
+    // text converted from an HTML page has no '#' headings: the title line right above the table stands in
+    const above = (lines[i - 1] ?? "").trim();
+    const context = heading || (fromHtml && TITLE_LINE.test(above) ? above : "");
+    const isScopeTable = /^(?:scopes?|permissions?)(?: name)?$/i.test(header) || (/^name$/i.test(header) && /scope|permission/i.test(context));
     let j = i + 2;
     for (; j < lines.length && lines[j]!.trim().startsWith("|"); j++) {
-      if (!isScopeTable || /deprecat|legacy/i.test(heading)) continue;
+      if (!isScopeTable || /deprecat|legacy/i.test(context)) continue;
       const row = cells(lines[j]!);
       const name = (row[0] ?? "").replace(/`/g, "").trim();
       const description = (row[1] ?? "").replace(/`/g, "").trim();
@@ -67,7 +73,7 @@ export function scopeCandidates(packet: ResearchPacket, max = MAX_SCOPES): Candi
   for (const s of packet.sources) {
     if (s.classification.class !== "official" || s.httpStatus !== 200) continue;
     const block = specSecurityBlock(s.text);
-    const rows = block ? (block.startsWith('"') ? fromJson(block) : fromYaml(block)) : fromMarkdown(s.text);
+    const rows = block ? (block.startsWith('"') ? fromJson(block) : fromYaml(block)) : fromMarkdown(s.text, s.sourceType === "html");
     for (const r of rows) {
       if (out.length >= max) return out;
       const id = slug(r.name);

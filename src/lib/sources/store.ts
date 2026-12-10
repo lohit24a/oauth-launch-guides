@@ -55,10 +55,49 @@ function decodeEntities(s: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_m, n: string) => String.fromCodePoint(parseInt(n, 16)));
 }
 
+const UNSAFE = /<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi;
+const COMMENT = /<!--[\s\S]*?-->/g;
+const ENCODED_PIPE = /&(?:#0*124|#x0*7c|vert|verbar);/i;
+
+/**
+ * Simple HTML tables become Markdown pipe rows with a separator, so a permission or limit table keeps its columns: the
+ * passage segmenter reads each row with its header and the scope reader finds the scopes. Only a table whose first row is
+ * all <th> cells, with at least two columns, every row as wide, no merged cells, no nested table and no "|" in a cell; any
+ * other table is returned untouched for the existing extraction. Cell text keeps only its words (inner tags become
+ * spaces); entities are left as they are, for the caller to decode as before. Callers run it on markup whose unsafe
+ * content (scripts, styles, templates, comments) was already removed.
+ */
+export function htmlTablesToPipes(html: string): string {
+  return html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) => {
+    if (/\b(?:rowspan|colspan)\s*=/i.test(table) || (table.match(/<table\b/gi) ?? []).length !== 1) return table;
+    const rows = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => {
+      const cells = [...m[1]!.matchAll(/<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/gi)];
+      return { header: cells.length > 0 && cells.every((c) => c[1]!.toLowerCase() === "th"), values: cells.map((c) => c[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) };
+    });
+    if (!rows.length || !rows[0]!.header) return table;
+    const width = rows[0]!.values.length;
+    if (width < 2 || rows.some((r) => r.values.length !== width || r.values.some((v) => v.includes("|") || ENCODED_PIPE.test(v)))) return table;
+    const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
+    return ["", line(rows[0]!.values), line(Array<string>(width).fill("---")), ...rows.slice(1).map((r) => line(r.values)), ""].join("\n");
+  });
+}
+
+/**
+ * An HTML table embedded in Markdown (outside code fences) gets the same treatment, after the same unsafe-content removal
+ * inside that table; a table that cannot be converted is left exactly as it was. Nothing else in the Markdown changes.
+ */
+export function markdownHtmlTables(md: string): string {
+  if (!/<table\b/i.test(md)) return md;
+  return md.split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[^\n]*$)/m).map((part, i) => (i % 2 === 1 ? part : part.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) => {
+    const clean = table.replace(UNSAFE, " ").replace(COMMENT, " ");
+    const out = htmlTablesToPipes(clean);
+    return out === clean ? table : out;
+  }))).join("");
+}
+
 export function htmlToText(html: string): string {
-  let t = html
-    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
+  // unsafe content goes first; simple tables then become pipe rows before cell boundaries are flattened
+  let t = htmlTablesToPipes(html.replace(UNSAFE, " ").replace(COMMENT, " "))
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article|header|footer|br|ul|ol|table|pre)>|<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
   t = decodeEntities(t);
@@ -185,12 +224,13 @@ export class SourceStore {
     if (this.stats.networkCalls >= this.maxSources) throw new LimitError("sources", `${this.maxSources}`);
     this.stats.networkCalls++;
     const requested = normalizeUrl(url);
-    const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, headers: { accept: ACCEPT } });
+    // English documentation when the site offers a choice; a page without it still arrives in its own language
+    const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, headers: { accept: ACCEPT, "accept-language": "en" } });
     const finalUrl = new URL(res.finalUrl);
     const contentType = res.headers["content-type"] ?? "";
     const sourceType = typeOf(contentType, res.finalUrl);
     const raw = res.body.toString("utf8");
-    let text = sourceType === "html" ? htmlToText(raw) : raw;
+    let text = sourceType === "html" ? htmlToText(raw) : sourceType === "markdown" ? markdownHtmlTables(raw) : raw;
     let truncated = res.truncated;
     const remaining = this.maxTotalChars - this.totalChars;
     if (remaining < 1000) throw new LimitError("retained_chars", `${this.maxTotalChars}`);

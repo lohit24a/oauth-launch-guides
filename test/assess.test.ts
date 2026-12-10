@@ -219,16 +219,17 @@ test("passage citations: a requirement that cannot be resolved marks its host fi
   assert.equal(r.fields.find((x) => x.field === "registration")!.gap?.reason.startsWith("assessment_unavailable"), false);
 });
 
-test("passage citations: a passage past what the call showed cannot be cited, even though the page holds it", async () => {
+test("passage citations: a passage the call did not show cannot be cited, even though the page holds it (a rule at the end of a long page is shown)", async () => {
   const long = `${"Filler sentence about the product and its many features. ".repeat(170)}Apps must register a redirect address.`;
   let shown = "";
   const llm = new FakeLlm((c) => {
     shown = c.user;
-    return reply({ text: JSON.stringify({ requirements: [{ text: "Apps must register a redirect address.", passages: ["P1.171"] }], fields: [] }) });
+    return reply({ text: JSON.stringify({ requirements: [{ text: "A filler sentence.", passages: ["P1.150"] }], fields: [] }) });
   });
   const r = await assessFields({ identity: pid, sources: [page("src_long", long)], observations: [], fields: ["registration"] }, llm);
-  assert.doesNotMatch(shown, /\[P1\.171\]/);
-  assert.match(shown, /more characters of this page were not shown/);
+  assert.match(shown, /\[P1\.171\] Apps must register a redirect address\./, "the rule at the end of the page reaches the assessment");
+  assert.doesNotMatch(shown, /\[P1\.150\]/);
+  assert.match(shown, /^\[…\]$/m, "the omitted middle is marked");
   assert.equal(r.fields.find((x) => x.field === "registration")!.gap?.reason, "assessment_unavailable:invalid_citation");
 });
 

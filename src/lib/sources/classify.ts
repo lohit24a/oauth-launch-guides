@@ -32,6 +32,10 @@ const PROJECT_PAGE_SUFFIX = [".github.io", ".gitlab.io"];
 const TWO_LEVEL_PUBLIC_SUFFIXES = new Set(["co.uk", "org.uk", "ac.uk", "com.au", "net.au", "org.au", "co.jp", "co.in", "com.br", "co.nz", "com.cn", "com.mx", "co.za", "com.tr", "com.sg", "co.kr"]);
 
 const USER_CONTENT_FIRST_SEGMENT = /^(?:forums?|community|communities|discuss|discussions?|users?|u|people|profiles?|members?|@[^/]*)$/i;
+/** A community or forum subdomain holds user posts, even under the provider's domain or on a host verified as official. */
+const USER_CONTENT_SUBDOMAIN = /^(?:community|communities|devcommunity|dev-community|developer-community|forums?|devforums?|discuss|discussions?|answers|ideas|feedback|support-community)$/i;
+/** The provider's own documentation or announcement section on such a host (the only part of it that stays official). */
+const PROVIDER_SECTION = /^(?:announcements?|docs?|documentation|kb|knowledge-?base|release-?notes|changelog)$/i;
 function firstSegment(pathname: string): string { return pathname.split("/").filter(Boolean)[0] ?? ""; }
 
 export function normalizeHost(h: string): string {
@@ -113,6 +117,9 @@ export function classifySource(url: URL, scope: IdentityScope | null): Classific
   if (hostOfficial || apexOfficial) {
     // forums, user profiles and personal blogs on an official host are user-generated, not the provider's statements
     if (USER_CONTENT_FIRST_SEGMENT.test(firstSegment(url.pathname))) return { class: "unverified", basis: "user_content_path_on_official_host" };
+    // ownership of a forum host does not make its posts the provider's statements (ideas from kishlayamishra02/
+    // composio-apm-oauth-guides lib/sources.mjs and Muneer320/oauth-atlas lib/research.ts, reimplemented)
+    if (apexOf(host) !== host && USER_CONTENT_SUBDOMAIN.test(host.split(".")[0]!) && !PROVIDER_SECTION.test(firstSegment(url.pathname))) return { class: "unverified", basis: "user_content_host_on_official_domain" };
     return { class: "official", basis: hostOfficial ? "verified_official_host" : "verified_apex" };
   }
   return { class: "unverified", basis: "host_not_verified" };
