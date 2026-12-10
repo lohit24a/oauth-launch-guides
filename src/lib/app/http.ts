@@ -45,9 +45,11 @@ export async function handleGenerate(request: Request, compose: () => { deps: Ge
       const send = (l: StreamLine) => { try { controller.enqueue(encoder.encode(JSON.stringify(l) + "\n")); } catch { /* the client went away */ } };
       heartbeat = setInterval(() => send({ type: "heartbeat", atMs: Math.round(performance.now() - t0) }), HEARTBEAT_MS);
       try {
-        const t = await generate({ query: body.value.query, visitor }, deps, send, ac.signal);
+        // a run that stops at identity reports its decision here (server-only; never streamed, never stored)
+        let identity: Record<string, unknown> | undefined;
+        const t = await generate({ query: body.value.query, visitor }, { ...deps, onDiagnostics: (r) => { identity = r; } }, send, ac.signal);
         // factual operational log: outcome and measurements only (no input text, no ids of the visitor)
-        console.log(JSON.stringify({ generation: t.type, ms: Math.round(performance.now() - t0), ...(t.type === "complete" ? { metrics: t.metrics } : {}), ...(t.type === "error" ? { code: t.code } : {}) }));
+        console.log(JSON.stringify({ generation: t.type, ms: Math.round(performance.now() - t0), ...(t.type === "complete" ? { metrics: t.metrics } : {}), ...(t.type === "error" ? { code: t.code } : {}), ...(identity ?? {}) }));
       } finally {
         clearInterval(heartbeat);
         try { controller.close(); } catch { /* already closed */ }

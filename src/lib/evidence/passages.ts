@@ -246,7 +246,8 @@ export function selectPassages(segs: Seg[], text: string, limit: number, n = 1):
 }
 
 interface Entry { sourceId: string; n: number; text: string; seg: Seg }
-export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[] } | { ok: false; reason: string };
+/** A failed citation names its reason and, once its ids are known to come from one source, that source (diagnostics only). */
+export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[] } | { ok: false; reason: string; sourceId?: string };
 
 /** The passages shown to ONE model call. Only these can be cited by that call. */
 export class PassageView {
@@ -276,7 +277,7 @@ export class PassageView {
 
   /** Resolve one citation: shown ids, one source, consecutive, within one section; headings stay context. */
   resolve(ids: unknown): Citation {
-    const fail = (reason: string): Citation => ({ ok: false, reason });
+    const fail = (reason: string, sourceId?: string): Citation => ({ ok: false, reason, ...(sourceId ? { sourceId } : {}) });
     if (!Array.isArray(ids) || ids.length === 0) return fail("empty_citation");
     const uniq = [...new Set(ids.map((x) => (typeof x === "string" ? x.trim() : String(x))))];
     if (uniq.length > MAX_CITED) return fail("citation_too_long");
@@ -288,17 +289,18 @@ export class PassageView {
       entries.push(e);
     }
     if (new Set(entries.map((e) => e.n)).size > 1) return fail("cross_source");
+    const src = entries[0]!.sourceId;
     entries.sort((a, b) => a.seg.index - b.seg.index);
-    for (let i = 1; i < entries.length; i++) if (entries[i]!.seg.index !== entries[i - 1]!.seg.index + 1) return fail("gapped_citation");
+    for (let i = 1; i < entries.length; i++) if (entries[i]!.seg.index !== entries[i - 1]!.seg.index + 1) return fail("gapped_citation", src);
     const context = (s: Seg) => s.kind === "heading" || s.header === true;
     let list = entries;
     while (list.length && context(list[0]!.seg)) list = list.slice(1);
     while (list.length && context(list[list.length - 1]!.seg)) list = list.slice(0, -1);
-    if (list.length === 0) return fail("heading_only");
-    if (list.some((e) => e.seg.kind === "heading")) return fail("crosses_section");
+    if (list.length === 0) return fail("heading_only", src);
+    if (list.some((e) => e.seg.kind === "heading")) return fail("crosses_section", src);
     const first = list[0]!, last = list[list.length - 1]!;
     const quote = collapse(first.text.slice(first.seg.start, last.seg.end));
-    if (quote.length < MIN_QUOTE) return fail("quote_too_short");
+    if (quote.length < MIN_QUOTE) return fail("quote_too_short", src);
     return { ok: true, sourceId: first.sourceId, quote, start: first.seg.start, end: last.seg.end, segs: list.map((e) => e.seg) };
   }
 }

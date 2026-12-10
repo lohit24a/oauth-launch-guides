@@ -11,6 +11,7 @@ import { MemoryStore } from "../src/lib/persist/store.ts";
 import { buildProvider } from "./helpers/provider.ts";
 import { pipelineModel, testDeps } from "./helpers/pipeline.ts";
 import { startSite } from "./helpers/site.ts";
+import { FakeLlm, reply, fence } from "./helpers/llm.ts";
 import { gateClaim, resetClaimIds } from "./helpers/claims.ts";
 import { mkLedger } from "./helpers/ledger.ts";
 
@@ -94,4 +95,28 @@ test("the task spend cap is wired into the web composition, and an unusable valu
     assert.equal(off.enabled, false, JSON.stringify(bad));
     assert.deepEqual(await off.deps.control.reserve("x"), { ok: false, reason: "generation_disabled" });
   }
+});
+
+test("the server log line of a run that stops at identity carries the identity decision, never the input text (F3C)", async () => {
+  const site = await startSite();
+  buildProvider(site);
+  const logged: string[] = [];
+  const orig = console.log;
+  try {
+    const other = site.url("lichessish-two.test", "/");
+    site.set("lichessish-two.test", "/", { body: "<html><head><title>Lichessish Two</title></head><body><p>Lichessish clone.</p></body></html>" });
+    const home = site.url("lichessish.test", "/");
+    const model = new FakeLlm((c) => (c.purpose === "identity_candidates"
+      ? reply({ text: fence({ candidates: [{ name: "Lichessish", homepageUrl: home, matchStrength: "exact", likelihood: "primary" }, { name: "Lichessish", homepageUrl: other, matchStrength: "exact", likelihood: "plausible" }] }), searchResultUrls: [home, other] })
+      : reply({ ok: false, text: "", error: "unexpected" })));
+    const { deps } = testDeps(site, model);
+    console.log = (...a: unknown[]) => { logged.push(a.map(String).join(" ")); };
+    const res = await handleGenerate(post('{"query":"Lichessish secret-input-marker"}'), () => ({ deps, visitor: "v" }));
+    await readEventStream(res.body!, () => {});
+  } finally { console.log = orig; await site.close(); }
+  const line = logged.map((l) => { try { return JSON.parse(l) as Record<string, unknown>; } catch { return null; } }).find((l) => l?.["generation"] !== undefined);
+  assert.ok(line, logged.join("\n"));
+  assert.ok(["disambiguation", "no_guide"].includes(String(line!["generation"])), String(line!["generation"]));
+  assert.ok(line!["identity"], "the identity decision is in the existing log line");
+  assert.ok(!JSON.stringify(line).includes("secret-input-marker"), "never the visitor's input");
 });

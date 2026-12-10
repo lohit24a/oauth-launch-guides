@@ -12,12 +12,12 @@ import { advertisedCandidates, documentedCandidates, standardOriginCandidates } 
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
 import { istTimestamp, redact } from "../evidence/sanitize.ts";
 import { assessFields, baseFields, mergeField } from "./assess.ts";
-import { crawlOfficial, discoverAgentReadable, isShell, nativeFetchLeads, officialRecords, searchOfficial, type RunState } from "./discovery.ts";
+import { crawlOfficial, discoverAgentReadable, isShell, nativeFetchLeads, officialRecords, searchOfficial, topicRequested, type RunState } from "./discovery.ts";
 import { EventSink, type ActivityEvent } from "./events.ts";
 import { resolveIdentity, scopeOf } from "./identity.ts";
 import { normalizeInput } from "./input.ts";
 import { defaultLimits, type RunLimits } from "./limits.ts";
-import { FIELD_IDS, FIELD_SPECS, type FieldAssessment, type FieldId, type Identity, type ProbeCandidate, type ProbeObservation, type ResearchPacket } from "./types.ts";
+import { type Diagnostics, FIELD_IDS, FIELD_SPECS, type FieldAssessment, type FieldId, type Identity, type ProbeCandidate, type ProbeObservation, type ResearchPacket } from "./types.ts";
 
 type Section<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] };
 export interface ResearchOptions {
@@ -128,7 +128,8 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
     maxSources: limits.text.maxSources, maxTotalChars: limits.text.maxCharsTotal, maxTextBytes: limits.text.maxCharsPerSource, restrictedHosts: ["composio.dev"],
   });
   const emptyIdentity = (status: Identity["status"], reason: string): Identity => ({ status, input: { raw: redact(raw, secrets).slice(0, 200), kind: null }, officialHosts: [], officialApexes: [], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [], reason });
-  const state: RunState = { gov, store, llm, events, secrets, identity: emptyIdentity("unresolved", "not_started"), leads: [], failures: [], skipped: [], agentReadable: [] };
+  const diagnostics: Diagnostics = { citationIssues: [], citationIssuesClipped: 0, discovery: [] };
+  const state: RunState = { gov, store, llm, events, secrets, identity: emptyIdentity("unresolved", "not_started"), leads: [], failures: [], skipped: [], agentReadable: [], diagnostics };
   const observations: ProbeObservation[] = [];
   const rounds: ResearchPacket["rounds"] = [];
   let composio: ComposioLookup = { status: "skipped", reason: "not_reached" };
@@ -208,12 +209,14 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       }));
       tasks.push(branch("agent-readable-docs", "llms.txt and auth.md on official hosts (read as untrusted text)", async () => { await discoverAgentReadable(state); return `${state.agentReadable.filter((a) => a.found).length}/${state.agentReadable.length} found`; }));
       tasks.push(branch("official-sources", "native search restricted to official domains plus depth-1 documentation links", async () => {
-        const [s, c] = await Promise.all([searchOfficial(state, DISCOVERY_TOPIC, "discovery"), crawlOfficial(state, "crawl")]);
+        // stage 1 is often the only retrieval a run gets (a gap round must fit the time target), and nothing has established a
+        // registration path yet: its best page leads the search and the first crawl, within the existing slots
+        const [s, c] = await Promise.all([searchOfficial(state, DISCOVERY_TOPIC, "discovery", { lead: "registration" }), crawlOfficial(state, "crawl", { lead: "registration" })]);
         return `${s.retrieved + c.retrieved} official pages retained`;
       }));
       await Promise.allSettled(tasks);
       // pages that search found are only now available: follow their links before probing and assessing
-      if (!gov.abortReason()) await crawlOfficial(state, "crawl-after-search");
+      if (!gov.abortReason()) await crawlOfficial(state, "crawl-after-search", topicRequested(state, "registration") ? {} : { lead: "registration" });
       designate();
       reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
       const ownHost = (u: URL) => classifySource(u, scopeOf(state.identity)).class === "official";
@@ -238,12 +241,17 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
       }
       // ---- 5. assessment: only after probes have settled ----
-      const assess = async (ids: FieldId[], first: boolean) => {
+      const assess = async (ids: FieldId[], first: boolean, round: number) => {
         const official = packetSources(store);
         const base = first ? baseFields(state.identity, composio, official.filter((s) => s.classification.class === "official")) : [];
         const a = await assessFields({ identity: state.identity, sources: official, observations, fields: ids }, llm);
         if (!a.llmOk) { state.failures.push({ stage: "assessment", code: "assessment_unavailable", message: "the assessment call did not complete" }); events.emit("failure", "Field assessment did not complete; affected fields stay unresolved", { stage: "assessment" }); }
-        for (const i of a.citationIssues ?? []) events.emit("citation_rejected", `${FIELD_SPECS[i.field].title}: a cited passage could not be matched to the text shown (${i.reason})`, { field: i.field, reason: i.reason });
+        for (const i of a.citationIssues ?? []) {
+          events.emit("citation_rejected", `${FIELD_SPECS[i.field].title}: a cited passage could not be matched to the text shown (${i.reason})`, { field: i.field, reason: i.reason });
+          // kept for the stored diagnostics with the round it happened in (bounded; the clipped count is kept too)
+          if (diagnostics.citationIssues.length < 24) diagnostics.citationIssues.push({ round, ...i, id: i.id.slice(0, 60) });
+          else diagnostics.citationIssuesClipped++;
+        }
         for (const f of [...base, ...a.fields]) {
           const prev = fields.get(f.field);
           fields.set(f.field, prev ? mergeField(prev, f) : f);
@@ -253,7 +261,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         if (idf && state.identity.apiProduct) state.identity.apiProduct.verified = idf.components.find((c) => c.id === "api_product")?.status === "satisfied";
       };
       if (!announceAbort()) {
-        await assess([...FIELD_IDS], true);
+        await assess([...FIELD_IDS], true, 0);
         rounds.push({ round: 0, kind: "initial", fields: [...FIELD_IDS], status: "completed", httpRequests: gov.counters().http.total - t0.http, claudeCalls: cc.calls - t0.calls, durationMs: gov.elapsedMs() });
         // ---- 6. gap rounds: 1 targeted + at most 2 further, only for consequential gaps ----
         const maxRounds = limits.rounds.targeted + limits.rounds.gap;
@@ -271,7 +279,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           // an official reference that could not be read in full: ask the same search for its published source
           const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
           const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
-          await searchOfficial(state, topics, `round-${n}`);
+          await searchOfficial(state, topics, `round-${n}`, targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {});
           // the round looks first where its missing fields are usually answered; while consequential evidence is missing,
           // one held-back copy (HTML or Markdown) of a page already read may fill a slot nothing else took
           await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)), ...(targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {}) });
@@ -280,7 +288,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
           reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
           if (gov.abortReason()) { announceAbort(); break; }
-          await assess(targets, false);
+          await assess(targets, false, n);
           rounds.push({ round: n, kind, fields: targets, status: "completed", httpRequests: gov.counters().http.total - r0.http, claudeCalls: cc.calls - r0.calls, durationMs: gov.elapsedMs() - r0.t });
           events.emit("round_finished", `Round ${n} finished`, { round: n });
         }
@@ -317,6 +325,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       elapsedMs: gov.elapsedMs(),
       http: { ...counters.http, dedupHits: store.stats.dedupHits },
       claude: { ...cc },
+      diagnostics,
       composioRequests: composio.status === "ok" || composio.status === "failed" ? 1 : 0,
       limits: { deadlineTargetMs: limits.deadlineTargetMs, deadlineHardMs: limits.deadlineHardMs, httpMaxRequests: limits.http.maxRequests, httpMaxPerHost: limits.http.maxPerHost, httpMaxConcurrent: limits.http.maxConcurrent, claudeMaxCalls: limits.claude.maxCalls, claudeMaxSearches: limits.claude.maxSearches, perRunUsd: limits.cost.perRunUsd, taskUsd: limits.cost.taskUsd, model: limits.claude.model },
     },

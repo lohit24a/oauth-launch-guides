@@ -272,3 +272,69 @@ test("installer and binary downloads in search results are never fetched as docu
     assert.ok(p.skipped.some((s) => s.reason === "not_documentation"));
   } finally { await site.close(); }
 });
+
+// ---- 2026-12-10: stage-1 registration slot and private-app pages (owner decision) ----
+test("private-app pages rank with distribution, not with legal pages; a bare 'private' word does not", () => {
+  const t = (p: string) => linkTopic(new URL(`https://acme.test${p}`));
+  for (const p of ["/apps/docs/private-apps", "/docs/private-app", "/docs/private-integrations", "/docs/build-private-extensions"]) assert.equal(t(p).topic, "distribution", p);
+  assert.ok(t("/apps/docs/private-apps").score > t("/legal/privacy").score);
+  for (const p of ["/docs/private-keys", "/docs/private-channels"]) assert.notEqual(t(p).topic, "distribution", p);
+});
+
+test("stage-1 search: with a registration lead, the best registration result is fetched even when six better-scored results fill the slots", () => {
+  const d = "https://developers.acme.test";
+  const better = ["/docs/scopes", "/docs/rate-limits", "/apps/marketplace/submitting-your-app", "/apps/marketplace-guidelines", "/apps/publishing-your-app", "/apps/marketplace/listing-your-app"].map((p) => d + p);
+  const urls = [...better, `${d}/data/docs/register-an-app`, `${d}/docs/authorization`];
+  assert.ok(!freshPages(urls, [], []).pages.slice(0, 6).includes(`${d}/data/docs/register-an-app`), "without a lead it falls beyond the six slots");
+  const led = freshPages(urls, [], [], [], { lead: "registration" });
+  assert.equal(led.pages[0], `${d}/data/docs/register-an-app`);
+  assert.equal(led.pages.length, urls.length, "nothing is added or dropped; one page moves");
+  // the lead is never a skipped twin or a page already requested
+  const twin = freshPages([...better, `${d}/data/docs/register-an-app.md`], [`${d}/data/docs/register-an-app`], [`${d}/data/docs/register-an-app`], [], { lead: "registration" });
+  assert.ok(!twin.pages.includes(`${d}/data/docs/register-an-app.md`));
+  assert.equal(twin.pages[0], better[0], "no registration page left: order unchanged");
+});
+
+test("discovery decisions: a page never offered is absent; an offered page says why it was not chosen (F3B)", () => {
+  const d = "https://developers.acme.test/docs";
+  const notes: Array<[string, string]> = [];
+  const drops: string[] = [];
+  const links = [`${d}/scopes`, `${d}/api/permissions`, `${d}/v2/scopes`, `${d}/guides/scope-list`, `${d}/oauth-overview`, `${d}/login`, `${d}/team`, `${d}/install-links`];
+  const picked = rankLinks(links, [`${d}/install-links`], 6, { note: (u, decision) => notes.push([u, decision]), drop: (r) => drops.push(r) });
+  const of = (u: string) => notes.find(([x]) => x === u)?.[1];
+  for (const u of picked) assert.equal(of(u), "selected");
+  assert.equal(of(`${d}/guides/scope-list`), "topic_cap", "a fourth scope page: the topic already has three");
+  assert.equal(of(`${d}/install-links`), "requested_before");
+  assert.equal(of(`${d}/never-linked`), undefined, "never offered: no entry at all");
+  assert.ok(drops.includes("filtered") && drops.includes("no_topic"), "a sign-in page and a page with no topic are counted, not listed");
+  const cut = rankLinks([`${d}/scopes`, `${d}/install`, `${d}/oauth-overview`], [], 1, { note: (u, decision) => notes.push([u, decision]) });
+  assert.equal(cut.length, 1);
+  assert.equal(notes.filter(([u, x]) => u === `${d}/oauth-overview` && x === "ranking_cutoff").length, 1);
+  const fresh: Array<[string, string]> = [];
+  freshPages([`${d}/a.md`, `${d}/a`, `${d}/b?utm_source=x`, `${d}/b`, `${d}/c`], [`${d}/c`], [], [], { note: (u, decision) => fresh.push([u, decision]) });
+  assert.deepEqual(fresh.find(([u]) => u === `${d}/a`)?.[1], "twin");
+  assert.deepEqual(fresh.find(([u]) => u === `${d}/b?utm_source=x`)?.[1], "twin");
+  assert.deepEqual(fresh.find(([u]) => u === `${d}/c`)?.[1], "exact_repeat");
+});
+
+test("a full run stores bounded discovery decisions per stage with retrieval outcomes and sanitized addresses (F3B)", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    site.set(HOST, "/download/app.dmg", { body: "x" });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/oauth?token=SECRET-VALUE&x=1`, `${origin}/docs/pricing`, `${origin}/download/app.dmg`, site.url("github.com", "/someone/notes")] }));
+    const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const stages = p.metrics.diagnostics?.discovery ?? [];
+    const search = stages.find((s) => s.stage === "discovery");
+    assert.ok(search, stages.map((s) => s.stage).join(","));
+    const byPath = (part: string) => search!.entries.find((e) => e.url.includes(part));
+    assert.equal(byPath("/docs/pricing")?.decision, "selected");
+    assert.equal(byPath("/docs/pricing")?.outcome, "retrieved_200");
+    assert.equal(byPath("/download/app.dmg")?.decision, "not_documentation");
+    assert.equal(byPath("/someone/notes")?.decision, "not_official");
+    assert.ok(!JSON.stringify(stages).includes("SECRET-VALUE"), "query values are never kept");
+    assert.ok(byPath("/docs/oauth")?.url.endsWith("?token&x"), byPath("/docs/oauth")?.url);
+    assert.ok(stages.some((s) => s.stage === "crawl" && s.offered >= 0));
+    for (const s of stages) assert.ok(s.entries.length <= 30 && s.recorded + s.clipped >= s.entries.length);
+  } finally { await site.close(); }
+});

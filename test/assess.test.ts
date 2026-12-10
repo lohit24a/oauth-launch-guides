@@ -277,3 +277,19 @@ test("the assessment prompt says ids across an omission mark are not consecutive
   assert.match(u, /Cite only ids shown in this request/);
   assert.match(u, /separate findings, each with its own condition/);
 });
+
+test("a rejected citation keeps its real reason, the component it was credited to, its source and the cited ids (F3A)", async () => {
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ requirements: [{ text: "A redirect URL must be configured.", passages: ["P1.1", "P1.3"] }], fields: [
+    { field: "registration", components: [{ id: "registration_path", status: "satisfied", findingIds: ["r1"] }], findings: [{ id: "r1", text: "Apps are registered in the console.", evidence: { kind: "source", passages: ["P1.1", "P1.3"] } }] },
+    { field: "production", components: [{ id: "mandatory_approval", status: "satisfied", findingIds: ["p1"] }], findings: [{ id: "p1", text: "Review.", evidence: { kind: "source", passages: ["P1.1; DROP TABLE"] } }] },
+  ] }) }));
+  const r = await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["registration", "production"] }, llm);
+  const reg = r.citationIssues?.find((i) => i.field === "registration" && i.id === "r1");
+  assert.deepEqual([reg?.reason, reg?.component, reg?.sourceId, reg?.passages], ["gapped_citation", "registration_path", "src_terms", ["P1.1", "P1.3"]]);
+  const req = r.citationIssues?.find((i) => i.id === "req1");
+  assert.equal(req?.reason, "gapped_citation");
+  assert.equal(req?.component, undefined, "a requirement is not credited to a component");
+  const bad = r.citationIssues?.find((i) => i.id === "p1");
+  assert.match(bad?.reason ?? "", /^malformed_id:[\w.:-]*$/, "model text in a reason is reduced to safe characters");
+  assert.deepEqual(bad?.passages, [], "only well-formed passage ids are kept");
+});

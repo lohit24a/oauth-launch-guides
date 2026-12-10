@@ -12,6 +12,7 @@ import { defaultLimits } from "../src/lib/research/limits.ts";
 import { runResearch } from "../src/lib/research/run.ts";
 import { startSite } from "./helpers/site.ts";
 import { buildProvider, scriptedModel } from "./helpers/provider.ts";
+import { FakeLlm } from "./helpers/llm.ts";
 
 const guardFor = () => new BudgetGuard(1.5, { maxRequests: 12, maxSearchUses: 8, maxFetchUses: 1, maxSonnet: 0, maxPerRequestSearch: 3, maxPerRequestFetch: 1, maxTokensPerRequest: 12_000, maxPromptTokens: 60_000 });
 function build(send: NonNullable<ResponsesHooks["send"]>) {
@@ -151,5 +152,27 @@ test("the research packet records each call's reply diagnostics in its model met
     assert.ok(replies.every((r) => r.status === "completed" && r.servedModel === "gpt-6.2-sol" && typeof r.purpose === "string"));
     assert.ok(replies.some((r) => r.purpose === "field_assessment"));
     assert.ok(!packet.events.some((e) => /model_reply/.test(e.kind)), "no new activity event kind");
+  } finally { await site.close(); }
+});
+
+test("a full run stores each rejected citation with its real reason and round, and no new activity kind (F3A)", async () => {
+  const site = await startSite();
+  try {
+    buildProvider(site);
+    const script = scriptedModel(site);
+    const llm = new FakeLlm(async (c) => {
+      const r = await script(c);
+      if (c.purpose !== "field_assessment") return r;
+      const out = JSON.parse(r.text) as { fields: Array<{ field: string; findings: Array<{ evidence: { passages?: string[] } }> }> };
+      for (const f of out.fields) if (f.field === "registration") for (const x of f.findings) x.evidence.passages = ["P9.99"];
+      return { ...r, text: JSON.stringify(out) };
+    });
+    const packet = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const issues = packet.metrics.diagnostics?.citationIssues ?? [];
+    const reg = issues.find((i) => i.field === "registration");
+    assert.ok(reg, JSON.stringify(issues));
+    assert.equal(reg!.reason, "unseen_passage:P9.99");
+    assert.equal(reg!.round, 0);
+    assert.ok(packet.events.every((e) => e.kind !== "citation_issue"));
   } finally { await site.close(); }
 });

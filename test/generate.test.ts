@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { generate, replyMetrics, type GenerateDeps } from "../src/lib/app/generate.ts";
+import { diagnosticStrings, generate, replyMetrics, type GenerateDeps } from "../src/lib/app/generate.ts";
 import { isTerminal, type StreamLine, type TerminalLine } from "../src/lib/app/protocol.ts";
 import { loadCurated } from "../src/lib/curated/registry.ts";
 import { MemoryStore } from "../src/lib/persist/store.ts";
@@ -174,4 +174,72 @@ test("stored pipeline metrics carry only what the provider reported: served mode
   assert.deepEqual(replyMetrics([undefined, undefined]), {}, "nothing reported, nothing stored");
   assert.deepEqual(replyMetrics([{ status: "completed", servedModel: "gpt-6.2-sol-a", reasoningTokens: 100 }, { status: "incomplete", servedModel: "gpt-6.2-sol-a", reasoningTokens: 900 }, undefined, { status: "completed", servedModel: "gpt-6.2-sol-b" }]),
     { servedModels: "gpt-6.2-sol-a,gpt-6.2-sol-b", incompleteReplies: 1, reasoningTokens: 1000 });
+});
+
+test("stored diagnostics go to the snapshot pipeline only: rounds, citation issues and discovery, bounded; the streamed metrics are unchanged", async () => {
+  await withSite(async (site) => {
+    const model = pipelineModel(site);
+    const { deps, store } = testDeps(site, model);
+    const { terminal } = await run("Lichessish", deps);
+    const done = is(terminal, "complete");
+    for (const k of ["rounds", "discovery", "citationIssues"]) assert.ok(!(k in done.metrics), `${k} is not streamed`);
+    const snap = (await store.get(done.shareId))!;
+    assert.equal(typeof snap.pipeline["rounds"], "string");
+    assert.match(String(snap.pipeline["rounds"]), /^r0:initial:completed/);
+    assert.match(String(snap.pipeline["discovery"]), /discovery\[offered=/);
+    const extra = ["rounds", "discovery", "citationIssues"].reduce((n, k) => n + String(snap.pipeline[k] ?? "").length, 0);
+    assert.ok(extra <= 12_000, `${extra}`);
+    assert.equal(guideFromSnapshot(snap, {}).kind, "ok");
+  });
+});
+
+test("diagnostic strings are clipped with a marker under a hard total cap", () => {
+  const issues = Array.from({ length: 24 }, (_, i) => ({ round: 0, field: "registration", id: `f${i}`, reason: "gapped_citation", sourceId: "src_aaaaaaaaaaaa", passages: ["P1.1", "P1.3"] }));
+  const entries = Array.from({ length: 30 }, (_, i) => ({ url: `developers.acme.test/docs/${"x".repeat(80)}-${i}`, decision: "ranking_cutoff", topic: "auth", score: 7, outcome: "retrieved_200" }));
+  const discovery = Array.from({ length: 12 }, (_, i) => ({ stage: `round-${i}-crawl`, offered: 200, recorded: 30, clipped: 170, dropped: { requested_before: 4 }, entries }));
+  const s = diagnosticStrings({ rounds: [{ round: 1, kind: "targeted", fields: ["registration"], status: "skipped", reason: "projected_past_intended_target", httpRequests: 0, claudeCalls: 0, durationMs: 0 }], diagnostics: { citationIssues: issues, citationIssuesClipped: 5, discovery } });
+  const total = Object.values(s).reduce((n, v) => n + String(v).length, 0);
+  assert.ok(total <= 12_000, `${total}`);
+  assert.match(String(s["discovery"]), /clipped/);
+  assert.match(String(s["citationIssues"]), /\+5 more/);
+  assert.equal(s["rounds"], "r1:targeted:skipped:projected_past_intended_target:registration");
+});
+
+/** Two verified products with the same exact name: research stops at a choice, and no guide is saved. */
+function ambiguousModel(site: Site) {
+  const home = site.url(HOST, "/");
+  const other = site.url("lichessish-two.test", "/");
+  site.set("lichessish-two.test", "/", { body: "<html><head><title>Lichessish Two</title></head><body><p>Lichessish clone.</p></body></html>" });
+  return new FakeLlm((c) => (c.purpose === "identity_candidates"
+    ? reply({ text: fence({ candidates: [{ name: "Lichessish", homepageUrl: home, matchStrength: "exact", likelihood: "primary" }, { name: "Lichessish", homepageUrl: `${other}?ref=SECRET-REF`, matchStrength: "exact", likelihood: "plausible" }] }), searchResultUrls: [home, other] })
+    : reply({ ok: false, text: "", error: "unexpected" })));
+}
+
+test("a no-guide identity outcome reports its decision to the server-only diagnostics channel; the streamed line is unchanged (F3C)", async () => {
+  await withSite(async (site) => {
+    const records: Array<Record<string, unknown>> = [];
+    const { deps } = testDeps(site, ambiguousModel(site), { onDiagnostics: (r) => records.push(r) });
+    const { terminal } = await run("Lichessish", deps);
+    const asked = is(terminal, "disambiguation");
+    assert.deepEqual(Object.keys(asked).sort(), ["choices", "message", "type"], "nothing extra reaches the visitor");
+    assert.equal(records.length, 1);
+    const r = records[0] as { runId: string; identity: { status: string; reason: string; candidates: Array<{ name: string; host: string; verified: boolean; exactName: boolean; likelihood?: string; reason: string }> } };
+    assert.match(r.runId, /^web-/);
+    assert.deepEqual([r.identity.status, r.identity.reason], ["ambiguous", "multiple_distinct_applications"]);
+    assert.ok(r.identity.candidates.length >= 2);
+    assert.ok(r.identity.candidates.every((c) => c.verified && c.exactName && /^[\w.:-]+$/.test(c.host)));
+    assert.deepEqual(r.identity.candidates.map((c) => c.likelihood).sort(), ["plausible", "primary"]);
+    const text = JSON.stringify(r);
+    assert.ok(!text.includes("SECRET-REF"), "no query values");
+    assert.ok(!("input" in r) && !text.includes("\"query\"") && !text.includes("\"raw\""), "no input field");
+  });
+});
+
+test("a completed guide sends nothing to the identity diagnostics channel", async () => {
+  await withSite(async (site) => {
+    const records: unknown[] = [];
+    const { deps } = testDeps(site, pipelineModel(site), { onDiagnostics: (r) => records.push(r) });
+    is((await run("Lichessish", deps)).terminal, "complete");
+    assert.equal(records.length, 0);
+  });
 });

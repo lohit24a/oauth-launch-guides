@@ -19,7 +19,8 @@ import { EventSink } from "../research/events.ts";
 import { normalizeInput } from "../research/input.ts";
 import { RUN_PLAN, STAGE_DEFAULTS, continuationLimits, defaultLimits, type RunLimits } from "../research/limits.ts";
 import { runResearch } from "../research/run.ts";
-import type { ResearchPacket } from "../research/types.ts";
+import type { Diagnostics, ResearchPacket } from "../research/types.ts";
+import { sameName } from "../research/identity.ts";
 import type { NoGuideCategory, Stage, StreamLine, TerminalLine } from "./protocol.ts";
 import type { TraceFactory } from "./trace.ts";
 
@@ -43,6 +44,11 @@ export interface GenerateDeps {
   persistMs?: number;
   /** Local diagnosis only (see trace.ts). */
   trace?: TraceFactory;
+  /**
+   * Server-only diagnostics for a run that ends at identity without a guide (never streamed, never stored): the run id,
+   * the identity decision and each candidate's public host, verification, exact-name match and model label.
+   */
+  onDiagnostics?: (record: Record<string, unknown>) => void;
 }
 
 const NO_GUIDE: Record<NoGuideCategory, string> = {
@@ -70,6 +76,51 @@ function categorize(packet: ResearchPacket): NoGuideCategory {
   if (reason.startsWith("llm_failed") || reason === "candidates_unparseable" || reason === "identity_error" || packet.status === "deadline") return "lookup_failed";
   if (id.candidates.length > 0 && id.candidates.every((c) => /^(fetch_failed|not_retrievable)/.test(c.reason))) return "site_unreachable";
   return "not_verified";
+}
+
+const safeToken = (s: string | undefined, max = 80) => (s ?? "").replace(/[^\w:.-]/g, "_").slice(0, max);
+const safeHost = (u: string) => { try { return safeToken(new URL(u).host); } catch { return "invalid-url"; } };
+/**
+ * Why identity ended without a guide, for the server log only: no input text, no prompt or reply text, no query
+ * values (hosts only). The entered name is used to compute the exact-name match and is never recorded.
+ */
+export function identityDiagnostics(runId: string, packet: ResearchPacket, entered: string): Record<string, unknown> {
+  const id = packet.identity;
+  const byName = id.input.kind === "name";
+  return {
+    runId: safeToken(runId),
+    identity: {
+      status: id.status, reason: safeToken(id.reason), kind: id.input.kind,
+      candidates: id.candidates.slice(0, 8).map((c) => ({
+        name: c.name.replace(/[\u0000-\u001f]/g, " ").slice(0, 80), host: safeHost(c.homepageUrl), verified: c.verified,
+        exactName: byName ? sameName(c.name, entered) : false, ...(c.likelihood ? { likelihood: c.likelihood } : {}), reason: safeToken(c.reason),
+      })),
+    },
+  };
+}
+
+/** The stored research diagnostics, as short strings under one hard size cap (each clipped with a marker). */
+export const DIAGNOSTICS_MAX_CHARS = 12_000;
+const clipTo = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, Math.max(0, max - 32))}…+${s.length - Math.max(0, max - 32)} chars clipped`);
+export function diagnosticStrings({ rounds, diagnostics }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics }): Record<string, string> {
+  const out: Record<string, string> = {};
+  const r = rounds.map((x) => `r${x.round}:${x.kind}:${x.status}${x.reason ? `:${x.reason}` : ""}:${x.fields.join(",")}`).join(";");
+  if (r) out["rounds"] = clipTo(r, 1_500);
+  if (diagnostics?.citationIssues.length) {
+    const c = diagnostics.citationIssues.map((i) => `r${i.round}:${i.field}${i.component ? `/${i.component}` : ""}:${i.id}:${i.reason}${i.sourceId ? `:${i.sourceId}` : ""}${i.passages?.length ? `:${i.passages.join(",")}` : ""}`).join(";")
+      + (diagnostics.citationIssuesClipped ? `;+${diagnostics.citationIssuesClipped} more` : "");
+    out["citationIssues"] = clipTo(c, 3_000);
+  }
+  if (diagnostics?.discovery.length) {
+    const d = diagnostics.discovery.map((st) => {
+      const dropped = Object.entries(st.dropped).map(([k, v]) => `,${k}=${v}`).join("");
+      const entries = st.entries.map((e) => `${e.url}=${e.decision}${e.topic ? `@${e.topic}:${e.score ?? 0}` : ""}${e.outcome ? `>${e.outcome}` : ""}`).join("|");
+      return `${st.stage}[offered=${st.offered},recorded=${st.recorded},clipped=${st.clipped}${dropped}]: ${entries}`;
+    }).join(" ;; ");
+    const used = Object.values(out).reduce((n, v) => n + v.length, 0);
+    out["discovery"] = clipTo(d, DIAGNOSTICS_MAX_CHARS - used);
+  }
+  return out;
 }
 
 /** Stored pipeline metrics from the replies' own diagnostics: only figures the provider reported. */
@@ -140,6 +191,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     trace?.save("packet", packet);
     if (signal.aborted) return cancelled();
 
+    if (packet.identity.status !== "resolved") deps.onDiagnostics?.(identityDiagnostics(runId, packet, query));
     if (packet.identity.status === "ambiguous") {
       status = "completed";
       return end({ type: "disambiguation", message: "Several different applications match that name. Which one do you mean?", choices: packet.identity.candidates.filter((c) => c.verified).slice(0, 4).map((c) => ({ label: `${c.name} (${host(c.homepageUrl)})`, query: c.homepageUrl })) });
@@ -178,7 +230,9 @@ export async function generate(input: { query: string; visitor: string }, deps: 
       // what the provider itself reported (never text): the models that served the run, cut-off replies, reasoning tokens
       ...replyMetrics([...(claude.replies ?? []), ledger.pipeline.normalization.reply, ledger.pipeline.semantic.reply]),
     };
-    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", evaluationDate, now: now(), pipeline: metrics });
+    // the stored record also keeps the research diagnostics (rounds, rejected citations, discovery decisions); they are
+    // never streamed: the visitor's completion line carries `metrics` exactly as before
+    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", evaluationDate, now: now(), pipeline: { ...metrics, ...diagnosticStrings({ rounds: packet.rounds, diagnostics: packet.metrics.diagnostics }) } });
     if (built.kind === "no_guide") { status = "completed"; return end({ type: "no_guide", category: "not_verified", message: built.message }); }
     const snapshot: Snapshot = built.snapshot;
     const summary = () => { const g = variantOf(snapshot, "")!; return { sentence: g.verdict.sentence, blocker: g.verdict.biggestBlocker?.text ?? "No blocker was established.", nextAction: g.verdict.nextAction.text }; };

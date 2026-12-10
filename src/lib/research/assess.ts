@@ -146,7 +146,13 @@ const REQUIREMENT_HOSTS: FieldId[] = ["testing", "registration", "production"];
 const DECISION_FIELDS = new Set<FieldId>(["registration", "testing", "production", "cost", "time", "capabilities"]);
 /** A possible mandatory fee is also a production eligibility question. */
 const ALSO_MARKS: Partial<Record<FieldId, FieldId>> = { cost: "production" };
-export interface CitationIssue { field: FieldId; id: string; reason: string }
+/**
+ * A citation code could not resolve. `reason` is the resolver's own code (model text in it reduced to safe characters);
+ * `component` is what the model credited the finding to; `passages` are the well-formed ids it cited (at most 4).
+ */
+export interface CitationIssue { field: FieldId; id: string; reason: string; component?: string; sourceId?: string; passages?: string[] }
+const safeReason = (r: string) => r.replace(/[^\w.:-]/g, "_").slice(0, 60);
+const citedIds = (ids: unknown): string[] => (Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && /^P\d{1,3}\.\d{1,5}$/.test(x)).slice(0, 4);
 
 const RawFinding = z.object({
   id: z.string(), text: z.string(),
@@ -251,8 +257,8 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
   // code resolves every citation against what this call showed; a decision-critical one that fails is never dropped silently
   const issues: CitationIssue[] = [];
   const marked = new Set<FieldId>();
-  const lost = (field: FieldId, id: string, reason: string, critical: boolean) => {
-    issues.push({ field, id, reason });
+  const lost = (field: FieldId, id: string, c: { reason: string; sourceId?: string }, cited: unknown, critical: boolean) => {
+    issues.push({ field, id, reason: safeReason(c.reason), ...(c.sourceId ? { sourceId: c.sourceId } : {}), passages: citedIds(cited) });
     if (!critical) return;
     marked.add(field);
     const also = ALSO_MARKS[field];
@@ -260,17 +266,22 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
   };
   const stated: ModelFinding[] = requirements.flatMap((q, i) => {
     const c = view.resolve(q.passages);
-    if (!c.ok) { lost(host ?? "registration", `req${i + 1}`, c.reason, true); return []; }
+    if (!c.ok) { lost(host ?? "registration", `req${i + 1}`, c, q.passages, true); return []; }
     return [{ id: `req${i + 1}`, text: q.text, evidence: { kind: "source" as const, sourceId: c.sourceId, quote: c.quote } }];
   });
   const toModel = (field: FieldId, x: RawFinding): ModelFinding[] => {
     const dates = { ...(x.publishedAt ? { publishedAt: x.publishedAt } : {}), ...(x.effectiveAt ? { effectiveAt: x.effectiveAt } : {}), ...(x.appliesTo ? { appliesTo: x.appliesTo } : {}) };
     if (x.evidence.kind === "observation") return [{ id: x.id, text: x.text, evidence: x.evidence, ...dates }];
     const c = view.resolve(x.evidence.passages);
-    if (!c.ok) { lost(field, x.id, c.reason, DECISION_FIELDS.has(field)); return []; }
+    if (!c.ok) { lost(field, x.id, c, x.evidence.passages, DECISION_FIELDS.has(field)); return []; }
     return [{ id: x.id, text: x.text, evidence: { kind: "source", sourceId: c.sourceId, quote: c.quote }, ...dates }];
   };
   const byField = new Map((whole.success ? whole.data.fields : salvaged).map((f) => [f.field, { field: f.field, components: f.components, findings: f.findings.flatMap((x) => toModel(f.field, x)) } as ModelFieldOut]));
+  // the component(s) the model credited a lost finding to (diagnostics; requirements carry none)
+  for (const i of issues) {
+    const comps = byField.get(i.field)?.components.filter((c) => c.findingIds.includes(i.id)).map((c) => c.id) ?? [];
+    if (comps.length) i.component = comps.join("+").slice(0, 80);
+  }
   const assessed = (f: FieldId): FieldAssessment => {
     const model = byField.get(f);
     const extra = f === host ? stated : [];
