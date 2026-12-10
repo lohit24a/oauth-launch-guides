@@ -40,6 +40,8 @@ function accessStatements(claims: Claim[], route: "own_test" | "own_production",
   const registration = new Set(live ? [] : claims.filter((c) => c.gate?.kind === "route_available").flatMap(quotes));
   return claims.filter((c) => {
     if (c.validation.outcome !== "validated" || c.label === "Unknown" || c.policy.status !== "current") return false;
+    // a personal token or API key reaches one's own account: it is never access through an OAuth app
+    if (live && c.gate && !appRoute(c)) return false;
     const exemption = c.gate?.kind === "no_approval_required";
     if (matchWhen(c.conditions?.when, s) !== "match" || (c.gate && (!onRoute(c.gate, route) || (c.gate.optional && !exemption) || c.gate.trigger))) return false;
     const openUse = c.field === "production" && c.component === "eligibility_gates" && c.componentStatus === "not_applicable";
@@ -54,14 +56,30 @@ function accessStatements(claims: Claim[], route: "own_test" | "own_production",
 
 /** The retrieved official page a person should open first: authorization docs, then developer docs, then the homepage. */
 /** The retrieved official page to open first, never one of `exclude` (pages whose evidence the check refused to apply); undefined when none is left. */
-function officialPage(ledger: Ledger, exclude: string[] = []): string | undefined {
+function officialPage(ledger: Ledger, exclude: string[] = [], live = false): string | undefined {
   const out = new Set(exclude);
-  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://") && !out.has(r.url)).map((r) => r.url);
+  // live guides: never a legal, marketing or token-introspection page as the place to start (owner decision 2026-12-10)
+  const unsuitable = (u: string) => live && /\/(?:legal|privacy|terms|cookies?|blog|customers?|press|careers)(?:\/|$|[-_])|introspect|\/token\/|authorized-by/i.test(u);
+  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://") && !out.has(r.url) && !unsuitable(r.url)).map((r) => r.url);
   const home = ledger.identity.homepageUrl && !out.has(ledger.identity.homepageUrl) ? ledger.identity.homepageUrl : undefined;
   return official.find((u) => /oauth|authori[sz]|authenticat/i.test(u)) ?? official.find((u) => /developer|\/docs|\/api(?:\/|$)/i.test(u)) ?? home;
 }
 function bestOfficialPage(ledger: Ledger): string {
   return officialPage(ledger) ?? "see the identity section";
+}
+/**
+ * Live guides: the page a person should open when setup is still open. The page a validated registration claim cites,
+ * else an official page about registering an app or its credentials, else the homepage. A generic authentication,
+ * token-introspection, legal or marketing page is never offered as the place to start (owner correction 2026-12-10).
+ */
+function liveStartPage(ledger: Ledger, credentialKnown = false): string {
+  // with a credential route established, an open access question may point to official authorization docs
+  if (credentialKnown) return officialPage(ledger, [], true) ?? ledger.identity.homepageUrl ?? "see the identity section";
+  const reg = registrationClaim(ledger)?.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : [])).map((id) => ledger.sourceRefs.find((r) => r.id === id)?.url).find((u) => !!u && u.startsWith("https://"));
+  if (reg) return reg;
+  const registration = /regist|create[-_]?(?:an?[-_])?(?:new[-_])?app|app[-_]credentials|client[-_]id|developer[-_]console|getting[-_]started/i;
+  const page = ledger.sourceRefs.find((r) => r.class === "official" && r.url.startsWith("https://") && registration.test(r.url) && !/introspect|\/legal\/|privacy|cookie/i.test(r.url))?.url;
+  return page ?? ledger.identity.homepageUrl ?? "see the identity section";
 }
 
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
@@ -87,7 +105,7 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
     const consoleUrl = probed(ledger, "console");
     steps.push(credential.gate?.mechanism === "public_client" ? `No app registration is needed: ${sentence(credential.text)}` : `Register your app: ${sentence(credential.text)}${consoleUrl ? ` Console: ${consoleUrl}.` : ""}`);
     ids.push(credential.id);
-  } else steps.push(`No way to create credentials was established; ask ${provider} how to register an OAuth app, starting from ${bestOfficialPage(ledger)}.`);
+  } else steps.push(`No way to create credentials was established; ask ${provider} how to register an OAuth app, starting from ${parts.reviewed ? bestOfficialPage(ledger) : liveStartPage(ledger)}.`);
   if (parts.prereqs.length) {
     steps.push(`Meet the documented requirement${parts.prereqs.length > 1 ? "s" : ""}: ${parts.prereqs.map((p) => sentence(p.text)).join(" ")}`);
     ids.push(...parts.prereqs.map((p) => p.id));
@@ -142,14 +160,14 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   const notApplicable = !!top?.rejected && top.rejected.reasons.includes("semantic:applicability_mismatch");
   if (top?.rejected && notApplicable) {
     open = "This evidence could not be established as applicable to your selected route, so it is not used.";
-    where = officialPage(ledger, (top.rejected.sourceIds ?? []).flatMap((id) => ledger.sourceRefs.find((r) => r.id === id)?.url ?? []));
+    where = officialPage(ledger, (top.rejected.sourceIds ?? []).flatMap((id) => ledger.sourceRefs.find((r) => r.id === id)?.url ?? []), true);
   } else if (top?.rejected) { open = UNCONFIRMED_ACTION; where = pageOf(top.rejected.sourceIds); } // never the rejected model statement
   // a validated statement whose condition is unanswered is established; only whether it applies is open
   else if (top?.claim) { open = top.claim.validation.outcome === "validated" ? `Established, but whether it applies depends on your case: "${sentence(clip(top.claim.text))}"` : `Not verified: "${sentence(clip(top.claim.text))}"`; where = pageOf(top.claim.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : []))); }
   else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";
   else if (parts.reasons.some((r) => r.startsWith("coverage_missing:"))) open = "The permissions this capability needs were not established.";
   else if (!parts.hasAccess) { open = route === "own_test" ? "No page read says whether you can test your own app before any review." : "No page read says whether you may offer your app to other people."; where = terms; }
-  if (open) steps.push(notApplicable ? (where ? `${open} Check ${where} or ask ${provider}.` : `${open} Ask ${provider}.`) : `${open} Check ${where ?? bestOfficialPage(ledger)} or ask ${provider}.`);
+  if (open) steps.push(notApplicable ? (where ? `${open} Check ${where} or ask ${provider}.` : `${open} Ask ${provider}.`) : `${open} Check ${where ?? liveStartPage(ledger, !!parts.credential)} or ask ${provider}.`);
   return { text: steps.join(" "), claimIds: [...new Set(ids)] };
 }
 
@@ -158,8 +176,13 @@ export interface RuleOptions {
   openConditions?: boolean;
 }
 
+/** Requirement kinds a capability-specific condition can carry (an approval, an assessment, a prerequisite or a paid tier). */
+const CAPABILITY_KINDS = new Set<GateKind>(["mandatory_approval", "security_assessment", "prerequisite", "paid_tier"]);
+/** The capability a requirement is limited to (its `when`, else a non-scope gate's capabilityId), if any. */
+const capabilityOf = (c: Claim): string | undefined => c.conditions?.when?.capability?.[0] ?? (c.gate && c.gate.kind !== "scope_mapping" ? c.gate.capabilityId : undefined);
+
 function applicable(claims: Claim[], route: Route, s: Scenario, rules: RuleOptions) {
-  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [], optionalPath: Claim[] = [], open: Claim[] = [], aside: Claim[] = [];
+  const active: Claim[] = [], uncertain: Claim[] = [], conflicted: Claim[] = [], optionalPath: Claim[] = [], open: Claim[] = [], aside: Claim[] = [], capability: Claim[] = [];
   const current = claims.filter((c) => c.validation.outcome === "validated" && onRoute(c.gate, route) && c.policy.status === "current");
   // requirement keys the evidence establishes as OPTIONAL on this route (e.g. an optional marketplace listing)
   const optionalKeys = new Set(current.filter((c) => c.gate!.optional && c.gate!.requirement && matchWhen(c.conditions?.when, s) === "match").map((c) => c.gate!.requirement!));
@@ -170,6 +193,13 @@ function applicable(claims: Claim[], route: Route, s: Scenario, rules: RuleOptio
     const g = c.gate!;
     const a = matchWhen(c.conditions?.when, s);
     if (a === "no_match") continue;
+    // live guides, no capability chosen: a requirement limited to one capability is that capability's condition, shown
+    // as "If your app needs …"; it neither blocks the whole route nor makes it Unknown (owner decision 2026-12-10)
+    const cap = capabilityOf(c);
+    if (!rules.openConditions && !s.capability && cap && CAPABILITY_KINDS.has(g.kind) && !g.optional && g.approver !== "end_user") {
+      const { capability: _c, ...rest } = c.conditions?.when ?? {};
+      if (matchWhen(Object.keys(rest).length ? rest : undefined, s) === "match") { capability.push(c); continue; }
+    }
     // A documented trigger that no scenario answer can decide: it applies only on the optional path it belongs to, or it
     // is unresolved. Live guides treat a trigger expressed through `when` and matched by the selection as enforced. In a
     // reviewed guide `when` alone means the answers decide it; a `trigger` means they cannot, so the condition stays open.
@@ -182,7 +212,7 @@ function applicable(claims: Claim[], route: Route, s: Scenario, rules: RuleOptio
     } else if (a === "match") active.push(c);
     else uncertain.push(c);
   }
-  return { active, uncertain, conflicted, optionalPath, open, aside };
+  return { active, uncertain, conflicted, optionalPath, open, aside, capability };
 }
 
 const MANAGED_KINDS = new Set<GateKind>(["managed_property", "managed_limits", "managed_custody"]);
@@ -271,7 +301,7 @@ function sameFact(r: Rejected, c: Claim): boolean {
 }
 
 export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected[], route: "own_test" | "own_production", s: Scenario, rules: RuleOptions = {}): RouteEval {
-  const { active, uncertain, conflicted, optionalPath, open, aside } = applicable(claims, route, s, rules);
+  const { active, uncertain, conflicted, optionalPath, open, aside, capability } = applicable(claims, route, s, rules);
   // reviewed guides keep their approved rules; live guides use the 2026-12-08 coverage and access rules
   const live = !rules.openConditions;
   const unresolved = [...unresolvedFor(ledger, claims, rejected, route, uncertain, conflicted, s, rules), ...(live ? unverifiedAccess(claims, rejected, route) : [])];
@@ -284,6 +314,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   const openRequired = open.filter((c) => c.gate!.approver !== "end_user");
   const asideRequired = aside.filter((c) => c.gate!.approver !== "end_user"); // stated, never counted in the verdict
   const conditional = [...uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind)), ...openRequired, ...asideRequired];
+  // capability conditions: the condition names the capability (and the plan or tier when the source gives one)
+  const capRef = (c: Claim): Ref => ({ ...ref(c), trigger: `your app needs ${capabilityOf(c)}${c.gate!.trigger ? ` (${c.gate!.trigger})` : ""}` });
   const prereqs = of("prerequisite", "paid_tier");
   const credential = of("route_available").filter(appRoute);
   // live guides: how to register is the registration claim, not a test-access sentence that happens to be listed first
@@ -315,6 +347,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   // Live guides: an item stops blocking only when validated evidence establishes the equivalent fact (coveredLive).
   const material = live ? unresolved.filter((u) => !coveredLive(u, claims, route)) : unresolved.filter((u) => !(u.rejected && [...credential, ...exemptions].some((c) => sameFact(u.rejected!, c))));
   if ((verdict === "self_service" || verdict === "conditional") && material.length) { reasons.push(`unresolved_critical_candidate:${material[0]!.kind ?? material[0]!.reason}`); verdict = "unknown"; }
+  // a route established on its own evidence, with a requirement for one capability only: Conditional on that capability
+  if (verdict === "self_service" && capability.length) { verdict = "conditional"; reasons.push("capability_condition"); }
   else if (verdict !== "unknown" && verdict !== "self_service" && verdict !== "conditional") {
     // an established approval or restriction stays unless an applicable, material, HIGHER requirement is unverified
     const higher = (live ? material : unresolved).filter((u) => u.rank > VERDICT_RANK[verdict]);
@@ -331,10 +365,10 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     ...(general ? { noApprovalStated: ref(general) } : {}),
     route, verdict, verdictName: VERDICT_NAMES[verdict], reasons,
     prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
-    conditional: conditional.map(ref), userConsent: userConsent.map(ref),
+    conditional: [...conditional.map(ref), ...capability.map(capRef)], userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
     nextAction: nextActionFor(ledger, route, verdict, { reviewed: !!rules.openConditions, ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved, material, hasAccess: access.length > 0 }),
-    claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access].map((c) => c.id))],
+    claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access, ...capability].map((c) => c.id))],
   };
   return { result, active, blockers, unresolved, material: shown };
 }

@@ -16,7 +16,7 @@ export const GATE_KINDS = [
 export type GateKind = (typeof GATE_KINDS)[number];
 export const TOPICS = [
   "identity", "auth_method", "registration_path", "test_access", "descriptive", "policy_change", "probe_result", "human_step", "unknown_gap", "recommendation",
-  "gate", "timeline", "cost", "scope_mapping", "managed_property",
+  "gate", "timeline", "cost", "scope_mapping", "managed_property", "operational_limit",
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 /** Topics whose claims carry a typed decision input, and the gate kinds each may carry. */
@@ -28,6 +28,19 @@ export const GATE_TOPIC_KINDS: Partial<Record<Topic, readonly GateKind[]>> = {
   managed_property: ["managed_property", "managed_limits", "managed_custody"],
 };
 export const UNITS = ["minutes", "hours", "days", "business_days", "weeks", "usd"] as const;
+/**
+ * An operational limit the sources state (owner decision 2026-12-10): a token lifetime, a rate limit or a quota, with
+ * its unit, window, the endpoint or operation it applies to and the plan or tier. Informational: it never credits a
+ * field component and never decides a verdict. Every part must be in the cited quote (validation layer 3).
+ */
+export const LIMIT_METRICS = ["access_token_lifetime", "refresh_token_lifetime", "rate_limit", "quota", "other"] as const;
+export const LIMIT_UNITS = ["seconds", "minutes", "hours", "days", "requests", "calls", "items", "MB", "GB"] as const;
+export const LIMIT_PER = ["second", "minute", "hour", "day", "month"] as const;
+export const LimitSchema = z.object({
+  metric: z.enum(LIMIT_METRICS), value: z.number().positive(), unit: z.enum(LIMIT_UNITS),
+  per: z.enum(LIMIT_PER).optional(), scope: z.string().min(1).max(80).optional(), tier: z.string().min(1).max(80).optional(),
+}).strict();
+export type LimitFact = z.infer<typeof LimitSchema>;
 export const APPROVERS = ["provider", "customer_admin", "end_user"] as const;
 export const MECHANISMS = ["oauth_app", "public_client", "personal_token", "api_key"] as const;
 export const AUDIENCES = ["developer", "organization", "public"] as const;
@@ -91,6 +104,7 @@ export const CandidateSchema = z.object({
   text: z.string().min(1).max(600),
   evidence: z.array(EvidenceSchema),
   gate: GateFactSchema.optional(),
+  limit: LimitSchema.optional(),
   component: z.string().optional(),
   componentStatus: z.enum(["satisfied", "not_applicable"]).optional(),
   conditions: ConditionsSchema.optional(),
@@ -121,6 +135,7 @@ export const ClaimSchema = z.object({
   label: z.enum(LABELS),
   evidence: z.array(EvidenceSchema),
   gate: GateFactSchema.optional(),
+  limit: LimitSchema.optional(),
   component: z.string().optional(),
   componentStatus: z.enum(["satisfied", "not_applicable"]).optional(),
   conditions: ConditionsSchema.optional(),
@@ -139,6 +154,7 @@ export const RejectedSchema = z.object({
   key: z.string(), field: z.enum(FIELD_IDS).optional(), topic: z.enum(TOPICS).optional(), text: z.string(),
   gate: z.object({ route: z.enum(GATE_ROUTES), kind: z.enum(GATE_KINDS), capabilityId: z.string().optional(), requirement: z.string().optional(), mechanism: z.enum(MECHANISMS).optional(), trigger: z.string().optional(), approver: z.enum(APPROVERS).optional(), optional: z.boolean().optional() }).optional(),
   conditions: ConditionsSchema.optional(),
+  limit: LimitSchema.optional(),
   /** The field credit the claim sought (an access statement is a credit, not a gate). */
   component: z.string().optional(), componentStatus: z.enum(["satisfied", "not_applicable"]).optional(),
   /** The pages its evidence came from, so a person can be pointed to them. */
@@ -238,6 +254,8 @@ export type ObservationRef = z.infer<typeof ObservationRefSchema>;
 export const SourceRefSchema = z.object({
   id: z.string(), url: z.string(), class: z.enum(["official", "third-party", "unverified"]),
   retrievedAt: z.string(), sha256: z.string(), lastModifiedHeader: z.string().optional(),
+  /** How an official page's text was obtained when it arrived as an empty shell (the page keeps its official identity). */
+  retrieval: z.enum(["rendered", "embedded"]).optional(),
 }).strict();
 
 export const ConflictSchema = z.object({ requirement: z.string(), claimIds: z.array(z.string()).min(2), status: z.enum(["conflicted", "unresolved_applicability"]) }).strict();

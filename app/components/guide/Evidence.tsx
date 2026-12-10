@@ -29,7 +29,7 @@ export function EvidenceItem({ v }: { v: EvidenceViewModel }) {
             <figcaption>
               {e.url ? <a href={e.url} rel="noopener noreferrer nofollow" target="_blank"><Icon name="external" size={13} />{short(e.url)}<span className="sr-only"> (opens the source in a new tab)</span></a> : <span className="muted">Source page not available</span>}
               {e.retrieved ? <span className="muted"> · retrieved {e.retrieved}</span> : null}
-              <span className="muted">{e.official ? " · official source" : " · not confirmed as an official page"}</span>
+              <span className="muted">{e.official ? " · official source" : " · not confirmed as an official page"}{e.rendered ? " · rendered copy (the page needs a browser; its text was read through a rendering service)" : ""}</span>
             </figcaption>
           </figure>
         ))}

@@ -21,6 +21,23 @@ export function contextFromPacket(packet: ResearchPacket, humanRefs: Observation
 }
 
 const MIN_QUOTE_CHARS = 12;
+const LIMIT_UNIT_RE: Record<string, RegExp> = {
+  seconds: /\b(?:seconds?|secs?)\b/i, minutes: /\b(?:minutes?|mins?)\b/i, hours: /\b(?:hours?|hrs?)\b/i, days: /\bdays?\b/i,
+  requests: /\b(?:requests?|reqs?)\b/i, calls: /\b(?:calls?|requests?)\b/i, items: /\b(?:items?|videos?|files?|uploads?|records?|messages?|objects?)\b/i,
+  MB: /\b(?:MB|megabytes?)\b/i, GB: /\b(?:GB|gigabytes?)\b/i,
+};
+const LIMIT_PER_RE: Record<string, RegExp> = {
+  second: /\bper\s+second\b|\/\s*s(?:ec(?:ond)?)?\b|\bevery\s+second\b|\beach\s+second\b/i, minute: /\bper\s+minute\b|\/\s*min(?:ute)?\b|\bevery\s+minute\b|\beach\s+minute\b|\bper\s+min\b/i,
+  hour: /\bper\s+hour\b|\/\s*h(?:ou)?r\b|\bevery\s+hour\b|\beach\s+hour\b|\bhourly\b/i, day: /\bper\s+day\b|\/\s*day\b|\bevery\s+day\b|\beach\s+day\b|\bdaily\b|\b24\s*hours?\b/i,
+  month: /\bper\s+month\b|\/\s*month\b|\bevery\s+month\b|\beach\s+month\b|\bmonthly\b/i,
+};
+const STOP = new Set(["the", "a", "an", "of", "for", "to", "on", "and", "or", "in", "with", "all", "only"]);
+/** Every content word of a short qualifier (an endpoint, operation, plan or tier) appears in a cited quote. */
+function wordsInQuotes(phrase: string, quotes: string[]): boolean {
+  const words = phrase.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !STOP.has(w));
+  const hay = quotes.join(" ").toLowerCase();
+  return words.length > 0 && words.every((w) => new RegExp(`\\b${w.replace(/s$/, "")}`).test(hay));
+}
 const LEAD_RE = /^L\d+$/;
 const CRITICAL_TERMS = /approv|\breview|verif|restrict|assessment|eligib|certif|audit|security/i;
 const UNIT_RE = { minutes: /\bmin(?:ute)?s?\b/i, hours: /\b(?:hours?|hrs?)\b/i, days: /\bdays?\b/i, business_days: /business\s+days?/i, weeks: /\bweeks?\b/i, usd: /\$|\busd\b|\bdollars?\b/i } as const;
@@ -58,6 +75,10 @@ function structural(c: Candidate): string[] {
     if (!c.gate) r.push("topic_requires_gate");
     else if (!allowed.includes(c.gate.kind)) r.push("gate_kind_not_allowed_for_topic");
   } else if (c.gate) r.push("gate_not_allowed_for_topic");
+  if (c.topic === "operational_limit") {
+    if (!c.limit) r.push("limit_requires_values");
+    if (c.component) r.push("limit_cannot_credit_component");
+  } else if (c.limit) r.push("limit_requires_operational_limit_topic");
   const g = c.gate;
   if (g) {
     if (g.range) {
@@ -132,6 +153,18 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
           if (!quotes.some((q) => UNIT_RE[g.range!.unit].test(q))) l3.push("unit_not_in_quote");
         }
         for (const s of g?.scopes ?? []) if (!quotes.some((q) => q.includes(s))) l3.push(`scope_not_in_quote:${s}`);
+        // a requirement limited to one capability must name it in the quote: the model's label alone never narrows a
+        // route-wide approval to one capability (it would otherwise read as Conditional instead of Approval required)
+        if (g?.capabilityId && g.kind !== "scope_mapping" && !wordsInQuotes(g.capabilityId.replace(/[_-]+/g, " "), quotes)) l3.push("capability_not_in_quote");
+        // an operational limit: its figure, unit and window, and the endpoint or tier it applies to, all in the quote
+        const lim = c.limit;
+        if (lim) {
+          if (!allowed.has(numKey(String(lim.value)))) l3.push("limit_value_not_in_quote");
+          if (!quotes.some((q) => LIMIT_UNIT_RE[lim.unit]!.test(q))) l3.push("limit_unit_not_in_quote");
+          if (lim.per && !quotes.some((q) => LIMIT_PER_RE[lim.per!]!.test(q))) l3.push("limit_window_not_in_quote");
+          if (lim.scope && !wordsInQuotes(lim.scope, quotes)) l3.push("limit_scope_not_in_quote");
+          if (lim.tier && !wordsInQuotes(lim.tier, quotes)) l3.push("limit_tier_not_in_quote");
+        }
         for (const d of [c.policy?.publishedAt, c.policy?.effectiveAt]) {
           if (!d) continue;
           const dk = extractMaterialNumbers(d).find((k) => k.startsWith("date:"));
@@ -179,6 +212,7 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
       id, key: c.key, field: c.field, topic: c.topic, text: c.text, label,
       evidence: c.evidence.map((e) => (e.kind === "source" ? { ...e, retrievedAt: ctx.sources.get(e.sourceId)!.retrievedAt } : e)),
       ...(c.gate ? { gate: c.gate } : {}),
+      ...(c.limit ? { limit: c.limit } : {}),
       ...(c.component ? { component: c.component, componentStatus: c.componentStatus ?? "satisfied" } : {}),
       ...(c.conditions ? { conditions: c.conditions } : {}),
       policy: { status: c.policy?.status ?? "current", ...(c.policy?.publishedAt ? { publishedAt: c.policy.publishedAt } : {}), ...(c.policy?.effectiveAt ? { effectiveAt: c.policy.effectiveAt } : {}), ...(c.policy?.supersededByKey ? { supersededBy: c.policy.supersededByKey } : {}) },

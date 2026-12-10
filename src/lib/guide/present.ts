@@ -118,16 +118,27 @@ export function reviewStages(g: Guide): Ref[] {
   return applying(g).filter((c) => (c.gate ? c.gate.kind === "wait_time" && !c.gate.total : c.component === "waiting_range")).map((c) => ({ text: c.text, claimIds: [c.id] }));
 }
 
-/** User caps, rate limits and test-mode limits the sources state. */
+/**
+ * User caps, rate limits, token lifetimes and test-mode limits the sources state. An operational limit that applies to
+ * one endpoint, operation or tier says so, so it is never read as a limit on the whole API.
+ */
 export function documentedLimits(g: Guide): Ref[] {
-  const limit = (c: Guide["evidence"]["claims"][number]) => (c.component === "connection_user_caps" || (c.component === "test_blockers" && !c.gate));
+  const limit = (c: Guide["evidence"]["claims"][number]) => (c.component === "connection_user_caps" || (c.component === "test_blockers" && !c.gate) || c.topic === "operational_limit");
+  const scoped = (c: Guide["evidence"]["claims"][number]) => {
+    const parts = [c.limit?.scope, c.limit?.tier].filter((x): x is string => !!x && !c.text.toLowerCase().includes(x.toLowerCase()));
+    return parts.length ? `${c.text} (applies to ${parts.join(", ")} only)` : c.text;
+  };
   const seen = new Set<string>();
-  return applying(g).filter((c) => limit(c) && !seen.has(c.text) && !!seen.add(c.text)).map((c) => ({ text: c.text, claimIds: [c.id] }));
+  return applying(g).filter((c) => limit(c) && !seen.has(c.text) && !!seen.add(c.text)).map((c) => ({ text: scoped(c), claimIds: [c.id] }));
 }
 
 /** Other ways to connect that the sources name. They are not assessed and have no verdict of their own. */
 export function alternativeNotes(g: Guide): Ref[] {
-  return applying(g).filter((c) => c.field === "registration" && c.topic === "descriptive").map((c) => ({ text: c.text, claimIds: [c.id] }));
+  const notes = applying(g).filter((c) => c.field === "registration" && c.topic === "descriptive").map((c) => ({ text: c.text, claimIds: [c.id] }));
+  // a personal token or API key is a way to call the API with your own account, never the OAuth flow (W5, 2026-12-10)
+  const tokens = applying(g).filter((c) => c.gate?.mechanism === "personal_token" || c.gate?.mechanism === "api_key")
+    .map((c) => ({ text: `API testing with a ${c.gate!.mechanism === "api_key" ? "key" : "personal token"} (your own account; not the OAuth flow): ${c.text}`, claimIds: [c.id] }));
+  return [...notes, ...tokens];
 }
 
 export function costClaims(g: Guide): Ref[] {

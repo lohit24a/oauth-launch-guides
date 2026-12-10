@@ -7,7 +7,7 @@ import { formatRange, managedSummary, plainReason, safeSourceUrl, uncertainties,
 import { SHORT, launchLabel } from "./render.ts";
 import type { Guide, Ref, RouteResult, Timeline, Verdict } from "./types.ts";
 
-export interface SourceRefLike { id: string; url: string; class: "official" | "third-party" | "unverified" }
+export interface SourceRefLike { id: string; url: string; class: "official" | "third-party" | "unverified"; retrieval?: "rendered" | "embedded" }
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const claimsById = (g: Guide) => new Map(g.evidence.claims.map((c) => [c.id, c]));
@@ -144,7 +144,10 @@ export function glance(g: Guide): { stages: Array<{ id: "test_ready" | "producti
   const aud = g.scenario.audience;
   const stages = ([["test_ready", "Testing"], ["production_ready", launchLabel(aud)]] as const).map(([id, label]) => ({ id, label, ...stageTrack(g.timelines[id]), claimIds: g.timelines[id].claimIds }));
   const rows = approvalRows(g);
-  const owners = uniqueBy(rows.formal.filter((r) => r.strength !== "optional").map((r) => ({ who: r.who, when: r.when, claimIds: r.claimIds })), (o) => `${o.who}|${o.when}`);
+  // with both routes Unknown, a condition-only approval is not shown as "who has to say yes" (it stays in the details),
+  // so the first screen never names an approval the headline does not lead with (R2, 2026-12-10)
+  const bothUnknown = g.reviewStatus === "ai_generated" && g.routes.slice(0, 2).every((r) => r.verdict === "unknown");
+  const owners = uniqueBy(rows.formal.filter((r) => r.strength !== "optional" && !(bothUnknown && r.strength === "conditional")).map((r) => ({ who: r.who, when: r.when, claimIds: r.claimIds })), (o) => `${o.who}|${o.when}`);
   const ownersText = owners.length ? owners.map((o) => `${o.who}, ${o.when}`).join("; ")
     : rows.consent.length ? "Only ordinary end-user sign-in consent is documented (not a review). That is not proof that no other approval exists."
     : "No approval requirement has been established. That is not proof that none exists.";
@@ -273,7 +276,7 @@ export function managedView(g: Guide) {
 }
 
 // ---------- evidence ----------
-export type EvidenceItem = { kind: "quote"; quote: string; url: string | null; host: string | null; retrieved: string | null; official: boolean } | { kind: "observation"; id: string; relation: string };
+export type EvidenceItem = { kind: "quote"; quote: string; url: string | null; host: string | null; retrieved: string | null; official: boolean; rendered?: boolean } | { kind: "observation"; id: string; relation: string };
 export interface EvidenceViewModel { id: string; label: Claim["label"]; validated: boolean; text: string; gap?: string; items: EvidenceItem[] }
 export function evidenceView(g: Guide, refs: SourceRefLike[], id: string): EvidenceViewModel | null {
   const c = claimsById(g).get(id);
@@ -283,7 +286,8 @@ export function evidenceView(g: Guide, refs: SourceRefLike[], id: string): Evide
     const url = safeSourceUrl(e.sourceId, refs);
     let host: string | null = null;
     try { host = url ? new URL(url).host : null; } catch { host = null; }
-    return { kind: "quote", quote: e.quote, url, host, retrieved: e.retrievedAt ? e.retrievedAt.slice(0, 10) : null, official: refs.find((r) => r.id === e.sourceId)?.class === "official" };
+    const ref = refs.find((r) => r.id === e.sourceId);
+    return { kind: "quote", quote: e.quote, url, host, retrieved: e.retrievedAt ? e.retrievedAt.slice(0, 10) : null, official: ref?.class === "official", ...(ref?.retrieval === "rendered" ? { rendered: true } : {}) };
   });
   return { id: c.id, label: c.label, validated: c.validation.outcome !== "unvalidated", text: c.text, ...(c.gap ? { gap: c.gap } : {}), items };
 }

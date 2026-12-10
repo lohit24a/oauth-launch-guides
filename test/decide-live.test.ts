@@ -8,6 +8,8 @@ import { buildGuide } from "../src/lib/guide/build.ts";
 import type { Claim, Ledger, Rejected } from "../src/lib/evidence/ledger.ts";
 import type { Guide } from "../src/lib/guide/types.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
+import { alternativeNotes } from "../src/lib/guide/present.ts";
+import { glance } from "../src/lib/guide/view.ts";
 import { mkLedger } from "./helpers/ledger.ts";
 import { SRC } from "./helpers/packet.ts";
 
@@ -279,4 +281,61 @@ test("a checked registration statement without a credential route is shown as do
   const next = g.routes[0]!.nextAction.text;
   assert.match(next, /^Registering an app is documented: Before you begin, create a developer team and an app\. Whether it gives you OAuth credentials for this route is not established\./);
   assert.doesNotMatch(next, /No way to create OAuth credentials|Meet the documented requirement: Before you begin/, "and it is not repeated as a requirement");
+});
+
+// ---- 2026-12-10: capability-specific approvals, personal tokens, the headline (R2, R5, owner corrections) ----
+const uploadApproval = (over: Record<string, unknown> = {}) => gateClaim("mandatory_approval", "own_production", { requirement: "upload access review", capabilityId: "upload", trigger: "on the Free plan", approver: "provider", ...over }, { text: "Upload access on the Free plan is reviewed by Developer Support within 5 business days.", evidence: at("Free members must request upload access; Developer Support reviews requests within 5 business days.") });
+
+test("a capability-only approval makes an established launch route Conditional, never Self-service and never Unknown", () => {
+  const g = live([...base(), uploadApproval()]);
+  assert.deepEqual(v(g), ["self_service", "conditional"]);
+  const prod = g.routes[1]!;
+  assert.ok(prod.reasons.includes("capability_condition"), prod.reasons.join(","));
+  const cond = prod.conditional[0]!;
+  assert.match(`If ${cond.trigger}: ${cond.text}`, /^If your app needs upload \(on the Free plan\): /);
+  assert.equal(cond.approver, "provider", "the owner is the capability's approver");
+  assert.ok(!/undefined/.test(g.verdict.sentence), g.verdict.sentence);
+});
+
+test("a capability condition never makes an unestablished route positive: it stays Unknown and the condition is still shown", () => {
+  const g = live([credential(), testAccess(), uploadApproval()]); // no statement that public use is open
+  assert.equal(v(g)[1], "unknown");
+  assert.ok(g.routes[1]!.conditional.some((c) => /^your app needs upload/.test(c.trigger ?? "")));
+});
+
+test("customer consent is not provider approval, and a capability gate without a capability stays an ordinary requirement", () => {
+  const consent = gateClaim("mandatory_approval", "own_production", { approver: "end_user", capabilityId: "upload" }, { text: "Each user approves the upload scope on the consent screen.", evidence: at("Each user approves the upload scope on the consent screen.") });
+  assert.deepEqual(v(live([...base(), consent])), ["self_service", "self_service"]);
+  const general = gateClaim("mandatory_approval", "own_production", { requirement: "app review", approver: "provider" }, { text: "Every public app is reviewed.", evidence: at("Every public app is reviewed before launch.") });
+  assert.equal(v(live([...base(), general]))[1], "approval_required");
+});
+
+test("a personal access token is a way to test the API, never OAuth test access, and is noted separately", () => {
+  const pat = gateClaim("route_available", "own_test", { mechanism: "personal_token" }, { field: "testing", component: "test_access", text: "You can generate a personal access token to call the API with your own account.", evidence: at("Generate a personal access token to make API calls with your own account.") });
+  const g = live([credential(), pat]);
+  assert.equal(v(g)[0], "unknown", "a personal token is not the OAuth flow");
+  assert.ok(alternativeNotes(g).some((n) => /personal (access )?token/i.test(n.text) && /not the OAuth flow/i.test(n.text)), JSON.stringify(alternativeNotes(g)));
+});
+
+test("headline: with both routes Unknown, a conditional clause never heads the page, and owners stay consistent", () => {
+  const fee = gateClaim("mandatory_approval", "own_production", { requirement: "written authorization", trigger: "you charge end users a fee", approver: "provider" }, { text: "You need express written authorization.", evidence: at("If you charge end users a fee you need our express written authorization.") });
+  const g = live([credential(), fee]);
+  assert.deepEqual(v(g), ["unknown", "unknown"]);
+  assert.ok(!/charge end users a fee/.test(g.verdict.biggestBlocker?.text ?? ""), g.verdict.biggestBlocker?.text);
+  assert.ok(g.routes[1]!.conditional.some((c) => /charge end users a fee/.test(c.trigger ?? "")), "the condition stays visible");
+  assert.ok(!glance(g).owners.some((o) => /fee/.test(o.when ?? "")), "the first-screen owners do not name an approval the headline does not lead with");
+  // an established testing route keeps the Dropbox behaviour: the production condition may head the page
+  const g2 = live([credential(), testAccess(), fee]);
+  assert.equal(v(g2)[0], "self_service");
+  assert.match(g2.verdict.biggestBlocker?.text ?? "", /charge end users a fee/);
+});
+
+test("an open setup question sends the reader to a registration page, never a token-introspection or generic authentication page", () => {
+  const unassessed = mkClaim({ field: "registration", topic: "unknown_gap", label: "Unknown", gap: "assessment_unavailable:invalid_citation", evidence: [], critical: false, text: "Registration was not fully assessed." });
+  const refs = (urls: string[]) => urls.map((url, i) => ({ id: `src_x${i}`, url, class: "official", sha256: String(i), retrievedAt: "2026-12-08T10:00:00.000Z" })) as never;
+  const g = live([unassessed], [], { sourceRefs: refs(["https://acme.test/data/reference/token/authorized-by", "https://acme.test/docs/oauth-overview", "https://acme.test/data/docs/register-an-app"]) });
+  assert.match(g.verdict.nextAction.text, /Check https:\/\/acme\.test\/data\/docs\/register-an-app/, g.verdict.nextAction.text);
+  const none = live([unassessed], [], { sourceRefs: refs(["https://acme.test/data/reference/token/authorized-by", "https://acme.test/docs/oauth-overview"]) });
+  assert.ok(!/authorized-by|oauth-overview/.test(none.verdict.nextAction.text), "no registration page: the homepage, not a generic authentication page");
+  assert.match(none.verdict.nextAction.text, /Check https:\/\/acme\.test\//);
 });

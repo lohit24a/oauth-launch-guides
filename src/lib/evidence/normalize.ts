@@ -7,7 +7,7 @@ import type { LlmPort } from "../claude/port.ts";
 import { parseJsonReply, salvageObjects, unparseableReason } from "../research/json.ts";
 import { replyDiagnostics, type ReplyDiagnostics } from "../claude/port.ts";
 import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.ts";
-import { ACCESS_ROLES, APPROVERS, AUDIENCES, DATA_MODES, GATE_KINDS, GATE_ROLES, GATE_ROUTES, GATE_TOPIC_KINDS, MECHANISMS, TOPICS, UNITS, assertedBy, isDecisionBearing, isRequirementGate, rejectionRefs, unparsedRequirement, type Candidate, type Rejected } from "./ledger.ts";
+import { ACCESS_ROLES, APPROVERS, AUDIENCES, DATA_MODES, GATE_KINDS, GATE_ROLES, GATE_ROUTES, GATE_TOPIC_KINDS, MECHANISMS, TOPICS, UNITS, assertedBy, isDecisionBearing, isRequirementGate, rejectionRefs, unparsedRequirement, type Candidate, type Rejected, LIMIT_METRICS, LIMIT_PER, LIMIT_UNITS } from "./ledger.ts";
 import { extractMaterialNumbers } from "./numbers.ts";
 import { refFromProbe, renderObservationText } from "./observations.ts";
 import { PassageView, locate, segment, type Seg } from "./passages.ts";
@@ -54,6 +54,8 @@ const ItemSchema = z.object({
   appliesTo: z.string(), when: z.object({ capability: z.array(z.string()), audience: z.array(z.enum(AUDIENCES)), data: z.array(z.enum(DATA_MODES)) }),
   policy: z.object({ status: z.enum(["current", "upcoming", "legacy", "superseded"]), publishedAt: z.string(), effectiveAt: z.string(), supersededByKey: z.string() }),
   findingId: z.string(),
+  limit: z.object({ metric: z.enum([...LIMIT_METRICS, "none"]), value: z.number(), unit: z.enum([...LIMIT_UNITS, "none"]), per: z.enum([...LIMIT_PER, "none"]), scope: z.string(), tier: z.string() })
+    .default({ metric: "none", value: 0, unit: "none", per: "none", scope: "", tier: "" }),
 });
 
 type SourceQuote = { kind: "source"; sourceId: string; quote: string };
@@ -72,6 +74,21 @@ function toCandidate(o: z.infer<typeof ItemSchema>, evidence: SourceQuote[]): Ca
   const when = { ...(o.when.capability.length ? { capability: o.when.capability } : {}), ...(o.when.audience.length ? { audience: o.when.audience } : {}), ...(o.when.data.length ? { data: o.when.data } : {}) };
   const conditions = { ...(o.appliesTo.trim() ? { appliesTo: o.appliesTo.trim() } : {}), ...(Object.keys(when).length ? { when } : {}) };
   const p = o.policy;
+  // an operational limit is informational: no gate, no component credit; without usable values it is descriptive
+  const l = o.limit;
+  const limit = o.topic === "operational_limit" && l.metric !== "none" && l.unit !== "none" && l.value > 0
+    ? { metric: l.metric, value: l.value, unit: l.unit, ...(l.per !== "none" ? { per: l.per } : {}), ...(l.scope.trim() ? { scope: l.scope.trim().slice(0, 80) } : {}), ...(l.tier.trim() ? { tier: l.tier.trim().slice(0, 80) } : {}) }
+    : undefined;
+  if (o.topic === "operational_limit") {
+    return {
+      key: o.key, field: o.field, topic: limit ? "operational_limit" : "descriptive", text: o.text.trim(), evidence,
+      ...(limit ? { limit } : {}),
+      ...(Object.keys(conditions).length ? { conditions } : {}),
+      policy: { status: p.status, ...(p.publishedAt.trim() ? { publishedAt: p.publishedAt.trim() } : {}), ...(p.effectiveAt.trim() ? { effectiveAt: p.effectiveAt.trim() } : {}), ...(p.supersededByKey.trim() ? { supersededByKey: p.supersededByKey.trim() } : {}) },
+      ...(o.findingId ? { findingId: o.findingId } : {}),
+      origin: "normalization",
+    } as Candidate;
+  }
   // The topic is redundant with the gate kind: derive it in code so a mismatched model topic cannot discard a good claim
   // (and a gate-less claim never keeps a gate topic). This repairs a label; it never creates or promotes a gate fact.
   const gateTopic = gate ? (Object.entries(GATE_TOPIC_KINDS).find(([, kinds]) => kinds?.includes(gate.kind))?.[0] as Candidate["topic"] | undefined) : undefined;
@@ -149,7 +166,10 @@ const SYSTEM = [
   "`trigger` is the documented condition in the source's own terms (for example 'you request restricted scopes' or 'you list the app in the marketplace'); leave it empty if the source states no condition, and never repeat in `trigger` what the route already says (own_test is development or test mode; own_production is launch to real users). When the condition is a capability, audience or data-handling choice, also set `when`. wait_time is only an actual waiting duration for a review or approval: never a submission deadline, usage cap, eligibility threshold or token expiry.",
   "Set `when` (capability, audience, data) and `appliesTo` ONLY when the cited passages themselves restrict the claim to that audience, data handling, capability, account type or app age; otherwise leave them empty. Never invent conditions: silence about an audience or data handling means the arrays stay empty.",
   "policy.status: current unless the source states a FUTURE effective date (upcoming), a condition that only applies to older apps (legacy; then give appliesTo), or an explicit replacement of an older rule (superseded, with supersededByKey naming your other claim). Dates only if they appear in the cited passages.",
-  "Reply with JSON only.",
+  "Topic operational_limit is for a stated token lifetime, rate limit or quota. Fill `limit`: metric (access_token_lifetime, refresh_token_lifetime, rate_limit, quota or other), value (the number), unit, per (the window, or none), scope (the endpoint or operation it applies to, empty if the passage states none) and tier (the plan or account tier it applies to, empty if none). Use gate kind none and an empty component. Never state an endpoint- or tier-specific limit without its scope or tier. For every other topic set limit.metric to none.",
+  "When an approval, access request, prerequisite or paid tier applies only to one capability or operation (for example uploading or writing data), set gate.capabilityId to a short name for that capability and put the plan or account tier that triggers it in `trigger`. Customer consent on the authorization screen is not provider approval.",
+  "A provider's reserved right to review, audit, suspend or revoke access is not a mandatory pre-launch review: report it with gate kind none (a restriction or condition), never as mandatory_approval. API terms are conditions or restrictions, not approval gates, unless the passage requires an approval before use.",
+  "Reply with JSON only."
 ].join("\n");
 
 export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationContext) {
@@ -204,7 +224,7 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
     type: "object", additionalProperties: false, required: ["claims"],
     properties: { claims: { type: "array", items: {
       type: "object", additionalProperties: false,
-      required: ["key", "field", "topic", "text", "evidence", "gate", "component", "componentStatus", "appliesTo", "when", "policy", "findingId"],
+      required: ["key", "field", "topic", "text", "evidence", "gate", "component", "componentStatus", "appliesTo", "when", "policy", "findingId", "limit"],
       properties: {
         key: { type: "string" }, field: { type: "string", enum: [...FIELD_IDS] }, topic: { type: "string", enum: MODEL_TOPICS }, text: { type: "string" },
         evidence: { type: "array", items: { type: "object", additionalProperties: false, required: ["passages"], properties: { passages: { type: "array", items: { type: "string" } } } } },
@@ -214,6 +234,7 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
         when: { type: "object", additionalProperties: false, required: ["capability", "audience", "data"], properties: { capability: { type: "array", items: { type: "string" } }, audience: { type: "array", items: { type: "string", enum: [...AUDIENCES] } }, data: { type: "array", items: { type: "string", enum: [...DATA_MODES] } } } },
         policy: { type: "object", additionalProperties: false, required: ["status", "publishedAt", "effectiveAt", "supersededByKey"], properties: { status: { type: "string", enum: ["current", "upcoming", "legacy", "superseded"] }, publishedAt: { type: "string" }, effectiveAt: { type: "string" }, supersededByKey: { type: "string" } } },
         findingId: { type: "string" },
+        limit: { type: "object", additionalProperties: false, required: ["metric", "value", "unit", "per", "scope", "tier"], properties: { metric: { type: "string", enum: [...LIMIT_METRICS, "none"] }, value: { type: "number" }, unit: { type: "string", enum: [...LIMIT_UNITS, "none"] }, per: { type: "string", enum: [...LIMIT_PER, "none"] }, scope: { type: "string" }, tier: { type: "string" } } },
       },
     } } },
   };

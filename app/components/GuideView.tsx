@@ -21,7 +21,7 @@ import { Icon } from "./guide/Icon.tsx";
 interface Props { guide: Guide; snapshot: Snapshot; scenarioKey: string; basePath: string; curatedSlug?: string; reviewDue?: boolean }
 
 export function GuideView({ guide, snapshot, scenarioKey, basePath, curatedSlug, reviewDue }: Props) {
-  const ctx: GuideCtx = { guide, refs: snapshot.ledger.sourceRefs.map((r) => ({ id: r.id, url: r.url, class: r.class })) };
+  const ctx: GuideCtx = { guide, refs: snapshot.ledger.sourceRefs.map((r) => ({ id: r.id, url: r.url, class: r.class, ...(r.retrieval ? { retrieval: r.retrieval } : {}) })) };
   const today = new Date().toISOString().slice(0, 10);
   const { questions } = scenarioSummary(guide);
   const hasHeadsUp = (guide.upcomingPolicy?.length ?? 0) > 0;

@@ -136,7 +136,8 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
   }
 
   const fields = deriveFields(claims, packet.fields);
-  const sourceRefs = packet.sources.map((s) => ({ id: s.id, url: s.finalUrl, class: s.classification.class, retrievedAt: s.retrievedAt, sha256: s.textSha256, ...(s.publishedAt ? { lastModifiedHeader: s.publishedAt } : {}) }));
+  const recoveredAs = (s: (typeof packet.sources)[number]) => { const r = s.provenance.recovery; return r?.method && !r.failed ? (r.method === "rendered_reader" ? "rendered" as const : "embedded" as const) : undefined; };
+  const sourceRefs = packet.sources.map((s) => { const via = recoveredAs(s); return { id: s.id, url: s.finalUrl, class: s.classification.class, retrievedAt: s.retrievedAt, sha256: s.textSha256, ...(s.publishedAt ? { lastModifiedHeader: s.publishedAt } : {}), ...(via ? { retrieval: via } : {}) }; });
   const observationRefs = resolved ? [...packet.observations.map(refFromProbe), ...humanRefs] : [];
   const ledger: Ledger = {
     schemaVersion: 1,

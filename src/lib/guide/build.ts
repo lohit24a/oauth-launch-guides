@@ -182,7 +182,8 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
   const condition = [core.prod, core.test].find((e) => e.result.verdict === "conditional" && e.result.conditional.length)
     ?? [core.prod, core.test].find((e) => e.result.verdict === "self_service" && e.result.conditional.length)
     // live guides: an Unknown route that still states a validated conditional requirement says so, unless a higher-ranked gap is open
-    ?? (mode === "live" ? [core.prod, core.test].find((e) => e.result.verdict === "unknown" && e.result.conditional.length && !conditionOutranked(e, claims)) : undefined);
+    // (only when the other route is established: with both routes Unknown, the missing evidence leads, R2 2026-12-10)
+    ?? (mode === "live" && [core.prod, core.test].some((e) => e.result.verdict !== "unknown") ? [core.prod, core.test].find((e) => e.result.verdict === "unknown" && e.result.conditional.length && !conditionOutranked(e, claims)) : undefined);
   if (!blockers[0] && condition) { const c = heaviest(condition.result.conditional)!; biggest = { text: `If ${c.trigger}: ${c.text}`, claimIds: c.claimIds }; }
   const lead = [core.test, core.prod].find((e) => viable.has(e.result.verdict)) ?? core.prod;
   const questions = questionsFor(ledger, claims, rejected, s, mode);

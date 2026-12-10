@@ -91,7 +91,10 @@ test("an unresolved result is worded for the reader and points at an official pa
   // the rejected statement still blocks, but the headline asks for the missing evidence instead of naming the kind it claimed
   assert.match(g.verdict.biggestBlocker!.text, /^Not established \(own app for production\): no validated evidence that this route can be used/);
   assert.doesNotMatch(g.verdict.biggestBlocker!.text, /prerequisite/i);
-  assert.match(g.verdict.nextAction.text, /https:\/\/developer\.acme\.test\/api\/v1\/authorization\.md/);
+  // no credential route is established: a generic authorization page is never offered as the place to start (owner
+  // correction 2026-12-10); with no registration page read, the reader starts from the official homepage
+  assert.doesNotMatch(g.verdict.nextAction.text, /authorization\.md/);
+  assert.match(g.verdict.nextAction.text, /Check https:\/\/acme\.test\/ or ask/);
 });
 
 test("the selected capability's permissions are stated, and one excerpt credited twice is listed once", () => {
