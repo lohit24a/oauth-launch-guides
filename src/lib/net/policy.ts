@@ -177,6 +177,9 @@ export const SERVICE_ROUTES: readonly ServiceRoute[] = [
   { host: "backend.composio.dev", method: "POST", path: new RegExp(`^/api/v3\\.1/toolkits/${SLUG}/scopes/coverage$`) },
   { host: "backend.composio.dev", method: "GET", path: /^\/api\/v3\.1\/tools$/ },
   { host: "backend.composio.dev", method: "GET", path: /^\/api\/v3\.1\/triggers_types$/ },
+  // Jina Reader: one rendered read of an already-verified official documentation URL (owner decision 2026-12-10).
+  // GET only, the target URL in the path, no redirects (service lane); the reply is checked before any use.
+  { host: "r.jina.ai", method: "GET", path: /^\/https:\/\/[A-Za-z0-9.-]+(?::443)?\/\S*$/ },
   // OpenAI: the Responses API only (the production model, 2026-12-10).
   { host: "api.openai.com", method: "POST", path: /^\/v1\/responses$/ },
   // Anthropic: messages, token counting, model listing (Phase 1 code and local tools only).

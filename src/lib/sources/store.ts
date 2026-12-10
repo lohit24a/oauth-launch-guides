@@ -38,8 +38,26 @@ export interface SourceRecord {
     method: "direct-fetch"; requestedBy: string; elapsedMs: number; redirectChain: string[];
     /** Other requested addresses that redirected to this same readable page with identical text, each with its own hops. */
     redirectAliases?: Array<{ url: string; redirectChain: string[]; requestedBy: string }>;
+    /** What happened to a page that arrived as an empty shell: recovered (how), failed (why) or skipped (why). */
+    recovery?: SourceRecovery;
   };
 }
+
+export interface SourceRecovery {
+  method?: "embedded_page_data" | "rendered_reader";
+  /** The transport that produced the text (never the authority: the record keeps the official URL). */
+  via?: string;
+  shellBodyBytes?: number;
+  shellTextBytes?: number;
+  failed?: string;
+  skipped?: string;
+}
+/** What the store knows about a page when it asks whether the page can be recovered. */
+export interface RecoverDraft { requested: string; finalUrl: string; requestedBy: string; classification: Classification; raw: string; text: string; bodyBytes: number }
+export type RecoverResult =
+  | { kind: "recovered"; text: string; method: NonNullable<SourceRecovery["method"]>; via: string; title?: string; links: string[] }
+  | { kind: "failed"; method?: SourceRecovery["method"]; reason: string }
+  | { kind: "skipped"; reason: string };
 
 /** A page that arrived as an empty JavaScript shell: almost no text from a sizeable HTML body. */
 export function isShell(r: Pick<SourceRecord, "sourceType" | "textBytes" | "bodyBytes" | "textToBodyRatio">): boolean {
@@ -179,8 +197,11 @@ export interface StoreOptions {
   maxTextBytes?: number;
   maxSources?: number;
   maxTotalChars?: number;
+  /** Asked once for a page that arrived as an empty HTML shell (never for a recovery's own request). */
+  recover?: (d: RecoverDraft) => Promise<RecoverResult>;
 }
-export interface FetchOpts { requestedBy?: string; timeoutMs?: number; maxBytes?: number }
+/** `recover: false` marks a request made BY a recovery: it is never itself recovered (no recursion). */
+export interface FetchOpts { requestedBy?: string; timeoutMs?: number; maxBytes?: number; recover?: boolean }
 
 const ACCEPT = "text/markdown, text/html;q=0.9, application/json;q=0.9, */*;q=0.5";
 
@@ -195,6 +216,7 @@ export class SourceStore {
   private readonly maxText: number;
   private readonly maxSources: number;
   private readonly maxTotalChars: number;
+  private readonly recover?: StoreOptions["recover"];
   private totalChars = 0;
 
   constructor(o: StoreOptions = {}) {
@@ -207,6 +229,7 @@ export class SourceStore {
     this.maxText = o.maxTextBytes ?? 400_000;
     this.maxSources = o.maxSources ?? Number.POSITIVE_INFINITY;
     this.maxTotalChars = o.maxTotalChars ?? Number.POSITIVE_INFINITY;
+    this.recover = o.recover;
   }
 
   /** Set the verified identity scope and re-classify everything retained so far (e.g. the homepage fetched before verification). */
@@ -237,10 +260,33 @@ export class SourceStore {
     const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, headers: { accept: ACCEPT, "accept-language": "en" } });
     const finalUrl = new URL(res.finalUrl);
     const contentType = res.headers["content-type"] ?? "";
-    const sourceType = typeOf(contentType, res.finalUrl);
+    let sourceType = typeOf(contentType, res.finalUrl);
     const raw = res.body.toString("utf8");
     let text = sourceType === "html" ? htmlToText(raw) : sourceType === "markdown" ? markdownHtmlTables(raw) : raw;
     let truncated = res.truncated;
+    // an empty JavaScript shell: the run may recover the official page's text (its own embedded data, or one rendered
+    // read of this exact URL). A failure never fails the fetch: the shell record stays as before, with the reason.
+    let recovery: SourceRecovery | undefined;
+    let extraLinks: string[] = [];
+    let renderedTitle: string | undefined;
+    const textBytes0 = Buffer.byteLength(text);
+    const shell = res.status === 200 && sourceType === "html" && (isShell({ sourceType, textBytes: textBytes0, bodyBytes: res.body.length, textToBodyRatio: res.body.length ? textBytes0 / res.body.length : 0 }) || text.trim() === "");
+    const priorRecovered = shell ? [...this.records.values()].find((e) => normalizeUrl(e.finalUrl) === normalizeUrl(res.finalUrl) && e.provenance.recovery?.method && !e.provenance.recovery.failed) : undefined;
+    if (priorRecovered) {
+      // the same final page was already recovered in this run: reuse that text (it then becomes an alias below)
+      text = priorRecovered.text; sourceType = "markdown"; extraLinks = priorRecovered.links; truncated = false;
+      recovery = { ...priorRecovered.provenance.recovery! };
+    } else if (shell && this.recover && opts.recover !== false) {
+      const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length };
+      let r: RecoverResult;
+      try { r = await this.recover(draft); } catch { r = { kind: "failed", reason: "recovery_error" }; }
+      const base = { shellBodyBytes: res.body.length, shellTextBytes: textBytes0 };
+      if (r.kind === "recovered") {
+        text = r.text; sourceType = "markdown"; extraLinks = r.links; renderedTitle = r.title;
+        if (r.method === "rendered_reader") truncated = false; // the reader returned the whole page (a cut reply fails)
+        recovery = { method: r.method, via: r.via, ...base };
+      } else recovery = r.kind === "failed" ? { ...(r.method ? { method: r.method } : {}), failed: r.reason, ...base } : { skipped: r.reason, ...base };
+    }
     // Another address that redirected to a page already retained, readable and byte-for-byte identical, with the same
     // classification: recorded as an alias of that record (its own redirect hops kept) instead of a second copy. The
     // request itself was needed to learn the redirect, so it stays counted. Anything else is retained as before.
@@ -283,10 +329,10 @@ export class SourceStore {
       bodyBytes: res.body.length,
       textToBodyRatio: res.body.length === 0 ? 0 : Math.round((Buffer.byteLength(text) / res.body.length) * 1000) / 1000,
       truncated,
-      links: extractLinks(raw, finalUrl, sourceType),
-      pageMeta: extractPageMeta(raw, sourceType),
+      links: recovery?.method && !recovery.failed ? [...new Set([...extractLinks(raw, finalUrl, "html"), ...extraLinks])] : extractLinks(raw, finalUrl, sourceType),
+      pageMeta: recovery?.method && !recovery.failed ? { ...extractPageMeta(raw, "html"), ...(renderedTitle ? { title: renderedTitle } : {}) } : extractPageMeta(raw, sourceType),
       retention: { purpose: "verification", republish: "review-required", restricted: this.restricted.some((r) => host === r || host.endsWith("." + r)) },
-      provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain },
+      provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain, ...(recovery ? { recovery } : {}) },
     };
     this.records.set(rec.id, rec);
     return rec;
