@@ -250,7 +250,7 @@ test("a search result and its tracking-parameter twin take one slot, and the unt
 
 test("registration and credential-creation pages have their own topic, ahead of generic authentication for a registration gap", () => {
   const topic = (p: string) => linkTopic(new URL(`https://acme.test${p}`)).topic;
-  for (const p of ["/docs/register-an-app", "/docs/app-registration", "/docs/create-an-app", "/docs/creating-a-new-app", "/docs/client-credentials", "/docs/client-id", "/docs/app-credentials", "/docs/developer-console"]) assert.equal(topic(p), "registration", p);
+  for (const p of ["/hc/en-us/articles/12427832381457-How-to-create-an-API-app", "/docs/register-an-app", "/docs/app-registration", "/docs/create-an-app", "/docs/creating-a-new-app", "/docs/client-credentials", "/docs/client-id", "/docs/app-credentials", "/docs/developer-console"]) assert.equal(topic(p), "registration", p);
   for (const p of ["/docs/oauth-overview", "/docs/authorization-code-flow", "/docs/create-authorization-request-link"]) assert.equal(topic(p), "auth", p);
   const d = "https://acme.test/docs";
   const links = [`${d}/distribute-your-app`, `${d}/install-links`, `${d}/oauth-scopes`, `${d}/permissions`, `${d}/oauth-overview`, `${d}/register-an-app`];
@@ -329,7 +329,7 @@ test("a full run stores bounded discovery decisions per stage with retrieval out
     assert.ok(search, stages.map((s) => s.stage).join(","));
     const byPath = (part: string) => search!.entries.find((e) => e.url.includes(part));
     assert.equal(byPath("/docs/pricing")?.decision, "selected");
-    assert.equal(byPath("/docs/pricing")?.outcome, "retrieved_200");
+    assert.equal(byPath("/docs/pricing")?.outcome, "retrieved_readable", "a readable page, not just an HTTP 200 (R6)");
     assert.equal(byPath("/download/app.dmg")?.decision, "not_documentation");
     assert.equal(byPath("/someone/notes")?.decision, "not_official");
     assert.ok(!JSON.stringify(stages).includes("SECRET-VALUE"), "query values are never kept");
@@ -337,4 +337,51 @@ test("a full run stores bounded discovery decisions per stage with retrieval out
     assert.ok(stages.some((s) => s.stage === "crawl" && s.offered >= 0));
     for (const s of stages) assert.ok(s.entries.length <= 30 && s.recorded + s.clipped >= s.entries.length);
   } finally { await site.close(); }
+});
+
+// ---- 2026-12-10: access-request, token and testing pages; generic legal below docs; topic coverage (R3) ----
+test("access-request, personal-token and API-testing pages are scored; plain sharing requests and private keys are not promoted", () => {
+  const t = (p: string, host = "help.acme.test") => linkTopic(new URL(`https://${host}${p}`));
+  assert.equal(t("/hc/en-us/articles/123-How-to-request-API-upload-access").topic, "review");
+  assert.ok(t("/hc/en-us/articles/123-How-to-request-API-upload-access").score > t("/privacy", "acme.test").score, "an API upload-access page ranks above generic privacy");
+  assert.equal(t("/docs/api-access-levels").topic, "review");
+  assert.equal(t("/docs/apply-for-elevated-access").topic, "review");
+  assert.equal(t("/hc/en-us/articles/456-How-to-generate-a-personal-access-token").topic, "auth");
+  assert.equal(t("/docs/refresh-tokens").topic, "auth");
+  assert.equal(t("/docs/token-lifetime").topic, "auth");
+  assert.equal(t("/hc/en-us/articles/789-How-to-test-the-API-on-the-Developer-Site").topic, "auth");
+  assert.notEqual(t("/videos/request-access-to-a-video", "acme.test").topic, "review", "a viewer asking to see a video is not developer access");
+  assert.notEqual(t("/docs/private-keys").topic, "distribution");
+  assert.equal(t("/apps/docs/private-apps").topic, "distribution");
+});
+
+test("generic legal and marketing pages rank below developer documentation; developer agreements stay high; none is excluded", () => {
+  const t = (p: string) => linkTopic(new URL(`https://acme.test${p}`)).score;
+  assert.ok(t("/legal/privacy") < t("/developers/overview"), "generic privacy is below a docs page");
+  assert.ok(t("/legal/cookie-policy") > 0, "still discoverable");
+  assert.ok(t("/legal/developer-terms-of-use") > t("/developers/overview"), "a developer agreement keeps its place");
+  assert.ok(t("/legal/service-terms/api") > t("/developers/overview"), "API terms keep their place");
+  // the stage-1 crawl never fills its slots with generic legal or marketing pages, and says why
+  const drops: string[] = [];
+  const picked = rankLinks(["/legal/terms", "/legal/privacy", "/legal/cookie-policy", "/blog/2025-launch", "/features/security", "/developers/api-guide"].map((p) => `https://acme.test${p}`), [], 6, { minScore: 1, drop: (r) => drops.push(r) });
+  assert.equal(picked[0], "https://acme.test/developers/api-guide");
+  assert.ok(!picked.some((u) => /\/legal\/|\/blog\//.test(u)), picked.join(" "));
+  assert.ok(drops.filter((d) => d === "below_min_score").length >= 3);
+});
+
+test("topic coverage: consequential questions without a readable page get a slot before a second page on a covered question", () => {
+  const d = "https://developers.acme.test/docs";
+  const links = [`${d}/a/scopes`, `${d}/b/scope-reference`, `${d}/c/permissions`, `${d}/d/install-your-app`, `${d}/e/publish-your-app`, `${d}/f/register-an-app`, `${d}/g/request-upload-access`, `${d}/legal/terms`];
+  const plain = rankLinks(links, [], 4);
+  const covered = rankLinks(links, [], 4, { covered: new Set<string>() });
+  assert.ok(!plain.includes(`${d}/f/register-an-app`) || !plain.includes(`${d}/g/request-upload-access`), "by score alone one question can take most slots");
+  assert.ok(covered.includes(`${d}/f/register-an-app`) && covered.includes(`${d}/g/request-upload-access`), covered.join(" "));
+  assert.equal(new Set(covered.map((u) => linkTopic(new URL(u)).topic)).size, 4, "four slots, four questions");
+  // a question already answered by a readable page does not get a second slot ahead of an open one
+  const already = rankLinks(links, [], 4, { covered: new Set(["scopes"]) });
+  assert.ok(already.filter((u) => linkTopic(new URL(u)).topic === "scopes").length <= 1);
+  // never a low-value page just to add a topic
+  assert.ok(!covered.includes(`${d}/legal/terms`));
+  const fresh = freshPages(links, [], [], [], { covered: new Set<string>() }).pages.slice(0, 4);
+  assert.ok(fresh.includes(`${d}/f/register-an-app`) && fresh.includes(`${d}/g/request-upload-access`), fresh.join(" "));
 });

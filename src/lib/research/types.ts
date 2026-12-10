@@ -62,7 +62,7 @@ export const SourceSchema = z.object({
   links: z.array(z.string()),
   pageMeta: z.object({ title: z.string().optional(), siteName: z.string().optional(), h1: z.string().optional(), canonical: z.string().optional() }),
   retention: z.object({ purpose: z.literal("verification"), republish: z.literal("review-required"), restricted: z.boolean() }),
-  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()) }),
+  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()), recovery: z.object({ method: z.enum(["embedded_page_data", "rendered_reader"]).optional(), via: z.string().optional(), shellBodyBytes: z.number().optional(), shellTextBytes: z.number().optional(), failed: z.string().optional(), skipped: z.string().optional() }).optional() }),
 });
 export type PacketSource = z.infer<typeof SourceSchema>;
 
@@ -127,12 +127,20 @@ export const DiscoveryStageSchema = z.object({
   offered: z.number(), recorded: z.number(), clipped: z.number(),
   /** Links or results dropped before ranking, by reason (already requested, in flight, not official, …). */
   dropped: z.record(z.string(), z.number()),
-  entries: z.array(z.object({ url: z.string().max(160), decision: z.string().max(40), topic: z.string().max(20).optional(), score: z.number().optional(), outcome: z.string().max(40).optional() })).max(30),
+  entries: z.array(z.object({ url: z.string().max(160), decision: z.string().max(40), topic: z.string().max(20).optional(), score: z.number().optional(), outcome: z.string().max(40).optional(), sourceId: z.string().max(40).optional(), state: z.string().max(50).optional() })).max(30),
 });
 export const DiagnosticsSchema = z.object({
-  citationIssues: z.array(z.object({ round: z.number(), field: z.string(), id: z.string().max(60), reason: z.string().max(60), component: z.string().max(80).optional(), sourceId: z.string().max(40).optional(), passages: z.array(z.string()).max(4).optional() })).max(24),
+  citationIssues: z.array(z.object({ round: z.number(), field: z.string(), id: z.string().max(60), reason: z.string().max(60), component: z.string().max(80).optional(), sourceId: z.string().max(40).optional(), passages: z.array(z.string()).max(6).optional() })).max(24),
   citationIssuesClipped: z.number(),
   discovery: z.array(DiscoveryStageSchema).max(12),
+  /** The one targeted search before the first assessment: ran (for which open questions) or skipped (why). */
+  targetedSearch: z.object({ status: z.enum(["ran", "skipped"]), reason: z.string().max(40).optional(), topics: z.array(z.string().max(20)).max(6) }).optional(),
+  /** What each assessment call was shown: sources considered, chosen (passages shown of total) and excluded. */
+  assessments: z.array(z.object({
+    round: z.number(), considered: z.number(),
+    chosen: z.array(z.object({ id: z.string().max(40), chars: z.number(), shown: z.number(), total: z.number(), cut: z.boolean() })).max(12),
+    excluded: z.array(z.object({ id: z.string().max(40), reason: z.string().max(30) })).max(30),
+  })).max(6).optional(),
 });
 export type Diagnostics = z.infer<typeof DiagnosticsSchema>;
 export type DiscoveryStage = z.infer<typeof DiscoveryStageSchema>;

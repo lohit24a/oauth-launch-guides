@@ -20,6 +20,7 @@ import { normalizeInput } from "../research/input.ts";
 import { RUN_PLAN, STAGE_DEFAULTS, continuationLimits, defaultLimits, type RunLimits } from "../research/limits.ts";
 import { runResearch } from "../research/run.ts";
 import type { Diagnostics, ResearchPacket } from "../research/types.ts";
+import type { ReaderOptions } from "../sources/reader.ts";
 import { sameName } from "../research/identity.ts";
 import type { NoGuideCategory, Stage, StreamLine, TerminalLine } from "./protocol.ts";
 import type { TraceFactory } from "./trace.ts";
@@ -38,6 +39,8 @@ export interface GenerateDeps {
   /** Optional cumulative cap across runs (write-ahead ledger). It can only restrict spending. */
   spend?: { ledger: CostLedger; taskCapUsd: number };
   http?: { rules?: LaneRules; deps?: TransportDeps };
+  /** Rendering reader for official pages that arrive as empty shells (production composes it; tests inject one). */
+  reader?: ReaderOptions;
   researchLimits?: Section<RunLimits>;
   now?: () => Date;
   requestCutoffMs?: number;
@@ -104,17 +107,22 @@ export const DIAGNOSTICS_MAX_CHARS = 12_000;
 const clipTo = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, Math.max(0, max - 32))}…+${s.length - Math.max(0, max - 32)} chars clipped`);
 export function diagnosticStrings({ rounds, diagnostics }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics }): Record<string, string> {
   const out: Record<string, string> = {};
-  const r = rounds.map((x) => `r${x.round}:${x.kind}:${x.status}${x.reason ? `:${x.reason}` : ""}:${x.fields.join(",")}`).join(";");
+  const t = diagnostics?.targetedSearch;
+  const r = [...(t ? [`t:${t.status}${t.reason ? `:${t.reason}` : ""}:${t.topics.join(",")}`] : []), ...rounds.map((x) => `r${x.round}:${x.kind}:${x.status}${x.reason ? `:${x.reason}` : ""}:${x.fields.join(",")}`)].join(";");
   if (r) out["rounds"] = clipTo(r, 1_500);
   if (diagnostics?.citationIssues.length) {
     const c = diagnostics.citationIssues.map((i) => `r${i.round}:${i.field}${i.component ? `/${i.component}` : ""}:${i.id}:${i.reason}${i.sourceId ? `:${i.sourceId}` : ""}${i.passages?.length ? `:${i.passages.join(",")}` : ""}`).join(";")
       + (diagnostics.citationIssuesClipped ? `;+${diagnostics.citationIssuesClipped} more` : "");
     out["citationIssues"] = clipTo(c, 3_000);
   }
+  if (diagnostics?.assessments?.length) {
+    const a = diagnostics.assessments.map((x) => `r${x.round}[considered=${x.considered}]: ${x.chosen.map((c) => `${c.id}:${c.shown}/${c.total}${c.cut ? "cut" : ""}`).join(",")}${x.excluded.length ? ` excluded ${x.excluded.map((e) => `${e.id}:${e.reason}`).join(",")}` : ""}`).join(";");
+    out["assessment"] = clipTo(a, 2_500);
+  }
   if (diagnostics?.discovery.length) {
     const d = diagnostics.discovery.map((st) => {
       const dropped = Object.entries(st.dropped).map(([k, v]) => `,${k}=${v}`).join("");
-      const entries = st.entries.map((e) => `${e.url}=${e.decision}${e.topic ? `@${e.topic}:${e.score ?? 0}` : ""}${e.outcome ? `>${e.outcome}` : ""}`).join("|");
+      const entries = st.entries.map((e) => `${e.url}=${e.decision}${e.topic ? `@${e.topic}:${e.score ?? 0}` : ""}${e.outcome ? `>${e.outcome}` : ""}${e.state ? `>${e.state}` : ""}`).join("|");
       return `${st.stage}[offered=${st.offered},recorded=${st.recorded},clipped=${st.clipped}${dropped}]: ${entries}`;
     }).join(" ;; ");
     const used = Object.values(out).reduce((n, v) => n + v.length, 0);
@@ -182,7 +190,10 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     guard.setHold({ usd: RUN_PLAN.ledgerUsd, requests: RUN_PLAN.ledgerCalls });
     const over = deps.researchLimits ?? {};
     const packet = await runResearch(query, {
-      runId, secrets, signal: requestSignal, ...(deps.http ? { http: deps.http } : {}),
+      runId, secrets, signal: requestSignal, ...(deps.http ? { http: deps.http } : {}), ...(deps.reader ? { reader: deps.reader } : {}),
+      // research must leave the evidence stage its worst-case time (normalization + support-check timeouts) and persistence
+      remainingUsd: (o) => guard.remainingUsd(o),
+      protectEndMs: Math.max(0, cutoffMs - persistMs - (STAGE_DEFAULTS.normalizationTimeoutMs + STAGE_DEFAULTS.semanticTimeoutMs) - elapsed()),
       llm: model,
       limits: { ...over, deadlineTargetMs: over.deadlineTargetMs ?? RUN_PLAN.researchTargetMs, deadlineHardMs: over.deadlineHardMs ?? RUN_PLAN.researchHardMs, claude: { maxCalls: RUN_PLAN.totalCalls - RUN_PLAN.ledgerCalls, ...over.claude } },
       onEvent: (e) => activity("research", e.kind, e.message),

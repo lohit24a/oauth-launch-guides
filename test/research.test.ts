@@ -241,3 +241,41 @@ test("documentation the provider redirects to on another host becomes official u
     } finally { await site.close(); }
   }
 });
+
+// ---- 2026-12-10: scheduling (R4) ----
+import { roundStart } from "../src/lib/research/run.ts";
+
+test("round start: a consequential first round may run past the target only if it still ends before the evidence reserve", () => {
+  const base = { targetMs: 80_000, hardMs: 105_000, protectEndMs: 90_000 };
+  // consequential round 1: may start after the intended target would refuse it ...
+  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["testing", "production"], elapsedMs: 50_000, estMs: 35_000 }), { start: true });
+  // ... but never past the evidence reserve or the hard limit
+  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["testing"], elapsedMs: 60_000, estMs: 35_000 }), { start: false, reason: "projected_past_evidence_reserve" });
+  assert.deepEqual(roundStart({ ...base, protectEndMs: 200_000, n: 1, targets: ["testing"], elapsedMs: 70_000, estMs: 35_000 }), { start: false, reason: "projected_past_evidence_reserve" }, "hard limit minus margin");
+  // a round 1 of low-value fields, and every later round, keep the intended target
+  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["cost", "time"], elapsedMs: 50_000, estMs: 35_000 }), { start: false, reason: "projected_past_intended_target" });
+  assert.deepEqual(roundStart({ ...base, n: 2, targets: ["testing"], elapsedMs: 50_000, estMs: 35_000 }), { start: false, reason: "projected_past_intended_target" });
+  assert.deepEqual(roundStart({ ...base, n: 2, targets: ["testing"], elapsedMs: 40_000, estMs: 35_000 }), { start: true });
+});
+
+test("a targeted search for questions stage 1 left without a readable page runs before the first assessment, within all allowances", async () => {
+  const r = await run("Lichessish");
+  try {
+    const purposes = r.llm.calls.map((c) => c.purpose);
+    const firstAssess = purposes.indexOf("field_assessment");
+    assert.equal(purposes.slice(0, firstAssess).filter((p) => p === "official_discovery").length, 2, purposes.join(","));
+    const t = r.packet.metrics.diagnostics?.targetedSearch;
+    assert.equal(t?.status, "ran");
+    assert.ok(t!.topics.length >= 1 && !t!.topics.includes("auth"), `stage 1 already read an authentication page: ${t!.topics.join(",")}`);
+    assert.ok(r.packet.metrics.diagnostics?.discovery.some((s) => s.stage === "targeted"));
+  } finally { await r.done(); }
+  // too few calls left for the search, the probe selection and the first assessment: skipped, with the reason
+  const tight = await run("Lichessish", { limits: { claude: { maxCalls: 4 } } });
+  try {
+    assert.deepEqual([tight.packet.metrics.diagnostics?.targetedSearch?.status, tight.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "calls_or_searches"]);
+  } finally { await tight.done(); }
+  const poor = await run("Lichessish", { limits: { cost: { perRunUsd: 0.05 } } });
+  try {
+    assert.deepEqual([poor.packet.metrics.diagnostics?.targetedSearch?.status, poor.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "research_budget"]);
+  } finally { await poor.done(); }
+});

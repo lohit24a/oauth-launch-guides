@@ -39,6 +39,9 @@ export function composeGeneration(env: Env, headers: Headers): { deps: GenerateD
     ...spend,
     provenance: "production",
     llm: (gov, guard) => new ResponsesLlm(key ?? "", guard, gov),
+    // official pages that arrive as empty shells: one rendered read each through Jina Reader (owner decision
+    // 2026-12-10); free without a key, an optional JINA_API_KEY raises its rate limit
+    reader: { enabled: true, ...(env["JINA_API_KEY"] ? { apiKey: env["JINA_API_KEY"] } : {}) },
     store: snapshotStore(env),
     control: enabled ? new SupabaseControl(supabase!) : disabledControl,
     curated: productionCurated(),

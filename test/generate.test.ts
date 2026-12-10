@@ -185,7 +185,7 @@ test("stored diagnostics go to the snapshot pipeline only: rounds, citation issu
     for (const k of ["rounds", "discovery", "citationIssues"]) assert.ok(!(k in done.metrics), `${k} is not streamed`);
     const snap = (await store.get(done.shareId))!;
     assert.equal(typeof snap.pipeline["rounds"], "string");
-    assert.match(String(snap.pipeline["rounds"]), /^r0:initial:completed/);
+    assert.match(String(snap.pipeline["rounds"]), /^t:(ran|skipped)[^;]*;r0:initial:completed/, "the targeted search is recorded first (W4)");
     assert.match(String(snap.pipeline["discovery"]), /discovery\[offered=/);
     const extra = ["rounds", "discovery", "citationIssues"].reduce((n, k) => n + String(snap.pipeline[k] ?? "").length, 0);
     assert.ok(extra <= 12_000, `${extra}`);

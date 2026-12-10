@@ -4,7 +4,8 @@
 import { validateUrl } from "../net/policy.ts";
 import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
-import { isShell, normalizeUrl, type SourceStore, type SourceRecord } from "../sources/store.ts";
+import { isShell, normalizeUrl, type RecoverDraft, type RecoverResult, type SourceStore, type SourceRecord } from "../sources/store.ts";
+import { embeddedPageText, Limiter, renderedRead, type ReaderOptions } from "../sources/reader.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import { scopeOf } from "./identity.ts";
@@ -26,6 +27,12 @@ export interface RunState {
   inflight?: Set<string>;
   /** Bounded diagnostics kept for the stored record (discovery decisions per stage, rejected citations). */
   diagnostics?: Diagnostics;
+  /** Rendering reader for official shell pages (off unless composed) and its per-run counters. */
+  reader?: ReaderOptions;
+  readerReads?: number;
+  readerLimiter?: Limiter;
+  /** Research-clock time by which research must end to protect the evidence stage (web runs). */
+  protectEndMs?: number;
 }
 
 // ---- stored discovery diagnostics (bounded; addresses without query values; no page text) ----
@@ -62,11 +69,98 @@ function recordStage(s: RunState, stage: string): StageRecorder {
     },
   };
 }
-/** The retrieval outcome of a page a stage selected (the latest stage of that name). */
-function recordOutcome(s: RunState, stage: string, url: string, outcome: string) {
+/** The retrieval outcome of a page a stage selected (the latest stage of that name), with the source it became. */
+function recordOutcome(s: RunState, stage: string, url: string, outcome: string, sourceId?: string) {
   const st = [...(s.diagnostics?.discovery ?? [])].reverse().find((x) => x.stage === stage.slice(0, 40));
   const e = st ? stageEntries.get(st)?.get(url) : undefined;
-  if (e && !e.outcome) e.outcome = outcome.slice(0, 40);
+  if (e && !e.outcome) { e.outcome = outcome.slice(0, 40); if (sourceId) e.sourceId = sourceId; }
+}
+/** What a successful (status below 400) fetch actually produced: readable text, an empty shell, or a recovery. */
+export function retrievalOutcome(rec: SourceRecord): string {
+  const r = rec.provenance.recovery;
+  if (r?.method && !r.failed) return r.method === "rendered_reader" ? "recovered_rendered" : "recovered_embedded";
+  if (r?.failed) return `recovery_failed:${r.failed}`.slice(0, 40);
+  if (r?.skipped && r.skipped !== "official_alternative_retrieved" && r.skipped !== "reader_off") return `recovery_skipped:${r.skipped}`.slice(0, 40);
+  if (isShell(rec)) return `retrieved_shell:${rec.bodyBytes}B/${rec.textBytes}B`.slice(0, 40);
+  if (!rec.text.trim()) return "retrieved_empty";
+  return r?.skipped === "official_alternative_retrieved" ? "recovery_skipped:alternative" : "retrieved_readable";
+}
+/**
+ * After research: each recorded page that became a source says whether it was retained as evidence (and why not),
+ * and whether the assessor was shown it. Absent sources stay without a state.
+ */
+export function finalizeDiscovery(d: Diagnostics | undefined, retained: ReadonlySet<string>, assessed: ReadonlySet<string>, why: (id: string) => string) {
+  for (const st of d?.discovery ?? []) for (const e of st.entries) {
+    if (!e.sourceId) continue;
+    e.state = (retained.has(e.sourceId) ? "retained" : `excluded:${why(e.sourceId)}`).slice(0, 40) + (assessed.has(e.sourceId) ? "+assessed" : "");
+  }
+}
+
+// ---- recovery of official pages that arrive as empty shells (R1, owner decisions 2026-12-10) ----
+/** Pages requested by discovery, crawl, targeted search or a gap round may be recovered; identity, probes, agent-readable
+ *  files and a recovery's own requests never are. */
+const RECOVERABLE_BY = /^(?:discovery|crawl|crawl-after-search|targeted|targeted-crawl|round-\d+(?:-crawl)?)$/;
+const MIN_RENDER_TIME_MS = 20_000;
+/**
+ * The run's recovery step, asked by the store for an official page that arrived as an empty shell. In order: the
+ * page's own embedded documentation (no request); an official Markdown alternative that the same host's llms.txt
+ * lists for this page, fetched as ITS OWN record under its own id (never as this page's text); one rendered read of
+ * this exact verified URL. Every request goes through the governor; nothing here throws.
+ */
+export function makeRecovery(s: RunState): (d: RecoverDraft) => Promise<RecoverResult> {
+  return async (d) => {
+    if (d.classification.class !== "official") return { kind: "skipped", reason: "not_official" };
+    if (!RECOVERABLE_BY.test(d.requestedBy)) return { kind: "skipped", reason: `requested_by_${d.requestedBy.replace(/\W/g, "_").slice(0, 20)}` };
+    if (!validateUrl(d.finalUrl, s.gov.rules).ok) return { kind: "skipped", reason: "unsafe_url" };
+    const embedded = embeddedPageText(d.raw);
+    if (embedded) return { kind: "recovered", text: embedded, method: "embedded_page_data", via: "page_data", links: [] };
+    const alternative = markdownAlternative(s, d.finalUrl);
+    if (alternative) {
+      try {
+        const alt = await s.store.fetch(alternative, { requestedBy: "alternative", recover: false });
+        if (alt.httpStatus === 200 && alt.text.trim() && !isShell(alt)) return { kind: "skipped", reason: "official_alternative_retrieved" };
+      } catch { /* the rendered read below may still help */ }
+    }
+    const stored = storedAlternative(s, d.finalUrl);
+    if (stored) return { kind: "skipped", reason: "official_alternative_retrieved" };
+    const reader = s.reader;
+    if (!reader?.enabled) return { kind: "skipped", reason: "reader_off" };
+    // a rendered read must fit before the hard limit AND before the time reserved for the evidence stage
+    const timeLeft = () => Math.min(s.gov.remainingToHardMs(), (s.protectEndMs ?? Number.POSITIVE_INFINITY) - s.gov.elapsedMs());
+    if (timeLeft() < MIN_RENDER_TIME_MS) return { kind: "skipped", reason: "too_little_time" };
+    // the per-run cap is claimed before any await, so concurrent shells cannot overshoot it
+    s.readerReads = s.readerReads ?? 0;
+    if (s.readerReads >= (reader.maxReads ?? 4)) return { kind: "skipped", reason: "reader_cap" };
+    s.readerReads++;
+    s.readerLimiter ??= new Limiter(reader.maxConcurrent ?? 2);
+    const r = await s.readerLimiter.run(async () => (timeLeft() < MIN_RENDER_TIME_MS ? { ok: false as const, reason: "too_little_time" } : renderedRead(d.finalUrl, s.gov, reader)));
+    if (!r.ok) return { kind: "failed", method: "rendered_reader", reason: r.reason };
+    return { kind: "recovered", text: r.text, method: "rendered_reader", via: new URL(reader.baseUrl ?? "https://r.jina.ai").host, ...(r.title ? { title: r.title } : {}), links: r.links };
+  };
+}
+/** A Markdown copy of this page, listed by the host's own llms.txt, that this run already retained readably. */
+function storedAlternative(s: RunState, pageUrl: string): boolean {
+  let page: URL;
+  try { page = new URL(pageUrl); } catch { return false; }
+  const want = variantKey(page);
+  const listed = s.store.all().some((rec) => rec.classification.class === "official" && rec.httpStatus === 200 && /\/llms\.txt$/i.test(new URL(rec.finalUrl).pathname) && new URL(rec.finalUrl).host === page.host
+    && rec.links.some((l) => { const u = parse(l); return !!u && u.host === page.host && /\.mdx?$/i.test(u.pathname) && variantKey(u) === want; }));
+  return listed && officialRecords(s).some((r) => { const u = parse(r.finalUrl); return !!u && u.host === page.host && /\.mdx?$/i.test(u.pathname) && variantKey(u) === want; });
+}
+/** A Markdown copy of this page that the same official host's own llms.txt lists (same host, same variant key). */
+function markdownAlternative(s: RunState, pageUrl: string): string | null {
+  let page: URL;
+  try { page = new URL(pageUrl); } catch { return null; }
+  const want = variantKey(page);
+  for (const rec of s.store.all()) {
+    if (rec.classification.class !== "official" || rec.httpStatus !== 200 || !/\/llms\.txt$/i.test(new URL(rec.finalUrl).pathname)) continue;
+    if (new URL(rec.finalUrl).host !== page.host) continue;
+    for (const l of rec.links) {
+      const u = parse(l);
+      if (u && u.host === page.host && /\.mdx?$/i.test(u.pathname) && variantKey(u) === want && !s.store.has(u.toString())) return u.toString();
+    }
+  }
+  return null;
 }
 
 const errCode = (e: unknown): string => (e instanceof LimitError ? `limit_${e.code}` : (e as { reason?: string }).reason ?? "error");
@@ -85,7 +179,7 @@ export async function retrieve(s: RunState, url: string, requestedBy: string): P
   try {
     const rec = await s.store.fetch(url, { requestedBy });
     const aliased = !duplicate && rec.provenance.redirectAliases?.some((a) => a.url === normalizeUrl(url));
-    recordOutcome(s, requestedBy, url, duplicate ? "dedup" : aliased ? "alias" : rec.httpStatus >= 400 ? `http_${rec.httpStatus}` : `retrieved_${rec.httpStatus}`);
+    recordOutcome(s, requestedBy, url, duplicate ? "dedup" : aliased ? "alias" : rec.httpStatus >= 400 ? `http_${rec.httpStatus}` : retrievalOutcome(rec), rec.id);
     if (duplicate) s.events.emit("source_deduplicated", `Already retrieved: ${pathOf(rec.finalUrl)} (no second request)`, { source: rec.id });
     else if (aliased) s.events.emit("source_deduplicated", `Redirects to a page already retained: ${pathOf(rec.finalUrl)} (no second copy kept)`, { source: rec.id });
     else if (rec.httpStatus >= 400) {
@@ -178,7 +272,7 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
     else if (s.leads.length < 8 && !s.leads.some((l) => l.url === v.url.toString())) s.leads.push({ id: `L${s.leads.length + 1}`, url: v.url.toString(), via: "native-search", note: `search result not classified official (${cls.basis}); not retained as evidence`, validated: false });
   }
   // decided synchronously against what both paths have requested or are requesting, then claimed before any await
-  const fresh = freshPages(official, requestedUrls(s), readableUrls(s), [...inflight(s)], { ...(opts.lead ? { lead: opts.lead } : {}), note: rec.note });
+  const fresh = freshPages(official, requestedUrls(s), readableUrls(s), [...inflight(s)], { ...(opts.lead ? { lead: opts.lead } : {}), note: rec.note, covered: coveredTopics(s) });
   for (const u of fresh.skipped) s.events.emit("source_deduplicated", `Same page, or likely the same document, as one already requested: ${pathOf(u)} (no request)`);
   for (const u of fresh.pages.slice(6)) rec.set(u, "beyond_top_6");
   const results = await Promise.all(fresh.pages.slice(0, 6).map((u) => retrieveClaimed(s, u, requestedBy)));
@@ -227,9 +321,21 @@ const TOPICS: ReadonlyArray<{ id: string; weight: number; word: RegExp }> = [
   { id: "docs", weight: 1, word: DOC_WORD },
 ];
 /** Creating an app or its credentials, as path words: "create-an-app", "creating-a-new-app", "client-id", "developer-console". */
-const REGISTRATION_PHRASE = /(?:^|-)(?:(?:create|creating|new)-(?:an?-)?(?:new-)?(?:apps?|applications?|integrations?)|client-(?:ids?|secrets?)|app-credentials?|developer-console)(?:-|$)/;
+const REGISTRATION_PHRASE = /(?:^|-)(?:(?:create|creating|new)-(?:an?-)?(?:new-)?(?:[a-z0-9]+-)?(?:apps?|applications?|integrations?)|client-(?:ids?|secrets?)|app-credentials?|developer-console)(?:-|$)/;
 /** Private (unlisted) apps are a direct-distribution question; the bare word "private" (keys, channels) is not. */
 const PRIVATE_APP_PHRASE = /(?:^|-)private-(?:apps?|applications?|integrations?|extensions?)(?:-|$)/;
+/** Asking the provider for more API access (a higher level, write or upload access): a developer access request.
+ *  A viewer asking for access to someone's item is not, so the phrase needs a developer qualifier or a docs path. */
+const ACCESS_REQUEST_PHRASE = /(?:^|-)(?:request|requesting|apply|applying)-(?:for-)?(?:[a-z0-9]+-){0,2}access(?:-|$)/;
+const ACCESS_QUALIFIER = /(?:^|-)(?:api|app|apps|upload|write|elevated|additional|extended|production|higher|levels?|permissions?|scopes?|developer)(?:-|$)/;
+const ACCESS_LEVEL_PHRASE = /(?:^|-)access-levels?(?:-|$)|(?:^|-)(?:elevated|additional|extended|upload|write)-(?:api-)?(?:access|permissions?)(?:-|$)/;
+function accessRequest(joined: string, u: URL): boolean {
+  if (ACCESS_LEVEL_PHRASE.test(joined)) return true;
+  if (!ACCESS_REQUEST_PHRASE.test(joined)) return false;
+  return ACCESS_QUALIFIER.test(joined) || DOCS_PATH.test(u.pathname) || /^(?:developers?|docs?|api)\./i.test(u.hostname);
+}
+/** Testing the API and the token lifecycle: personal access tokens, refresh tokens, token lifetime, test users. */
+const TOKEN_OR_TEST_PHRASE = /(?:^|-)(?:personal-)?access-tokens?(?:-|$)|(?:^|-)refresh-tokens?(?:-|$)|(?:^|-)tokens?-(?:lifetime|lifetimes|expir[a-z]*|refresh[a-z]*)(?:-|$)|(?:^|-)test(?:ing)?-(?:the-)?api(?:-|$)|(?:^|-)test-users?(?:-|$)|(?:^|-)sandbox(?:-|$)/;
 const DEVELOPER_WORD = /^(?:developers?|apis?|platform)$/;
 const COMMUNITY_WORD = /^(?:community|communities|forums?)$/;
 const DOCS_PATH = /\/(?:docs?|developers?|reference)\//i;
@@ -239,10 +345,18 @@ export function linkTopic(u: URL): { topic: string; score: number } {
   const words = u.pathname.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   let best: { topic: string; score: number } = { topic: "", score: 0 };
   for (const t of TOPICS) {
-    let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) || (t.id === "registration" && REGISTRATION_PHRASE.test(words.join("-"))) || (t.id === "distribution" && PRIVATE_APP_PHRASE.test(words.join("-"))) ? t.weight : 0;
-    if (weight && t.id === "legal") weight = words.some((w) => COMMUNITY_WORD.test(w)) ? 1 : words.some((w) => DEVELOPER_WORD.test(w)) ? 5 : weight;
+    const joined = words.join("-");
+    let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) || (t.id === "registration" && REGISTRATION_PHRASE.test(joined)) || (t.id === "distribution" && PRIVATE_APP_PHRASE.test(joined))
+      || (t.id === "review" && accessRequest(joined, u)) || (t.id === "auth" && TOKEN_OR_TEST_PHRASE.test(joined)) ? t.weight : 0;
+    // generic legal pages (privacy, cookies, general terms) come after developer documentation; a developer or API
+    // agreement keeps a high place; community terms come last. None is excluded.
+    if (weight && t.id === "legal") weight = words.some((w) => COMMUNITY_WORD.test(w)) ? 0.5 : words.some((w) => DEVELOPER_WORD.test(w)) ? 5 : 0.75;
     if (weight > best.score) best = { topic: t.id, score: weight };
   }
+  // a generic legal page (privacy, cookies, general terms) is legal even when a general word such as "policy" also
+  // matches the docs topic: it never outranks documentation through that word
+  const legal = TOPICS.find((t) => t.id === "legal")!;
+  if (best.topic === "docs" && words.some((w) => legal.word.test(w)) && !words.some((w) => DEVELOPER_WORD.test(w))) best = { topic: "legal", score: words.some((w) => COMMUNITY_WORD.test(w)) ? 0.5 : 0.75 };
   return best.score > 0 ? { topic: best.topic, score: best.score + (DOCS_PATH.test(u.pathname) ? 1 : 0) } : best;
 }
 
@@ -295,7 +409,7 @@ function keyer(all: readonly string[]): (u: URL) => { key: string; translated: b
 const tracked = (l: string) => { const u = parse(l); return Boolean(u && [...u.searchParams.keys()].some((k) => TRACKING_PARAM.test(k))); };
 /** Diagnostics only: why a ranked candidate was or was not chosen (never changes what is chosen). */
 export type DecisionNote = (url: string, decision: string, topic?: string, score?: number) => void;
-export function freshPages(urls: readonly string[], requested: readonly string[], readable: readonly string[], pending: readonly string[] = [], opts: { lead?: string; note?: DecisionNote } = {}): { pages: string[]; skipped: string[] } {
+export function freshPages(urls: readonly string[], requested: readonly string[], readable: readonly string[], pending: readonly string[] = [], opts: { lead?: string; note?: DecisionNote; covered?: ReadonlySet<string> } = {}): { pages: string[]; skipped: string[] } {
   const keyOf = keyer([...urls, ...requested]);
   const exact = new Set(requested.map(exactOf));
   const requestedKeys = new Set(requested.flatMap((l) => { const u = parse(l); return u ? [keyOf(u).key] : []; }));
@@ -323,6 +437,18 @@ export function freshPages(urls: readonly string[], requested: readonly string[]
     pages.push(c.url);
     decision.set(c.url, "selected");
   }
+  // topic coverage (when given): in the existing order, the best fresh page of each consequential question without a
+  // readable page moves ahead of second pages on other questions; a low-scoring page is never promoted for it
+  if (opts.covered) {
+    const done = new Set(opts.covered);
+    const first: string[] = [], rest: string[] = [];
+    for (const u of pages) {
+      const p = parse(u);
+      const t = p && !exact.has(exactOf(u)) ? linkTopic(p) : null;
+      if (t && CONSEQUENTIAL_TOPICS.has(t.topic) && !done.has(t.topic) && t.score >= DIVERSITY_MIN_SCORE) { first.push(u); done.add(t.topic); } else rest.push(u);
+    }
+    pages.splice(0, pages.length, ...first, ...rest);
+  }
   // a leading question (e.g. a registration path nothing has established yet): its best fresh page moves to the front,
   // inside the slots the caller fetches; never a skipped twin or an exact repeat, and nothing is added or dropped
   if (opts.lead) {
@@ -331,6 +457,16 @@ export function freshPages(urls: readonly string[], requested: readonly string[]
   }
   if (opts.note) for (const u of [...pages, ...skipped]) { const c = cands.find((x) => x.url === u); opts.note(u, decision.get(u) ?? "selected", c ? linkTopic(new URL(u)).topic || undefined : undefined, c?.score); }
   return { pages, skipped };
+}
+
+/**
+ * Topics answered by a READABLE retained official page (HTTP 200, not a shell, with text). A page being fetched, a
+ * failed fetch, an empty page or a shell never counts: in-flight pages are only coordination, never coverage.
+ */
+export function coveredTopics(s: RunState): Set<string> {
+  const out = new Set<string>();
+  for (const r of officialRecords(s)) { const u = parse(r.finalUrl); if (u) out.add(linkTopic(u).topic); }
+  return out;
 }
 
 /** True when a page of this topic has already been requested in the run (or is being requested). */
@@ -352,7 +488,17 @@ export interface RankOptions {
   /** Diagnostics only: the decision for each ranked link, and a count of links dropped before ranking. */
   note?: DecisionNote;
   drop?: (reason: string) => void;
+  /** Links scoring below this are not crawled at all (the stage-1 crawls: generic legal and community pages). */
+  minScore?: number;
+  /**
+   * Topics already answered by a READABLE retained page in this run. When given, each consequential topic without one
+   * gets its best candidate (score of at least 6) before a second page on a topic already taken; the rest go by score.
+   */
+  covered?: ReadonlySet<string>;
 }
+/** The questions a launch decision rests on; topic coverage gives each a slot before a second page on another. */
+const CONSEQUENTIAL_TOPICS = new Set(["registration", "auth", "scopes", "review", "distribution", "admin"]);
+const DIVERSITY_MIN_SCORE = 6;
 
 /** Pick the most relevant links: best topic first, one copy per page (untranslated preferred), none already requested. */
 export function rankLinks(links: readonly string[], retrieved: readonly string[], cap: number, opts: RankOptions = {}): string[] {
@@ -364,8 +510,9 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
     const u = parse(url);
     if (!u || SIGN_IN_PAGE.test(u.pathname) || PROTOCOL_ENDPOINT.test(u.pathname) || u.searchParams.has("client_id") || otherListing(u)) { opts.drop?.("filtered"); return []; }
     const t = linkTopic(u);
-    if (t.score <= 0) opts.drop?.("no_topic");
-    return t.score > 0 ? [{ url, order, topic: t.topic, score: t.score + (opts.focus?.has(t.topic) ? 1 : 0), md: isMarkdown(u), variant: variantKey(u), ...keyOf(u) }] : [];
+    if (t.score <= 0) { opts.drop?.("no_topic"); return []; }
+    if (opts.minScore !== undefined && t.score < opts.minScore) { opts.drop?.("below_min_score"); return []; }
+    return [{ url, order, topic: t.topic, score: t.score + (opts.focus?.has(t.topic) ? 1 : 0), md: isMarkdown(u), variant: variantKey(u), ...keyOf(u) }];
   });
   // a likely twin pair keeps the place of its first copy, and its Markdown copy (tables kept) is tried first
   const groupAt = new Map<string, number>();
@@ -396,6 +543,19 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
   const held: typeof ranked = [];
   const lead = opts.lead ? ranked.find((c) => c.topic === opts.lead && !seen.has(c.key) && !taken.has(c.variant) && !pending.has(c.variant) && !read.has(c.variant) && fits(c)) : undefined;
   if (lead && cap > 0) take(lead);
+  // topic coverage: in score order, the best qualified page of each consequential question not yet answered readably
+  if (opts.covered) {
+    const done = new Set(opts.covered);
+    for (const t of out) { const u = parse(t); if (u) done.add(linkTopic(u).topic); }
+    for (const c of ranked) {
+      if (out.length >= cap) break;
+      if (!CONSEQUENTIAL_TOPICS.has(c.topic) || done.has(c.topic) || c.score < DIVERSITY_MIN_SCORE) continue;
+      if (opts.focus?.size && !opts.focus.has(c.topic)) continue;
+      if (seen.has(c.key) || taken.has(c.variant) || pending.has(c.variant) || read.has(c.variant) || !fits(c)) continue;
+      take(c);
+      done.add(c.topic);
+    }
+  }
   for (const c of ranked) {
     if (out.length >= cap) break;
     if (seen.has(c.key) || taken.has(c.variant) || pending.has(c.variant)) { decide(c, initiallySeen.has(c.key) ? "requested_before" : pending.has(c.variant) ? "in_flight" : "twin"); continue; }
@@ -422,7 +582,7 @@ const FIELD_TOPICS: Partial<Record<FieldId, readonly string[]>> = {
 };
 
 /** Depth-1 crawl: follow official, keyword-relevant links from already retained official pages (bounded per round). */
-export async function crawlOfficial(s: RunState, requestedBy: string, round: { focus?: readonly FieldId[]; recover?: boolean; lead?: string } = {}): Promise<{ retrieved: number }> {
+export async function crawlOfficial(s: RunState, requestedBy: string, round: { focus?: readonly FieldId[]; recover?: boolean; lead?: string; minScore?: number } = {}): Promise<{ retrieved: number }> {
   const scope = scopeOf(s.identity);
   const cap = s.gov.limits.text.maxLinksPerRound;
   const claimed = inflight(s);
@@ -443,7 +603,7 @@ export async function crawlOfficial(s: RunState, requestedBy: string, round: { f
   }
   diag.offered(seenLink.size);
   const focus = new Set((round.focus ?? []).flatMap((f) => FIELD_TOPICS[f] ?? []));
-  const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}), note: diag.note, drop: diag.drop });
+  const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}), ...(round.minScore !== undefined ? { minScore: round.minScore } : {}), covered: coveredTopics(s), note: diag.note, drop: diag.drop });
   const got = await Promise.all(pick.map((u) => retrieveClaimed(s, u, requestedBy)));
   return { retrieved: got.filter(Boolean).length };
 }

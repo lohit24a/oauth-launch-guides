@@ -114,6 +114,18 @@ export class BudgetGuard {
    */
   releaseHold() { this.protectedUsd += this.holdUsd; this.holdUsd = 0; this.holdRequests = 0; }
 
+  /**
+   * Money a new call could still reserve now: the cap minus spent, outstanding, unknown and held-back amounts, and the
+   * cross-run task cap when a ledger is kept. With `search`, 0 once the 50% rule would refuse a search anyway.
+   */
+  remainingUsd(o: { search?: boolean } = {}): number {
+    const total = this.snapshot().total;
+    if (o.search && total / this.capUsd >= 0.5) return 0;
+    let room = this.capUsd - total - this.holdUsd;
+    if (this.ledger && Number.isFinite(this.taskCapUsd)) room = Math.min(room, this.taskCapUsd - this.ledger.totals().totalUsd);
+    return Math.max(0, room);
+  }
+
   /** Record spend known from outside (e.g. Console reconciliation). */
   injectSpend(usd: number) { this.spentUsd += usd; }
 
