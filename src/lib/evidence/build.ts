@@ -146,8 +146,8 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     claims, rejected, conflicts, sourceRefs, observationRefs, fields,
     lookups: { composio: packet.structured.composio },
     pipeline: {
-      normalization: { status: norm.status, ...(norm.reason ? { reason: norm.reason } : {}), model: norm.usage.inputTokens > 0 ? MODEL : "none", elapsedMs: norm.elapsedMs, inputTokens: norm.usage.inputTokens, outputTokens: norm.usage.outputTokens, usd: norm.usage.usd },
-      semantic: { status: report.status, ...(report.reason ? { reason: report.reason } : {}), checked: report.checked.length, method: "ai_batch_check", disclaimer: SEMANTIC_DISCLAIMER, elapsedMs: report.elapsedMs, inputTokens: report.usage.inputTokens, outputTokens: report.usage.outputTokens, usd: report.usage.usd },
+      normalization: { status: norm.status, ...(norm.reason ? { reason: norm.reason } : {}), model: norm.usage.inputTokens > 0 ? MODEL : "none", elapsedMs: norm.elapsedMs, inputTokens: norm.usage.inputTokens, outputTokens: norm.usage.outputTokens, usd: norm.usage.usd, ...(norm.reply ? { reply: norm.reply } : {}) },
+      semantic: { status: report.status, ...(report.reason ? { reason: report.reason } : {}), checked: report.checked.length, method: "ai_batch_check", disclaimer: SEMANTIC_DISCLAIMER, elapsedMs: report.elapsedMs, inputTokens: report.usage.inputTokens, outputTokens: report.usage.outputTokens, usd: report.usage.usd, ...(report.reply ? { reply: report.reply } : {}) },
     },
   };
   const parsed = LedgerSchema.parse(ledger); // a bug here must fail loudly, never ship an invalid ledger

@@ -2,7 +2,7 @@
 // The ledger REFERENCES the research packet's sources and observations (the packet stays the one source store);
 // frozen snapshots embed the short validated quotes, never the retained page text.
 import { z } from "zod";
-import { FIELD_IDS, FIELD_SPECS, ComposioStatusSchema, type FieldId } from "../research/types.ts";
+import { FIELD_IDS, FIELD_SPECS, ComposioStatusSchema, ReplyDiagnosticsSchema, type FieldId } from "../research/types.ts";
 
 export const LABELS = ["Tested", "Sourced", "Reported", "Unknown"] as const;
 export type Label = (typeof LABELS)[number];
@@ -266,8 +266,8 @@ export const LedgerSchema = z.object({
   fields: z.array(LedgerFieldSchema).length(10),
   lookups: z.object({ composio: ComposioStatusSchema }).strict(),
   pipeline: z.object({
-    normalization: z.object({ status: z.enum(["ok", "fallback", "skipped"]), reason: z.string().optional(), model: z.string().optional(), elapsedMs: z.number(), inputTokens: z.number(), outputTokens: z.number(), usd: z.number() }).strict(),
-    semantic: z.object({ status: z.enum(["ok", "failed", "skipped", "not_needed"]), reason: z.string().optional(), checked: z.number(), method: z.literal("ai_batch_check"), disclaimer: z.string(), elapsedMs: z.number(), inputTokens: z.number(), outputTokens: z.number(), usd: z.number() }).strict(),
+    normalization: z.object({ status: z.enum(["ok", "fallback", "skipped"]), reason: z.string().optional(), model: z.string().optional(), elapsedMs: z.number(), inputTokens: z.number(), outputTokens: z.number(), usd: z.number(), reply: ReplyDiagnosticsSchema.optional() }).strict(),
+    semantic: z.object({ status: z.enum(["ok", "failed", "skipped", "not_needed"]), reason: z.string().optional(), checked: z.number(), method: z.literal("ai_batch_check"), disclaimer: z.string(), elapsedMs: z.number(), inputTokens: z.number(), outputTokens: z.number(), usd: z.number(), reply: ReplyDiagnosticsSchema.optional() }).strict(),
   }).strict(),
 }).strict();
 export type Ledger = z.infer<typeof LedgerSchema>;

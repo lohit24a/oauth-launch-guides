@@ -34,7 +34,7 @@ export function fileTrace(dir: string, secrets: readonly string[]): TraceFactory
       wrap: (llm) => ({
         call: async (c) => {
           const r = await llm.call(c);
-          write("replies.jsonl", `${json({ purpose: c.purpose, maxTokens: c.maxTokens, effort: c.effort, ok: r.ok, refused: r.refused, error: r.error, usage: r.usage, elapsedMs: r.elapsedMs, text: r.text.slice(0, MAX_REPLY_CHARS) })}\n`);
+          write("replies.jsonl", `${json({ purpose: c.purpose, maxTokens: c.maxTokens, effort: c.effort, ok: r.ok, refused: r.refused, error: r.error, usage: r.usage, elapsedMs: r.elapsedMs, status: r.status, incompleteReason: r.incompleteReason, servedModel: r.servedModel, reasoningTokens: r.reasoningTokens, refusedByModel: r.refusedByModel, text: r.text.slice(0, MAX_REPLY_CHARS) })}\n`);
           return r;
         },
       }),

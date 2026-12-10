@@ -4,7 +4,8 @@
 // claims unvalidated, so they cannot support a confident verdict.
 import { z } from "zod";
 import type { LlmPort } from "../claude/port.ts";
-import { parseJsonReply, salvageObjects } from "../research/json.ts";
+import { parseJsonReply, salvageObjects, unparseableReason } from "../research/json.ts";
+import { replyDiagnostics, type ReplyDiagnostics } from "../claude/port.ts";
 import { normalizeQuoteText } from "./text.ts";
 import { contextFor, locate } from "./passages.ts";
 import { assertedBy, describeUse, isAccessCredit, rejectionRefs, type Claim, type GateFact, type Rejected, type Ledger } from "./ledger.ts";
@@ -20,6 +21,8 @@ export interface SemanticReport {
   pairs: Map<string, "yes" | "no" | "unclear">;
   usage: { inputTokens: number; outputTokens: number; usd: number };
   elapsedMs: number;
+  /** The reply's own diagnostics (status, incomplete reason, served model, reasoning tokens), never its text. */
+  reply?: ReplyDiagnostics;
 }
 
 const OutSchema = z.object({
@@ -137,17 +140,19 @@ export async function semanticCheck(a: SemanticArgs): Promise<SemanticReport> {
   const legend = chosen.some((c) => c.conditions?.when) ? LEGEND : "";
   const r = await a.llm.call({ purpose: "semantic_check", system: SYSTEM, user: `${blocks.join("\n\n")}${pairBlock ? `\n\n${pairBlock}` : ""}\n\n${legend}${a.application ? `APPLICATION UNDER ASSESSMENT: ${a.application}\n` : ""}Return one result per CLAIM${pairs.length ? " and one verdict per PAIR" : ""}.`, maxTokens: a.maxTokens ?? OUTPUT_ALLOWANCE, jsonSchema: schema, timeoutMs: a.timeoutMs, effort: a.effort ?? "high" });
   const usage = { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens, usd: r.usd };
-  if (!r.ok) return { ...empty, status: r.refused ? "skipped" : "failed", reason: r.refused ?? r.error ?? "error", usage, elapsedMs: r.elapsedMs };
+  const d = replyDiagnostics(r);
+  const reply = d ? { reply: d } : {};
+  if (!r.ok) return { ...empty, status: r.refused ? "skipped" : "failed", reason: r.refused ?? r.error ?? "error", usage, elapsedMs: r.elapsedMs, ...reply };
   const whole = OutSchema.safeParse(parseJsonReply(r.text));
   // a reply cut off at the output limit still holds complete judgements; claims it did not reach stay unvalidated
   const salvaged = whole.success ? [] : salvageObjects(r.text, "results").flatMap((o) => { const p = OutSchema.shape.results.element.safeParse(o); return p.success ? [p.data] : []; });
-  if (!whole.success && salvaged.length === 0) return { ...empty, status: "failed", reason: "unparseable_output", usage, elapsedMs: r.elapsedMs };
+  if (!whole.success && salvaged.length === 0) return { ...empty, status: "failed", reason: unparseableReason(r), usage, elapsedMs: r.elapsedMs, ...reply };
   const parsed = whole.success ? whole : { data: { results: salvaged, pairs: [] as Array<{ pairId: string; sameRequirement: "yes" | "no" | "unclear" }> } };
   const items = new Map<string, SemanticItem>();
   for (const x of parsed.data.results) if (inPool.has(x.claimId) && !items.has(x.claimId)) items.set(x.claimId, { text: x.textSupported, structure: x.structureSupported, applicability: x.applicability, dates: x.dates, note: x.note.slice(0, 160) });
   const pairMap = new Map<string, "yes" | "no" | "unclear">();
   for (const x of parsed.data.pairs) if (pairs.some((p) => p.id === x.pairId) && !pairMap.has(x.pairId)) pairMap.set(x.pairId, x.sameRequirement);
-  return { status: "ok", ...(whole.success ? {} : { reason: `truncated_output_salvaged:${items.size}` }), checked: [...items.keys()], items, pairs: pairMap, usage, elapsedMs: r.elapsedMs };
+  return { status: "ok", ...(whole.success ? {} : { reason: `truncated_output_salvaged:${items.size}` }), checked: [...items.keys()], items, pairs: pairMap, usage, elapsedMs: r.elapsedMs, ...reply };
 }
 
 /** Decision-bearing claims (gate, conditions, policy status or dates) need every judgement; a claim earning field-component credit also needs its component mapping supported; other descriptive claims need their text supported and no explicit applicability mismatch. */

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { generate, type GenerateDeps } from "../src/lib/app/generate.ts";
+import { generate, replyMetrics, type GenerateDeps } from "../src/lib/app/generate.ts";
 import { isTerminal, type StreamLine, type TerminalLine } from "../src/lib/app/protocol.ts";
 import { loadCurated } from "../src/lib/curated/registry.ts";
 import { MemoryStore } from "../src/lib/persist/store.ts";
@@ -168,4 +168,10 @@ test("a test-composed run can never write to a production store", async () => {
     assert.equal(is((await run("Lichessish", deps)).terminal, "error").code, "unpublishable");
     assert.equal(wrote, false);
   });
+});
+
+test("stored pipeline metrics carry only what the provider reported: served models, cut-off replies, reasoning tokens", () => {
+  assert.deepEqual(replyMetrics([undefined, undefined]), {}, "nothing reported, nothing stored");
+  assert.deepEqual(replyMetrics([{ status: "completed", servedModel: "gpt-6.2-sol-a", reasoningTokens: 100 }, { status: "incomplete", servedModel: "gpt-6.2-sol-a", reasoningTokens: 900 }, undefined, { status: "completed", servedModel: "gpt-6.2-sol-b" }]),
+    { servedModels: "gpt-6.2-sol-a,gpt-6.2-sol-b", incompleteReplies: 1, reasoningTokens: 1000 });
 });

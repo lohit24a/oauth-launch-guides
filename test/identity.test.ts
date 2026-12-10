@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveIdentity } from "../src/lib/research/identity.ts";
+import { resolveIdentity, readCandidates } from "../src/lib/research/identity.ts";
 import { normalizeInput } from "../src/lib/research/input.ts";
 import { EventSink } from "../src/lib/research/events.ts";
 import { RunGovernor } from "../src/lib/net/governor.ts";
@@ -283,5 +283,97 @@ test("a deeper page is named by its own heading or first title part, never by th
     const r = await resolveIdentity({ ok: true, kind: "url", url: deep }, deep, { ...e.ctx, llm });
     assert.deepEqual([r.status, r.canonicalName], ["resolved", "Gamma Tool"]);
     assert.equal(llm.calls.length, 1, "the page did not establish its product by the host's name, so one lookup decided");
+  } finally { await e.done(); }
+});
+
+// ---- 2026-12-10: candidate replies are parsed item by item; required metadata is never repaired ----
+test("candidate parsing: null optional fields are absent, a long docs list keeps four, malformed JSON is reported without reply text", () => {
+  const ok = readCandidates(fence({ candidates: [{ name: "A", provider: null, homepageUrl: "https://a.test/", docsUrls: ["1", "2", "3", "4", "5", "6"], apiProduct: null, matchStrength: "exact", likelihood: null }] }));
+  assert.ok(ok.ok);
+  assert.equal(ok.list.length, 1);
+  assert.equal(ok.list[0]!.provider, undefined);
+  assert.equal(ok.list[0]!.likelihood, undefined);
+  assert.deepEqual(ok.list[0]!.docsUrls, ["1", "2", "3", "4"]);
+  const noJson = readCandidates("I could not find it. SECRET-REPLY-TEXT");
+  assert.deepEqual([noJson.ok, !noJson.ok && noJson.reason], [false, "no_json"]);
+  assert.ok(!JSON.stringify(noJson).includes("SECRET-REPLY-TEXT"));
+  const notArray = readCandidates(fence({ candidates: "Miro" }));
+  assert.deepEqual([notArray.ok, !notArray.ok && notArray.reason], [false, "invalid_candidate_array"]);
+  const cut = readCandidates('```json\n{"candidates":[{"name":"A","homepageUrl":"https://a.test/","matchStrength":"exact"},{"name":"B"');
+  assert.equal(cut.ok, false, "a cut-off list is never salvaged");
+  const mixed = readCandidates(fence({ candidates: [{ name: "A", homepageUrl: "https://a.test/", matchStrength: "exact" }, { name: "B", homepageUrl: "https://b.test/" }, { junk: true }, { name: "C", homepageUrl: "https://c.test/", matchStrength: "certain" }] }));
+  assert.ok(mixed.ok);
+  assert.deepEqual(mixed.list.map((c) => c.name), ["A"]);
+  assert.equal(mixed.rejected, 3);
+  assert.deepEqual(mixed.credible.map((c) => c.name), ["B", "C"], "named items with a homepage are credible; invalid required metadata is never defaulted");
+  assert.ok(mixed.issues.length <= 3 && mixed.issues.every((s) => /^\d+\.[\w.]*:[\w]+$/.test(s)), mixed.issues.join(" "));
+});
+
+test("a valid candidate beside junk resolves; a credible competitor with invalid metadata blocks a confident resolution", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const home = e.site.url("lichessish.test", "/");
+    const rival = e.site.url("rivalish.test", "/");
+    e.site.set("lichessish.test", "/", { body: page("Lichessish • Free Online Chess", "<p>Lichessish API with OAuth.</p>", `<meta property="og:site_name" content="Lichessish">`) });
+    e.site.set("rivalish.test", "/", { body: page("Lichessish Rival") });
+    const nulls = { provider: null, apiProduct: null, likelihood: null, docsUrls: null };
+    const withJunk = llmWith([cand("Lichessish", home, nulls), { junk: "x" }, { name: "" }], [home]);
+    const r = await resolveIdentity(input("Lichessish"), "Lichessish", { ...e.ctx, llm: withJunk });
+    assert.deepEqual([r.status, r.canonicalName], ["resolved", "Lichessish"]);
+    const note = e.events.events().find((x) => x.kind === "identity_candidate" && x.data?.["rejected"] !== undefined);
+    assert.deepEqual([note?.data?.["rejected"], note?.data?.["valid"]], [2, 1]);
+
+    const e2 = await env(llmWith([], []));
+    e2.site.set("lichessish.test", "/", { body: page("Lichessish • Free Online Chess", "", `<meta property="og:site_name" content="Lichessish">`) });
+    const competitor = llmWith([cand("Lichessish", e2.site.url("lichessish.test", "/")), { name: "Lichessish Rival", homepageUrl: e2.site.url("rivalish.test", "/") }], [e2.site.url("lichessish.test", "/"), e2.site.url("rivalish.test", "/")]);
+    const blocked = await resolveIdentity(input("Lichessish"), "Lichessish", { ...e2.ctx, llm: competitor });
+    assert.deepEqual([blocked.status, blocked.reason], ["unresolved", "competing_candidate_unparseable"]);
+    assert.ok(!e2.site.log.some((l) => l.host === "rivalish.test"), "the malformed competitor is never verified on invented metadata");
+    await e2.done();
+
+    const e3 = await env(llmWith([], []));
+    e3.site.set("lichessish.test", "/", { body: page("Lichessish • Free Online Chess", "", `<meta property="og:site_name" content="Lichessish">`) });
+    const unlikely = llmWith([cand("Lichessish", e3.site.url("lichessish.test", "/")), { name: "Lichess Fan Club", homepageUrl: e3.site.url("fan.test", "/"), likelihood: "unlikely" }], [e3.site.url("lichessish.test", "/")]);
+    const fine = await resolveIdentity(input("Lichessish"), "Lichessish", { ...e3.ctx, llm: unlikely });
+    assert.equal(fine.status, "resolved", "an entry the model itself marks unlikely is not a competing identity");
+    await e3.done();
+
+    const e4 = await env(llmWith([], []));
+    const alpha = e4.site.url("alphaish.test", "/");
+    const beta = e4.site.url("betaish.test", "/");
+    e4.site.set("alphaish.test", "/", { body: page("Mercuryish Bank") });
+    e4.site.set("betaish.test", "/", { body: page("Mercuryish Mail") });
+    const two = llmWith([cand("Mercuryish", alpha), cand("Mercuryish Mail", beta, { likelihood: "unlikely" }), { name: "Mercuryish Labs", homepageUrl: e4.site.url("labs.test", "/") }], [alpha, beta]);
+    const asked = await resolveIdentity(input("Mercuryish"), "Mercuryish", { ...e4.ctx, llm: two });
+    assert.equal(asked.status, "ambiguous", "with two verified products and a credible competitor, the person chooses");
+    await e4.done();
+
+    const e5 = await env(llmWith([], []));
+    const bad = await resolveIdentity(input("Lichessish"), "Lichessish", { ...e5.ctx, llm: new FakeLlm(() => reply({ text: "no json here" })) });
+    assert.deepEqual([bad.status, bad.reason], ["unresolved", "candidates_unparseable"]);
+    assert.equal(e5.events.events().find((x) => x.kind === "identity_unresolved")?.data?.["parse"], "no_json");
+    const empty = await resolveIdentity(input("Lichessish"), "Lichessish", { ...e5.ctx, llm: llmWith([], []) });
+    assert.deepEqual([empty.status, empty.reason], ["unresolved", "no_candidate_verified"]);
+    await e5.done();
+  } finally { await e.done(); }
+});
+
+test("an address lookup uses the same parsing: null fields are accepted, a credible off-format product on the site blocks", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const home = e.site.url("hubish.test", "/");
+    const alpha = e.site.url("hubish.test", "/alpha");
+    e.site.set("hubish.test", "/", { body: page("Welcome", "<p>Tools for teams.</p>") });
+    e.site.set("hubish.test", "/alpha", { body: page("Alpha", "<p>Alpha by Hub.</p>") });
+    const url = { ok: true as const, kind: "url" as const, url: home };
+    const listing = (c: unknown[]) => new FakeLlm(() => reply({ text: fence({ candidates: c }) }));
+    const nulls = await resolveIdentity(url, home, { ...e.ctx, llm: listing([cand("Alpha", alpha, { provider: null, apiProduct: null, likelihood: null, docsUrls: null })]) });
+    assert.deepEqual([nulls.status, nulls.canonicalName], ["resolved", "Alpha"]);
+    const blocked = await resolveIdentity(url, home, { ...e.ctx, llm: listing([cand("Alpha", alpha), { name: "Beta", homepageUrl: e.site.url("hubish.test", "/beta") }]) });
+    assert.notEqual(blocked.status, "resolved");
+    const offSite = await resolveIdentity(url, home, { ...e.ctx, llm: listing([cand("Alpha", alpha), { name: "Gamma", homepageUrl: e.site.url("elsewhere.test", "/") }]) });
+    assert.deepEqual([offSite.status, offSite.canonicalName], ["resolved", "Alpha"], "an off-site entry is never this address's product");
+    const garbage = await resolveIdentity(url, home, { ...e.ctx, llm: new FakeLlm(() => reply({ text: "nothing" })) });
+    assert.deepEqual([garbage.status, garbage.reason], ["unresolved", "address_lookup_failed"]);
   } finally { await e.done(); }
 });

@@ -212,3 +212,14 @@ test("identical packet, model replies, scenario and evaluation date give identic
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   void mkObservation;
 });
+
+test("the ledger keeps each stage's reply diagnostics (normalization and the AI support check), never reply text", async () => {
+  const inner = ledgerModel();
+  const llm = { calls: inner.calls, call: async (c: Parameters<typeof inner.call>[0]) => ({ ...(await inner.call(c)), status: "completed", servedModel: "gpt-6.2-sol-2026-11-30", reasoningTokens: c.purpose === "normalization" ? 3100 : 2200 }) };
+  const l = await buildLedger(packetWithFindings(), { llm, evaluationDate: D });
+  assert.equal(LedgerSchema.safeParse(l).success, true);
+  assert.deepEqual(l.pipeline.normalization.reply, { status: "completed", servedModel: "gpt-6.2-sol-2026-11-30", reasoningTokens: 3100 });
+  assert.deepEqual(l.pipeline.semantic.reply, { status: "completed", servedModel: "gpt-6.2-sol-2026-11-30", reasoningTokens: 2200 });
+  const plain = await buildLedger(packetWithFindings(), { llm: ledgerModel(), evaluationDate: D });
+  assert.equal(plain.pipeline.normalization.reply, undefined, "nothing is invented when the reply reports nothing");
+});

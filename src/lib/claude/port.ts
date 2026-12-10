@@ -34,11 +34,30 @@ export interface LlmReply {
   error?: string;
   billed?: "no" | "unknown";
   usage: { inputTokens: number; outputTokens: number; searches: number; fetches: number };
+  /** Diagnostics from the reply itself, when the provider reports them (never text): */
+  status?: string;
+  incompleteReason?: string;
+  /** The model identifier the provider says served the request (not the configured id). */
+  servedModel?: string;
+  reasoningTokens?: number;
+  /** The model declined; its refusal text is model output and is never kept. */
+  refusedByModel?: boolean;
   usd: number;
   elapsedMs: number;
 }
 
 export interface LlmPort { call(c: LlmCall): Promise<LlmReply> }
+
+/** The text-free diagnostics of a reply, for the existing recorded metrics (only the fields the reply reports). */
+export type ReplyDiagnostics = Pick<LlmReply, "status" | "incompleteReason" | "servedModel" | "reasoningTokens" | "refusedByModel">;
+export function replyDiagnostics(r: LlmReply): ReplyDiagnostics | undefined {
+  const d: ReplyDiagnostics = {
+    ...(r.status !== undefined ? { status: r.status } : {}), ...(r.incompleteReason !== undefined ? { incompleteReason: r.incompleteReason } : {}),
+    ...(r.servedModel !== undefined ? { servedModel: r.servedModel } : {}), ...(r.reasoningTokens !== undefined ? { reasoningTokens: r.reasoningTokens } : {}),
+    ...(r.refusedByModel ? { refusedByModel: true } : {}),
+  };
+  return Object.keys(d).length ? d : undefined;
+}
 
 const EMPTY = { inputTokens: 0, outputTokens: 0, searches: 0, fetches: 0 };
 const fail = (over: Partial<LlmReply>): LlmReply => ({ ok: false, text: "", searchResultUrls: [], citedUrls: [], usage: { ...EMPTY }, usd: 0, elapsedMs: 0, ...over });

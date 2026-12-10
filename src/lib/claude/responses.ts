@@ -30,7 +30,7 @@ export function makeOpenAI(apiKey: string): OpenAI {
 }
 
 /** What a response says, in the port's terms. Billable searches are told apart from page openings (not billed). */
-export function readResponse(res: Record<string, any>): { text: string; refusal: string | null; searchResultUrls: string[]; citedUrls: string[]; opened: string[]; searchActions: number; usage: Usage } {
+export function readResponse(res: Record<string, any>): { text: string; refusal: string | null; searchResultUrls: string[]; citedUrls: string[]; opened: string[]; searchActions: number; usage: Usage; reasoningTokens?: number } {
   const text: string[] = [];
   const searchResultUrls: string[] = [];
   const citedUrls: string[] = [];
@@ -65,7 +65,17 @@ export function readResponse(res: Record<string, any>): { text: string; refusal:
     searches: typeof billable === "number" ? billable : searchActions,
     fetches: 0,
   };
-  return { text: text.join(""), refusal, searchResultUrls, citedUrls, opened, searchActions, usage };
+  const reasoning = u.output_tokens_details?.reasoning_tokens;
+  return { text: text.join(""), refusal, searchResultUrls, citedUrls, opened, searchActions, usage, ...(typeof reasoning === "number" ? { reasoningTokens: reasoning } : {}) };
+}
+
+/** Bounded, text-free diagnostics of a reply: status, incomplete reason, the model OpenAI served, reasoning tokens. */
+function diagnostics(res: Record<string, any>, reasoningTokens: number | undefined): Pick<LlmReply, "status" | "incompleteReason" | "servedModel" | "reasoningTokens"> {
+  const clip = (v: unknown) => (typeof v === "string" && v ? v.replace(/[^\w.:-]/g, "_").slice(0, 80) : undefined);
+  const status = clip(res["status"]);
+  const incompleteReason = clip(res["incomplete_details"]?.reason);
+  const servedModel = clip(res["model"]);
+  return { ...(status ? { status } : {}), ...(incompleteReason ? { incompleteReason } : {}), ...(servedModel ? { servedModel } : {}), ...(reasoningTokens !== undefined ? { reasoningTokens } : {}) };
 }
 
 export class ResponsesLlm implements LlmPort {
@@ -140,14 +150,18 @@ export class ResponsesLlm implements LlmPort {
       this.gov.claude.searches += out.usage.searches; // billable searches, native-fetch leads included
       this.gov.claude.nativeFetches += c.nativeFetch ? 1 : 0;
       this.gov.claude.estimatedUsd += usd;
-      const usage = { inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens, searches: out.usage.searches, fetches: out.opened.length };
-      if (res["status"] === "failed" || res["error"]) return fail({ error: String(res["error"]?.message ?? "response_failed").slice(0, 400), billed: "unknown", usage, usd, elapsedMs });
-      if (out.refusal !== null) return fail({ error: `refusal: ${out.refusal.slice(0, 200)}`, billed: "unknown", usage, usd, elapsedMs });
+      // only the dedicated native-fetch lead is a native fetch; page openings inside an ordinary search are not
+      // (they are discovery metadata, returned below as fetchedPages), so they never consume the native-fetch allowance
+      const usage = { inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens, searches: out.usage.searches, fetches: c.nativeFetch ? 1 : 0 };
+      const diag = diagnostics(res, out.reasoningTokens);
+      if (res["status"] === "failed" || res["error"]) return fail({ error: String(res["error"]?.message ?? "response_failed").slice(0, 400), billed: "unknown", usage, usd, elapsedMs, ...diag });
+      // the refusal text is model output: never kept, only the fact that the model declined
+      if (out.refusal !== null) return fail({ error: "model_refusal", refusedByModel: true, billed: "unknown", usage, usd, elapsedMs, ...diag });
       // an incomplete reply (max_output_tokens) keeps its text: callers already salvage complete items from a cut-off reply
       return {
         ok: true, text: out.text, searchResultUrls: out.searchResultUrls, citedUrls: out.citedUrls,
         ...(out.opened.length ? { fetchedPages: out.opened.map((url) => ({ url, excerpt: "" })) } : {}),
-        usage, usd, elapsedMs,
+        usage, usd, elapsedMs, ...diag,
       };
     }
   }

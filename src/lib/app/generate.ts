@@ -72,6 +72,18 @@ function categorize(packet: ResearchPacket): NoGuideCategory {
   return "not_verified";
 }
 
+/** Stored pipeline metrics from the replies' own diagnostics: only figures the provider reported. */
+export function replyMetrics(diags: Array<{ status?: string; servedModel?: string; reasoningTokens?: number } | undefined>): Record<string, number | string> {
+  const ds = diags.filter((d): d is NonNullable<typeof d> => Boolean(d));
+  if (!ds.length) return {};
+  const served = [...new Set(ds.flatMap((d) => (d.servedModel ? [d.servedModel] : [])))].join(",").slice(0, 200);
+  return {
+    ...(served ? { servedModels: served } : {}),
+    incompleteReplies: ds.filter((d) => d.status === "incomplete").length,
+    reasoningTokens: ds.reduce((n, d) => n + (d.reasoningTokens ?? 0), 0),
+  };
+}
+
 const host = (u: string) => { try { return new URL(u).host; } catch { return u.slice(0, 60); } };
 
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
@@ -163,6 +175,8 @@ export async function generate(input: { query: string; visitor: string }, deps: 
       outputTokens: claude.outputTokens + ledger.pipeline.normalization.outputTokens + ledger.pipeline.semantic.outputTokens,
       estimatedUsd: Number(guard.snapshot().total.toFixed(6)), httpRequests: packet.metrics.http.total,
       normalization: ledger.pipeline.normalization.status, supportCheck: ledger.pipeline.semantic.status,
+      // what the provider itself reported (never text): the models that served the run, cut-off replies, reasoning tokens
+      ...replyMetrics([...(claude.replies ?? []), ledger.pipeline.normalization.reply, ledger.pipeline.semantic.reply]),
     };
     const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", evaluationDate, now: now(), pipeline: metrics });
     if (built.kind === "no_guide") { status = "completed"; return end({ type: "no_guide", category: "not_verified", message: built.message }); }
