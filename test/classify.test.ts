@@ -84,3 +84,15 @@ test("shared-platform detection", () => {
   for (const h of ["github.com", "gist.github.com", "acme.github.io", "x.vercel.app", "sites.google.com", "notion.site", "gitlab.com", "medium.com"]) assert.equal(isSharedPlatformHost(h), true, h);
   for (const h of ["lichess.org", "developers.google.com", "docs.github.com", "slack.com"]) assert.equal(isSharedPlatformHost(h), false, h);
 });
+
+// ---- 2026-12-10: who wrote it, not only whose domain it is on ----
+test("posts on a community or forum subdomain stay unverified even when the host is verified; the provider's own docs and announcements there stay official", () => {
+  const sc = scope({ officialApexes: ["acme.test"], officialHosts: ["community.acme.test"] });
+  assert.equal(classifySource(u("https://community.acme.test/t5/apps/how-do-i-get-access/td-p/1"), sc).class, "unverified");
+  assert.equal(classifySource(u("https://forum.acme.test/t/oauth-review-time/42"), sc).class, "unverified");
+  assert.equal(classifySource(u("https://devcommunity.acme.test/questions/7"), sc).basis, "user_content_host_on_official_domain");
+  assert.equal(classifySource(u("https://community.acme.test/announcements/oauth-changes"), sc).class, "official");
+  assert.equal(classifySource(u("https://community.acme.test/docs/app-review"), sc).class, "official");
+  assert.equal(classifySource(u("https://developers.acme.test/docs/oauth"), sc).class, "official");
+  assert.equal(classifySource(u("https://answers.test/help"), scope({ officialApexes: ["answers.test"] })).class, "official", "an application whose own domain is named like a forum is not a forum subdomain");
+});

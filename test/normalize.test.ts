@@ -6,6 +6,7 @@ import { FakeLlm, reply } from "./helpers/llm.ts";
 import { asCited } from "./helpers/model.ts";
 import { SRC, T, makePacket, mkSource, unresolvedField } from "./helpers/packet.ts";
 import type { ResearchPacket } from "../src/lib/research/types.ts";
+import { ACCESS_ROLES, GATE_ROLES } from "../src/lib/evidence/ledger.ts";
 
 function withFindings(): ResearchPacket {
   const p = makePacket();
@@ -229,4 +230,29 @@ test("'up to N' arrives as a range starting at 0 (the reply schema needs a numbe
   assert.deepEqual((r.candidates[0] as Record<string, any>).gate.range, { max: 6, unit: "weeks" });
   const v = validateCandidates(r.candidates, ctxOf(p));
   assert.equal(v.claims.length, 1, JSON.stringify(v.rejected));
+});
+
+// ---- 2026-12-10, from the live Miro benchmark ----
+test("a claim with empty text is set aside on its own, with its pages; the rest of the reply is kept and nothing empty reaches the support check", async () => {
+  const p = withFindings();
+  const r = await normalizePacket(p, ctxOf(p), call([out({ key: "empty", text: "   " }), out({ key: "kept" })]), { timeoutMs: 1000 });
+  assert.deepEqual(r.candidates.map((c) => (c as { key: string }).key), ["kept"]);
+  const e = r.modelRejections.find((x) => x.key === "empty")!;
+  assert.deepEqual([e.layer, e.reasons, e.critical, e.gate?.kind, e.sourceIds], [1, ["empty_text"], true, "mandatory_approval", [SRC.official]]);
+  assert.ok((e.quotes ?? []).length > 0, "its exact evidence stays with it");
+});
+
+test("normalization rules: self-service credentials without widening the route on silence; administrator approval apart from installation; ordinary terms are prerequisites", () => {
+  const p = withFindings();
+  const sys = buildNormalizationInput(p, ctxOf(p)).system;
+  assert.match(sys, /component registration_path, gate kind route_available/);
+  assert.match(sys, /never choose any because the passages are silent/);
+  assert.match(sys, /Credentials that need an application, partner approval, a sales contact or a waitlist are restricted_access or mandatory_approval, never route_available/);
+  assert.match(sys, /formally approve the app before their users can connect is mandatory_approval with approver customer_admin/);
+  assert.match(sys, /install or enable the app \(an action, not a review\) is a prerequisite with approver customer_admin/);
+  assert.match(sys, /minimum age[^"]*are prerequisites, never restricted_access/);
+  assert.match(sys, /`text` non-empty/);
+  assert.ok(sys.includes(GATE_ROLES.restricted_access) && /minimum age/.test(GATE_ROLES.restricted_access), "the support check reads the same narrower definition");
+  assert.ok(sys.includes(ACCESS_ROLES.test_access) && /team or workspace/.test(ACCESS_ROLES.test_access));
+  assert.match(ACCESS_ROLES.test_access, /before a provider review unless the evidence says so/);
 });

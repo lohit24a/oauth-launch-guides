@@ -198,3 +198,85 @@ test("the conditional line is live-only: a reviewed (curated) guide's sentences 
     assert.match(r.guide.verdict.sentence, /Whether review or other limits apply to public launch is not yet confirmed\./);
   }
 });
+
+// ---- 2026-12-10, from the live Miro benchmark: classification and honest presentation (verdict rules unchanged) ----
+const registration = () => gateClaim("route_available", "any", { mechanism: "oauth_app" }, { field: "registration", component: "registration_path", text: "Create an app in the developer console to get its client ID and secret.", evidence: at("Create your app in the developer console; it shows the client ID and client secret.") });
+const team = () => gateClaim("prerequisite", "any", { requirement: "developer_team" }, { field: "registration", text: "You need a developer team before creating an app.", evidence: at("Before you begin, create a developer team.") });
+
+test("self-service app creation is the credential route; a team to hold stays a separate prerequisite; registering alone establishes no access", () => {
+  const g = live([registration(), team(), openUse(), testAccess()]);
+  assert.deepEqual(v(g), ["conditional", "conditional"]);
+  assert.match(g.routes[0]!.nextAction.text, /^Register your app: Create an app in the developer console/);
+  assert.match(g.routes[0]!.nextAction.text, /Meet the documented requirement: You need a developer team before creating an app\./);
+  const open = live([registration(), team()]);
+  assert.deepEqual(v(open), ["unknown", "unknown"]);
+  for (const r of open.routes.slice(0, 2)) { assert.match(r.nextAction.text, /Register your app/); assert.doesNotMatch(r.nextAction.text, /No way to create OAuth credentials/); }
+});
+
+test("credentials behind a partner program are restricted access, never self-service", () => {
+  const partner = gateClaim("restricted_access", "any", { requirement: "partner_program" }, { field: "registration", text: "API credentials are only available to partner program members.", evidence: at("To get API credentials, apply through our partner program.") });
+  const g = live([registration(), partner, openUse(), testAccess()]);
+  assert.deepEqual(v(g), ["restricted_access", "restricted_access"]);
+  assert.match(g.verdict.biggestBlocker!.text, /partner program/);
+});
+
+test("an optional marketplace listing is not a requirement for direct distribution", () => {
+  const listing = gateClaim("mandatory_approval", "own_production", { requirement: "marketplace_listing", optional: true, approver: "provider", trigger: "you list the app in the marketplace" }, { field: "production", text: "Apps listed in the marketplace are reviewed before they appear.", evidence: at("Apps listed in the marketplace are reviewed before they appear.") });
+  const g = live([...base(), listing]);
+  assert.equal(v(g)[1], "self_service");
+  assert.ok(g.routes[1]!.optionalGates.some((o) => /marketplace/.test(o.text)));
+  assert.ok(g.steps.some((s) => s.text.startsWith("Optional path, not required for launch")));
+});
+
+test("a customer administrator's approval keeps its condition and owner; an administrator install is a prerequisite, not an approval", () => {
+  const adminApproval = gateClaim("mandatory_approval", "own_production", { requirement: "admin_approval", approver: "customer_admin", trigger: "the customer's workspace restricts app installs" }, { field: "production", text: "A workspace admin must approve the app before members can use it.", evidence: at("If your workspace restricts app installs, an admin must approve the app before members can use it.") });
+  const g = live([...base(), adminApproval]);
+  assert.equal(v(g)[1], "unknown", "whether the condition applies is the customer's case");
+  assert.equal(g.routes[1]!.approvals.length, 0, "never an approval required of every customer");
+  assert.match(g.verdict.biggestBlocker!.text, /^If the customer's workspace restricts app installs: A workspace admin must approve the app/);
+  assert.equal(g.routes[1]!.conditional[0]?.approver, "customer_admin");
+  const install = gateClaim("prerequisite", "own_production", { requirement: "admin_install", approver: "customer_admin" }, { field: "production", text: "A workspace admin installs the app for the team.", evidence: at("A workspace admin installs the app for the whole team.") });
+  const h = live([...base(), install]);
+  assert.equal(v(h)[1], "conditional");
+  assert.equal(h.routes[1]!.approvals.length, 0);
+});
+
+test("a rejected legal-age clause still blocks, but never heads the page as restricted or partner access (Miro, 2026-12-09)", () => {
+  const legalAge = rejected({ field: "production", topic: "gate", text: "", gate: { kind: "restricted_access", route: "any", requirement: "legal_age_or_developer_entity" }, component: "eligibility_gates", componentStatus: "satisfied", sourceIds: [SRC.other], quotes: ["You must be of legal age to form a binding contract."] });
+  const refs = [pageRef(SRC.official, "https://acme.test/docs/oauth"), pageRef(SRC.other, "https://acme.test/legal/developer-terms")];
+  const missing = live([credential()], [legalAge], { sourceRefs: refs });
+  assert.deepEqual(v(missing), ["unknown", "unknown"]);
+  assert.match(missing.verdict.biggestBlocker!.text, /^Not established \(own app for production\): no official statement about who may use your app publicly/, "the missing evidence leads");
+  const covered = live(base(), [legalAge], { sourceRefs: refs });
+  assert.deepEqual(v(covered), ["unknown", "unknown"], "the rejection never stops blocking");
+  assert.equal(covered.verdict.biggestBlocker!.text, "Open question (own app for testing): an applicable requirement could not be established.");
+  for (const g of [missing, covered]) {
+    assert.doesNotMatch(`${g.verdict.biggestBlocker!.text} ${g.verdict.nextAction.text}`, /restricted or partner access|Not verified|legal age/);
+    assert.match(g.routes[1]!.nextAction.text, /An applicable requirement could not be confirmed from the available evidence\. Check https:\/\/acme\.test\/legal\/developer-terms or ask Acme Inc\./);
+  }
+});
+
+test("a validated mandatory approval still leads as an established blocker beside an unverified item", () => {
+  const approval = gateClaim("mandatory_approval", "own_production", { approver: "provider" }, { text: "Production apps need the provider's review.", evidence: at("Production apps require a review by the provider.") });
+  const g = live([...base(), approval], [rejected({ gate: { kind: "prerequisite", route: "own_production", requirement: "video" }, text: "" })]);
+  assert.equal(v(g)[1], "approval_required");
+  assert.match(g.verdict.biggestBlocker!.text, /provider's review/);
+  assert.match(g.verdict.sentence, /Public launch requires approval\./);
+});
+
+test("credentials established for testing only: the launch route says so instead of 'no way to create credentials'", () => {
+  const testOnly = gateClaim("route_available", "own_test", { mechanism: "oauth_app" }, { field: "registration", component: "registration_path", text: "Create an app and install it in your own team to test it.", evidence: at("Create an app and install it to your team to test the authorization flow.") });
+  const g = live([testOnly, testAccess()]);
+  assert.deepEqual(v(g), ["self_service", "unknown"]);
+  assert.match(g.routes[1]!.nextAction.text, /^Register your app: Create an app and install it in your own team to test it\. This is established for testing; whether the same app may be used for public launch is not established\./);
+  assert.doesNotMatch(g.routes[1]!.nextAction.text, /No way to create OAuth credentials/);
+});
+
+test("a checked registration statement without a credential route is shown as documented registration, with credentials unconfirmed", () => {
+  const regPrereq = gateClaim("prerequisite", "any", { requirement: "developer_team_and_app" }, { field: "registration", component: "registration_path", text: "Before you begin, create a developer team and an app.", evidence: at("Before you begin, ensure you have created a Developer team and created your app.") });
+  const g = live([regPrereq]);
+  assert.deepEqual(v(g), ["unknown", "unknown"]);
+  const next = g.routes[0]!.nextAction.text;
+  assert.match(next, /^Registering an app is documented: Before you begin, create a developer team and an app\. Whether it gives you OAuth credentials for this route is not established\./);
+  assert.doesNotMatch(next, /No way to create OAuth credentials|Meet the documented requirement: Before you begin/, "and it is not repeated as a requirement");
+});

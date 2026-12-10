@@ -5,7 +5,8 @@ import type { AddressInfo } from "node:net";
 import { DISCOVERY_RULES, type LaneRules } from "../src/lib/net/policy.ts";
 import type { TransportDeps } from "../src/lib/net/transport.ts";
 import { LimitError } from "../src/lib/net/governor.ts";
-import { SourceStore, extractLinks } from "../src/lib/sources/store.ts";
+import { SourceStore, extractLinks, htmlToText, markdownHtmlTables } from "../src/lib/sources/store.ts";
+import { segment } from "../src/lib/evidence/passages.ts";
 
 const rules: LaneRules = { ...DISCOVERY_RULES, schemes: ["http:"], ports: "any" };
 const deps: TransportDeps = { resolve: async () => ["127.0.0.1"], addressAllowed: (ip) => ip === "127.0.0.1" };
@@ -137,4 +138,46 @@ test("a cut JSON OpenAPI source keeps its securitySchemes object verbatim", asyn
     assert.ok(rec.textBytes <= 4_000);
     assert.ok(rec.text.includes(scheme));
   } finally { await f.close(); }
+});
+
+// ---- 2026-12-10, from the live Miro benchmark: permission tables keep their columns ----
+test("an HTML permission table keeps its columns as pipe rows; content removed before (scripts, comments) is never retained", () => {
+  const text = htmlToText(`<h2>Scopes</h2><table><thead><tr><th>Scope</th><th>Description</th></tr></thead><tbody>
+    <tr><td><code>boards:read</code></td><td><p>Read boards</p><p>and their items</p></td></tr>
+    <tr><td><code>boards:write</code></td><td>Modify boards<br>and items<script>alert("x")</script><!-- note --></td></tr>
+  </tbody></table><p>After the table.</p>`);
+  assert.match(text, /^\| Scope \| Description \|$/m);
+  assert.match(text, /^\| --- \| --- \|$/m);
+  assert.match(text, /^\| boards:read \| Read boards and their items \|$/m);
+  assert.match(text, /^\| boards:write \| Modify boards and items \|$/m);
+  assert.doesNotMatch(text, /alert|note/);
+  const rows = segment(text).filter((s) => s.kind === "row");
+  assert.equal(rows[0]!.header, true);
+  assert.equal(rows[1]!.tableHeader, "| Scope | Description |");
+  assert.doesNotMatch(htmlToText(`<table><tr><th colspan="2">Limits</th></tr><tr><td>Tier 1</td><td>100 per minute</td></tr></table>`), /\|/, "a table with merged cells keeps the existing extraction");
+});
+
+test("an HTML table inside Markdown becomes pipe rows, never inside a code sample; the rest of the Markdown is unchanged", () => {
+  const md = ["# Scopes", "", "<table><tr><th>Scope</th><th>Description</th></tr><tr><td>boards:read</td><td>Read boards <!-- hidden --></td></tr></table>", "", "```html", "<table><tr><th>A</th><th>B</th></tr></table>", "```", "Plain *markdown* stays."].join("\n");
+  const out = markdownHtmlTables(md);
+  assert.match(out, /^\| boards:read \| Read boards \|$/m);
+  assert.match(out, /```html\n<table><tr><th>A<\/th><th>B<\/th><\/tr><\/table>\n```/, "a code sample is left as written");
+  assert.match(out, /^# Scopes$/m);
+  assert.match(out, /Plain \*markdown\* stays\./);
+  assert.doesNotMatch(out, /hidden/);
+  assert.equal(markdownHtmlTables("# No tables here\nText."), "# No tables here\nText.");
+});
+
+test("requests ask for English, and a Markdown page's embedded table is retained as pipe rows", async () => {
+  const calls: Array<Record<string, string> | undefined> = [];
+  const store = new SourceStore({
+    fetcher: async (url, o) => {
+      calls.push(o.headers);
+      return { status: 200, headers: { "content-type": "text/markdown" }, body: Buffer.from("# Scopes\n<table><tr><th>Scope</th><th>Description</th></tr><tr><td>boards:read</td><td>Read boards</td></tr></table>"), truncated: false, finalUrl: url, redirectChain: [], elapsedMs: 3, remoteAddress: "93.184.216.34" };
+    },
+  });
+  const rec = await store.fetch("https://docs.example.com/scopes.md");
+  assert.equal(calls[0]?.["accept-language"], "en");
+  assert.match(calls[0]?.["accept"] ?? "", /text\/markdown/);
+  assert.match(rec.text, /^\| boards:read \| Read boards \|$/m);
 });

@@ -2,7 +2,7 @@
 // because look-alike words and translated copies of one page took the crawl slots.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankLinks, isShell } from "../src/lib/research/discovery.ts";
+import { rankLinks, isShell, freshPages, linkTopic, pageKey, variantKey } from "../src/lib/research/discovery.ts";
 import type { SourceRecord } from "../src/lib/sources/store.ts";
 import { documentedCandidates, advertisedCandidates } from "../src/lib/probes/derive.ts";
 import { summarizeMetadata } from "../src/lib/probes/observe.ts";
@@ -170,4 +170,70 @@ test("link ranking: a three-letter locale copy is one page with its untranslated
   assert.deepEqual(rankLinks([`${www}/fil/docs/oauth`], [`${www}/docs/oauth`], 6), [], "the original was already read");
   assert.deepEqual(rankLinks([`${www}/api/oauth`, `${www}/oauth`], [], 6).sort(), [`${www}/api/oauth`, `${www}/oauth`].sort());
   assert.deepEqual(rankLinks([`${www}/fil/docs/oauth`], [], 6), [`${www}/fil/docs/oauth`], "without an original it cannot be called a copy");
+});
+
+// ---- 2026-12-10, from the live Miro benchmark: one key per page, likely twins, ranking by topic, shared claims ----
+const ex = "https://developers.acme.test";
+
+test("discovery keys: re-spellings of one page share a key; queries, versions, case, languages and early-access paths stay distinct", () => {
+  const k = (s: string) => pageKey(new URL(s));
+  assert.equal(k(`${ex}/docs/scopes`), k(`${ex}/docs/scopes/`));
+  assert.equal(k(`${ex}/docs/scopes`), k(`${ex}/docs/scopes#list`));
+  assert.equal(k(`${ex}/docs/scopes`), k(`${ex}/docs/scopes?utm_source=news&gclid=x`));
+  assert.notEqual(k(`${ex}/docs/scopes`), k(`${ex}/docs/scopes.md`), "a Markdown copy is its own request");
+  assert.equal(variantKey(new URL(`${ex}/docs/scopes`)), variantKey(new URL(`${ex}/docs/scopes.md`)), "but a likely twin");
+  assert.notEqual(variantKey(new URL(`${ex}/docs/scopes.md`)), variantKey(new URL("https://other.acme.test/docs/scopes")), "twins only on the same host");
+  assert.notEqual(k(`${ex}/guide?topic=a`), k(`${ex}/guide?topic=b`));
+  assert.notEqual(k(`${ex}/v1/scopes`), k(`${ex}/v2/scopes`));
+  assert.notEqual(k(`${ex}/docs/Scopes`), k(`${ex}/docs/scopes`), "path case is kept");
+  assert.notEqual(k(`${ex}/docs/scopes?lang=fr`), k(`${ex}/docs/scopes`), "a language parameter is kept");
+  assert.notEqual(k(`${ex}/acme-ea/reference/scopes`), k(`${ex}/reference/scopes`), "early-access copies stay apart");
+});
+
+test("likely twins: one copy a round (Markdown first); a failed, shell or cut-off copy leaves the other recoverable; bounded recovery after a read", () => {
+  const page = `${ex}/docs/deploy-an-app`, copy = `${ex}/docs/deploy-an-app.md`;
+  assert.deepEqual(rankLinks([page, copy], [], 6), [copy], "the Markdown copy goes first, the HTML one waits");
+  assert.deepEqual(rankLinks([page], [copy], 6, { readable: [] }), [page], "the Markdown copy was requested but is not readable: recovery");
+  assert.deepEqual(rankLinks([page], [copy], 6, { readable: [copy] }), [], "the Markdown copy was read: the twin is held back");
+  assert.deepEqual(rankLinks([page], [copy], 6, { readable: [copy], recover: 1 }), [page], "a gap round may take it into a free slot");
+  assert.deepEqual(rankLinks([page], [copy], 6, { pending: [copy], recover: 1 }), [], "a copy in flight on the other path is waited for");
+});
+
+test("search results: ranked by the crawl's topics with unscored results kept as fallback; re-spellings and twins are not requested", () => {
+  const r = freshPages(
+    [`${ex}/blog/news`, `${ex}/docs/enable-api-authentication`, `${ex}/docs/scopes/`, `${ex}/docs/deploy-an-app.md`, `${ex}/docs/deploy-an-app`, `${ex}/guide?topic=a`, `${ex}/guide?topic=b`, `${ex}/docs/oauth?utm_source=x`],
+    [`${ex}/docs/oauth`, `${ex}/docs/scopes`], [`${ex}/docs/scopes`]);
+  assert.deepEqual(r.pages, [`${ex}/docs/deploy-an-app.md`, `${ex}/docs/enable-api-authentication`, `${ex}/blog/news`, `${ex}/guide?topic=a`, `${ex}/guide?topic=b`]);
+  assert.deepEqual(r.skipped.sort(), [`${ex}/docs/deploy-an-app`, `${ex}/docs/oauth?utm_source=x`, `${ex}/docs/scopes/`].sort());
+  assert.deepEqual(freshPages([`${ex}/docs/oauth`], [`${ex}/docs/oauth`], []).pages, [`${ex}/docs/oauth`], "an exact repeat is left to the store, which makes no request");
+  assert.deepEqual(freshPages([`${ex}/docs/x`], [], [], [`${ex}/docs/x.md`]).pages, [], "a twin the crawl is fetching right now is not requested by search");
+});
+
+test("benchmark regression (Miro, 2026-12-09): distribution, scope and listing pages are read before authentication near-duplicates within the same budget", () => {
+  const d = "https://developers.miro.com";
+  const links = [
+    `${d}/docs/enable_api_authentication_from_sdk_authorization`, `${d}/docs/enable-rest-api-authentication-from-miros-web-sdk-authorization-1`,
+    `${d}/docs/enable_api_authentication`, `${d}/docs/enable_api_authentication.md`, `${d}/miro-ea/docs/enable_api_authentication`,
+    `${d}/docs/create-authorization-request-link`, `${d}/docs/deploy-a-miro-app`, `${d}/reference/scopes`, `${d}/miro-ea/reference/scopes`,
+    `${d}/docs/marketplace-listing-guidelines`, `${d}/docs/marketplace-listing-guidelines.md`,
+  ];
+  const picked = rankLinks(links, [], 6);
+  const firstAuth = picked.findIndex((u) => /authenticat|authori[sz]/.test(u));
+  for (const must of [`${d}/docs/deploy-a-miro-app`, `${d}/reference/scopes`, `${d}/docs/marketplace-listing-guidelines.md`]) assert.ok(picked.includes(must) && picked.indexOf(must) < firstAuth, `${must} before authentication pages: ${picked.join(" ")}`);
+  assert.ok(picked.filter((u) => /authenticat|authori[sz]/.test(u)).length <= 3, "one topic cannot take every slot");
+  assert.ok(!picked.includes(`${d}/docs/marketplace-listing-guidelines`), "one copy of a twin pair per round");
+});
+
+test("ranking: generic legal and community terms come after developer documentation, a developer agreement in between; none is excluded", () => {
+  const t = (p: string) => linkTopic(new URL(`https://acme.test${p}`)).score;
+  assert.ok(t("/docs/getting-started-with-oauth") > t("/legal/developer-terms-of-use"));
+  assert.ok(t("/legal/developer-terms-of-use") > t("/legal/terms-of-service"));
+  assert.ok(t("/legal/terms-of-service") > t("/legal/online-community-terms"));
+  assert.ok(t("/legal/online-community-terms") > 0);
+});
+
+test("a gap round's missing fields break ties in favour of their topics", () => {
+  const d = "https://acme.test/docs";
+  assert.deepEqual(rankLinks([`${d}/install-your-app`, `${d}/oauth-scopes`], [], 1), [`${d}/install-your-app`]);
+  assert.deepEqual(rankLinks([`${d}/install-your-app`, `${d}/oauth-scopes`], [], 1, { focus: new Set(["scopes"]) }), [`${d}/oauth-scopes`]);
 });

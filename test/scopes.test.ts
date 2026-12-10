@@ -14,6 +14,7 @@ import { FakeLlm, reply } from "./helpers/llm.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
 import { mkLedger } from "./helpers/ledger.ts";
 import { makePacket, mkSource } from "./helpers/packet.ts";
+import { htmlToText } from "../src/lib/sources/store.ts";
 
 beforeEach(() => resetClaimIds());
 
@@ -139,4 +140,15 @@ test("many choices never make a snapshot too large to save: the question is drop
   if (tight.kind !== "snapshot") return;
   assert.deepEqual(Object.keys(tight.snapshot.variants), [""]);
   assert.deepEqual(variantOf(tight.snapshot, "")!.questions, []);
+});
+
+// ---- 2026-12-10, from the live Miro benchmark: scope tables published as HTML ----
+test("scope tables from HTML pages are read: a Scope column, or a Name column under a plain Scopes title; other tables are not", () => {
+  const page = htmlToText(`<h2>Scopes</h2><table><tr><th>Name</th><th>Description</th></tr><tr><td><code>boards:read</code></td><td>Read boards</td></tr><tr><td>boards:write</td><td>Modify boards</td></tr></table>`
+    + `<h2>Request parameters</h2><table><tr><th>Name</th><th>Description</th></tr><tr><td>client_id</td><td>The client id of your app</td></tr></table>`
+    + `<h3>Permissions</h3><table><tr><th>Scope</th><th>Description</th></tr><tr><td>identity:read</td><td>Read the user's identity</td></tr></table>`);
+  const c = scopeCandidates(packetWith(page));
+  assert.deepEqual(c.map((x) => x.gate!.scopes![0]), ["boards:read", "boards:write", "identity:read"], "the parameter table is not a scope table");
+  assert.equal(c[0]!.evidence[0]!.kind === "source" && c[0]!.evidence[0]!.quote, "| boards:read | Read boards |");
+  assert.deepEqual(validateCandidates(c, contextFromPacket(packetWith(page), [], "2026-12-10")).rejected, [], "the rows pass the code layers like any scope row");
 });

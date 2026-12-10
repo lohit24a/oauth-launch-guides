@@ -3,7 +3,7 @@
 // lists, tables and abbreviations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PassageView, collapse, contextFor, locate, segment, upTo } from "../src/lib/evidence/passages.ts";
+import { PassageView, collapse, contextFor, locate, renderPassages, segment, selectPassages, upTo } from "../src/lib/evidence/passages.ts";
 import { normalizeQuoteText } from "../src/lib/evidence/text.ts";
 
 const QUOTA = [
@@ -156,4 +156,47 @@ test("locate finds a quote across wrapped lines; context gives heading and neigh
   assert.equal(ctx.heading, "Quota extension for new partners");
   assert.match(ctx.after, /^For more information/);
   assert.doesNotMatch(ctx.after, /Implementation requirements/);
+});
+
+// ---- 2026-12-10, from the live Miro benchmark: rules late on a long page reach the assessment ----
+const LONG = [
+  "# Overview",
+  Array.from({ length: 300 }, (_, i) => `Section text number ${i} describes the product in general words for readers.`).join(" "),
+  "",
+  "## Distribution to other organizations",
+  "Apps installed by other organizations must be approved by their administrator.",
+  "This applies unless the app is only used inside your own team.",
+  "",
+  "## Footer",
+  "Thanks for reading.",
+].join("\n");
+
+test("a rule near the end of a long page is shown with its qualifier and section heading, within the serialized budget", () => {
+  const segs = segment(LONG);
+  const picked = selectPassages(segs, LONG, 9000);
+  const shown = picked.map((s) => collapse(LONG.slice(s.start, s.end)));
+  assert.ok(shown.includes("Apps installed by other organizations must be approved by their administrator."));
+  assert.ok(shown.includes("This applies unless the app is only used inside your own team."), "its qualifier");
+  assert.ok(shown.includes("## Distribution to other organizations"), "its section heading");
+  assert.ok(!upTo(segs, 9000).some((s) => LONG.slice(s.start, s.end).startsWith("Apps installed")), "a cut at the head missed it");
+  const view = new PassageView();
+  view.add("src_long", LONG, picked);
+  assert.equal(view.render("src_long"), renderPassages(1, LONG, picked), "the budget is measured on exactly what is shown");
+  assert.ok(view.render("src_long").length <= 9000);
+  assert.match(view.render("src_long"), /^\[…\]$/m, "the omitted middle is marked");
+  // ids on either side of an omission can never be cited together
+  const head = picked.filter((s) => s.index < 5).at(-1)!;
+  const rule = picked.find((s) => LONG.slice(s.start, s.end).startsWith("Apps installed"))!;
+  const r = view.resolve([`P1.${head.index + 1}`, `P1.${rule.index + 1}`]);
+  assert.equal(r.ok, false);
+  assert.equal(r.ok ? "" : r.reason, "gapped_citation");
+});
+
+test("a page is shown whole only when its serialized form fits the limit", () => {
+  const segs = segment(TERMS);
+  assert.deepEqual(selectPassages(segs, TERMS, 10_000), segs);
+  const whole = renderPassages(1, TERMS, segs).length;
+  assert.deepEqual(selectPassages(segs, TERMS, whole), segs);
+  const cut = selectPassages(segs, TERMS, whole - 1);
+  assert.ok(cut.length < segs.length && renderPassages(1, TERMS, cut).length <= whole - 1, "one character over: no longer whole");
 });
