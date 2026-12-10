@@ -217,6 +217,8 @@ export class SourceStore {
   private readonly maxSources: number;
   private readonly maxTotalChars: number;
   private readonly recover?: StoreOptions["recover"];
+  /** One recovery per final page address, finished or still running: other addresses of that page share it. */
+  private readonly recoveries = new Map<string, Promise<RecoverResult>>();
   private totalChars = 0;
 
   constructor(o: StoreOptions = {}) {
@@ -271,15 +273,28 @@ export class SourceStore {
     let renderedTitle: string | undefined;
     const textBytes0 = Buffer.byteLength(text);
     const shell = res.status === 200 && sourceType === "html" && (isShell({ sourceType, textBytes: textBytes0, bodyBytes: res.body.length, textToBodyRatio: res.body.length ? textBytes0 / res.body.length : 0 }) || text.trim() === "");
-    const priorRecovered = shell ? [...this.records.values()].find((e) => normalizeUrl(e.finalUrl) === normalizeUrl(res.finalUrl) && e.provenance.recovery?.method && !e.provenance.recovery.failed) : undefined;
-    if (priorRecovered) {
-      // the same final page was already recovered in this run: reuse that text (it then becomes an alias below)
-      text = priorRecovered.text; sourceType = "markdown"; extraLinks = priorRecovered.links; truncated = false;
-      recovery = { ...priorRecovered.provenance.recovery! };
-    } else if (shell && this.recover && opts.recover !== false) {
+    if (shell && this.recover && opts.recover !== false) {
       const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length };
+      // another address of the same page (a redirect) shares that page's recovery, even while it is still running,
+      // so one document is never rendered twice; it then becomes an alias of the recovered record below
+      const pageKey = normalizeUrl(res.finalUrl);
+      const recover = this.recover;
+      const attempt = () => (async (): Promise<RecoverResult> => { try { return await recover(draft); } catch { return { kind: "failed", reason: "recovery_error" }; } })();
       let r: RecoverResult;
-      try { r = await this.recover(draft); } catch { r = { kind: "failed", reason: "recovery_error" }; }
+      for (;;) {
+        const prior = this.recoveries.get(pageKey);
+        // nothing tried this page yet, or the latest try was skipped for its requester's reason and no other address
+        // has retried since: this address tries once. Otherwise it shares the latest try (done or still running).
+        if (prior) {
+          const pr = await prior;
+          if (pr.kind !== "skipped") { r = pr; break; }
+          if (this.recoveries.get(pageKey) !== prior) continue;
+        }
+        const own = attempt();
+        this.recoveries.set(pageKey, own);
+        r = await own;
+        break;
+      }
       const base = { shellBodyBytes: res.body.length, shellTextBytes: textBytes0 };
       if (r.kind === "recovered") {
         text = r.text; sourceType = "markdown"; extraLinks = r.links; renderedTitle = r.title;

@@ -145,19 +145,101 @@ test("only an https official page discovered by research is ever sent to the rea
   assert.deepEqual(await recover(draft({ classification: { class: "unverified", basis: "host_not_verified" } })), { kind: "skipped", reason: "not_official" });
 });
 
-test("at most the allowed number of rendered reads run at once, even when a new read arrives as one finishes", async () => {
-  const { Limiter } = await import("../src/lib/sources/reader.ts");
-  const lim = new Limiter(2);
-  let active = 0, peak = 0;
-  const gates: Array<() => void> = [];
-  const task = () => lim.run(async () => { active++; peak = Math.max(peak, active); await new Promise<void>((r) => gates.push(r)); active--; });
-  const all = [task(), task(), task()];
-  await new Promise((r) => setTimeout(r, 5));
-  gates.shift()!(); // the first finishes; a new caller arrives in the same turn
-  all.push(task());
-  for (let i = 0; i < 20 && gates.length + 0 < 10; i++) { await new Promise((r) => setTimeout(r, 2)); while (gates.length) gates.shift()!(); }
-  await Promise.all(all);
-  assert.equal(peak, 2);
+// ---- concurrent recovery under synchronized, gated reader requests (deterministic; no network, no timers) ----
+const READER = "https://reader.test";
+const shellUrl = (i: number) => `https://docs.acme.test/guide-${i}`;
+/** A run state whose reader requests each wait on a gate the test opens, so every interleaving is chosen by the test. */
+async function gatedRun(maxReads = 4) {
+  const { SourceStore } = await import("../src/lib/sources/store.ts");
+  const { makeRecovery } = await import("../src/lib/research/discovery.ts");
+  const { DISCOVERY_RULES } = await import("../src/lib/net/policy.ts");
+  const gates: Array<{ url: string; open: () => void }> = [];
+  const t = { active: 0, peak: 0, reads: [] as string[], pageFetches: [] as string[] };
+  const gov = {
+    rules: DISCOVERY_RULES, remainingToHardMs: () => 60_000, elapsedMs: () => 0,
+    fetch: async (url: string) => {
+      const page = url.slice(READER.length + 1);
+      t.reads.push(page); t.active++; t.peak = Math.max(t.peak, t.active);
+      await new Promise<void>((open) => gates.push({ url: page, open }));
+      t.active--;
+      return { status: 200, headers: { "content-type": "text/plain" }, body: Buffer.from(rendered(page)), truncated: false, finalUrl: url, redirectChain: [], elapsedMs: 1, remoteAddress: "203.0.113.9" };
+    },
+  };
+  const state = { gov, reader: { enabled: true, baseUrl: READER, maxReads, maxConcurrent: 2 } } as never as Parameters<typeof makeRecovery>[0];
+  const recover = makeRecovery(state);
+  const store = new SourceStore({
+    classify: () => ({ class: "official", basis: "verified_apex" }) as never,
+    // /old/* addresses redirect to the matching /guide-* page; every page is an empty JavaScript shell
+    fetcher: async (url) => { t.pageFetches.push(url); const final = url.replace("/old/", "/"); return { status: 200, headers: { "content-type": "text/html" }, body: Buffer.from(SHELL), truncated: false, finalUrl: final, redirectChain: final === url ? [] : [url], elapsedMs: 1, remoteAddress: "203.0.113.9" }; },
+    recover,
+  });
+  (state as { store: unknown }).store = store;
+  const settle = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
+  return { store, gates, t, settle };
+}
+
+test("synchronized reader requests: a recovery arriving at ANY microtask offset as a slot frees never makes a third read active", async () => {
+  // the hypothesised race: a slot freed by a finishing read is taken by a newcomer before the queued waiter resumes.
+  // Sweep the newcomer's arrival from the same synchronous turn as the release through 60 microtasks after it.
+  for (let offset = 0; offset <= 60; offset++) {
+    const { store, gates, t, settle } = await gatedRun();
+    const first = [0, 1, 2].map((i) => store.fetch(shellUrl(i), { requestedBy: "crawl" }));
+    await settle();
+    assert.equal(t.active, 2, "two reads active, the third waits for a slot");
+    gates.shift()!.open(); // one read finishes...
+    for (let k = 0; k < offset; k++) await Promise.resolve();
+    const late = store.fetch(shellUrl(3), { requestedBy: "crawl" }); // ...and a newcomer arrives offset ticks later
+    await settle();
+    assert.ok(t.peak <= 2, `offset ${offset}: ${t.peak} reads active at once`);
+    while (gates.length) { gates.shift()!.open(); await settle(); }
+    await Promise.all([...first, late]);
+    assert.equal(t.peak, 2, `offset ${offset}`);
+    assert.equal(t.active, 0);
+  }
+});
+
+test("synchronized reader requests: concurrent recovery stays within 4 reads per run and never renders one document twice", async () => {
+  const { store, gates, t, settle } = await gatedRun();
+  // 8 distinct shells, each requested twice at once, plus redirecting addresses of two of them, all in one turn
+  const urls = Array.from({ length: 8 }, (_, i) => shellUrl(i));
+  const calls = [...urls, ...urls, "https://docs.acme.test/old/guide-0", "https://docs.acme.test/old/guide-1"].map((u) => store.fetch(u, { requestedBy: "crawl" }));
+  await settle();
+  assert.equal(t.active, 2);
+  // release reads one at a time, each time firing another shell in the same synchronous turn as the release
+  let extra = 8;
+  while (gates.length) {
+    gates.shift()!.open();
+    calls.push(store.fetch(shellUrl(extra++), { requestedBy: "crawl" }));
+    await settle();
+    assert.ok(t.active <= 2 && t.peak <= 2, `${t.active} active, peak ${t.peak}`);
+  }
+  const recs = await Promise.all(calls);
+  assert.equal(t.reads.length, 4, "the per-run cap of rendered reads holds under concurrency");
+  assert.equal(new Set(t.reads).size, 4, `no document rendered twice: ${t.reads.join(", ")}`);
+  const recovered = new Set(recs.filter((r) => r.provenance.recovery?.method === "rendered_reader" && !r.provenance.recovery.failed).map((r) => r.id));
+  assert.equal(recovered.size, 4, "four distinct recovered records");
+  // simultaneous requests of one page share one record; a redirecting address of a recovered page aliases it
+  for (let i = 0; i < 8; i++) assert.equal(recs[i]!.id, recs[i + 8]!.id, `duplicate request of ${urls[i]} shares one record`);
+  const aliasOf = (i: number) => recs[16 + i]!;
+  for (const i of [0, 1]) {
+    if (recovered.has(recs[i]!.id)) assert.equal(aliasOf(i).id, recs[i]!.id, `redirect to recovered guide-${i} is an alias, not a second read`);
+  }
+  const capped = recs.filter((r) => r.provenance.recovery?.skipped === "reader_cap");
+  assert.ok(capped.length > 0 && capped.every((r) => !recovered.has(r.id)), "beyond the cap, shells stay excluded with the reason recorded");
+});
+
+test("synchronized reader requests: a redirecting address that arrives while its page is still being rendered waits for that read", async () => {
+  const { store, gates, t, settle } = await gatedRun();
+  const a = store.fetch(shellUrl(0), { requestedBy: "crawl" });
+  await settle();
+  assert.equal(t.active, 1);
+  const b = store.fetch("https://docs.acme.test/old/guide-0", { requestedBy: "crawl" }); // same page, read in flight
+  await settle();
+  assert.equal(t.reads.length, 1, "no second read of the same document while the first is in flight");
+  while (gates.length) { gates.shift()!.open(); await settle(); }
+  const [ra, rb] = await Promise.all([a, b]);
+  assert.deepEqual(t.reads, [shellUrl(0)]);
+  assert.equal(rb.id, ra.id, "the redirecting address becomes an alias of the one recovered record");
 });
 
 test("a second address that redirects to a page already recovered reuses that recovery: one rendered read, one record", async () => {
@@ -173,4 +255,21 @@ test("a second address that redirects to a page already recovered reuses that re
   assert.equal(recoveries, 1, "the redirecting address is not rendered again");
   assert.equal(b.id, a.id, "it becomes an alias of the recovered record");
   assert.equal(a.truncated, false, "a rendered page is complete; the shell's truncation no longer applies");
+});
+
+test("a page skipped for its first requester's reason can still be recovered once by an eligible address, never twice", async () => {
+  const { SourceStore } = await import("../src/lib/sources/store.ts");
+  const final = "https://docs.acme.test/api/auth";
+  const tries: string[] = [];
+  const store = new SourceStore({
+    fetcher: async (url) => ({ status: 200, headers: { "content-type": "text/html" }, body: Buffer.from(SHELL), truncated: false, finalUrl: final, redirectChain: url === final ? [] : [url], elapsedMs: 1, remoteAddress: "203.0.113.9" }),
+    recover: async (d) => { tries.push(d.requestedBy); return d.requestedBy === "identity" ? { kind: "skipped", reason: "requested_by_identity" } : { kind: "recovered", text: `${DOC} Rendered.`, method: "rendered_reader", via: "reader.test", links: [] }; },
+  });
+  const id = await store.fetch(final, { requestedBy: "identity" });
+  assert.equal(id.provenance.recovery?.skipped, "requested_by_identity");
+  // two eligible addresses of the same page arrive together: exactly one of them tries
+  const [a, b] = await Promise.all([store.fetch("https://docs.acme.test/old/auth", { requestedBy: "crawl" }), store.fetch("https://docs.acme.test/v1/auth", { requestedBy: "crawl" })]);
+  assert.deepEqual(tries, ["identity", "crawl"]);
+  assert.equal(a.provenance.recovery?.method, "rendered_reader");
+  assert.equal(b.id, a.id, "the second address aliases the one recovered record");
 });
