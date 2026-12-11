@@ -176,3 +176,21 @@ test("a full run stores each rejected citation with its real reason and round, a
     assert.ok(packet.events.every((e) => e.kind !== "citation_issue"));
   } finally { await site.close(); }
 });
+
+test("a caller's longer deadline replaces the default call timeout, and a retry gets only what is left of it", async () => {
+  const seen: number[] = [];
+  const l = defaultLimits();
+  l.deadlineHardMs = 120_000;
+  l.claude.callTimeoutMs = 45_000;
+  const gov = new RunGovernor(l);
+  const llm = new ResponsesLlm("test-key", guardFor(), gov, { send: async (_body, ctl) => {
+    seen.push(ctl.timeoutMs);
+    if (seen.length === 1) { await new Promise((r) => setTimeout(r, 80)); throw Object.assign(new Error("rate limited"), { status: 429 }); }
+    return { status: "completed", output: [message("ok")], usage: usage(10, 10) };
+  } });
+  const r = await llm.call({ purpose: "normalization", system: "s", user: "u", maxTokens: 100, timeoutMs: 56_000 });
+  assert.equal(r.ok, true);
+  assert.equal(seen[0], 56_000);
+  assert.ok(seen[1]! <= 55_930 && seen[1]! > 50_000, String(seen[1]));
+  gov.dispose();
+});

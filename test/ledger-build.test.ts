@@ -223,3 +223,31 @@ test("the ledger keeps each stage's reply diagnostics (normalization and the AI 
   const plain = await buildLedger(packetWithFindings(), { llm: ledgerModel(), evaluationDate: D });
   assert.equal(plain.pipeline.normalization.reply, undefined, "nothing is invented when the reply reports nothing");
 });
+
+// ---- 2026-12-11: a live run lost every production finding when normalization hit a fixed 45 s with time to spare ----
+const clockOf = (left: number) => ({ elapsedMs: () => 0, remainingToTargetMs: () => 30_000, remainingToHardMs: () => left });
+
+test("with a run clock, normalization gets all but the support check's 20 s, and the check gets all that is left", async () => {
+  const llm = ledgerModel();
+  await buildLedger(packetWithFindings(), { llm, evaluationDate: D, clock: clockOf(76_000) });
+  assert.deepEqual(llm.calls.map((c) => [c.purpose, c.timeoutMs]), [["normalization", 56_000], ["semantic_check", 76_000]]);
+});
+
+test("when only the support check's time is left, normalization is not started and takes none of it", async () => {
+  const llm = ledgerModel();
+  const l = await buildLedger(packetWithFindings(), { llm, evaluationDate: D, clock: clockOf(20_500) });
+  assert.ok(!llm.calls.some((c) => c.purpose === "normalization"));
+  for (const c of llm.calls) assert.equal(c.timeoutMs, 20_500);
+  assert.equal(l.pipeline.normalization.status, "fallback");
+  assert.equal(l.pipeline.normalization.reason, "no_time_for_normalization");
+  assert.ok(l.claims.some((c) => c.field === "production" && c.gap?.startsWith("assessment_unavailable:normalization_failed")));
+});
+
+test("a normalization call that fails is reported as a failure, never as the claim limit, with what each call took", async () => {
+  let summary = "";
+  const l = await buildLedger(packetWithFindings(), { llm: ledgerModel({ normalize: "fail" }), evaluationDate: D, onNormalization: (s) => { summary = s; } });
+  const gaps = l.claims.flatMap((c) => (c.field === "production" && c.gap ? [c.gap] : []));
+  assert.ok(gaps.some((g) => g.startsWith("assessment_unavailable:normalization_failed")), gaps.join(" | "));
+  assert.ok(!l.claims.some((c) => c.gap?.includes("claim_limit")));
+  assert.match(summary, /^1:fallback:\d+ms of 45000ms:model_boom$/);
+});

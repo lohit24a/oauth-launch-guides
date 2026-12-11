@@ -116,10 +116,13 @@ export class ResponsesLlm implements LlmPort {
     const promptTokens = Math.ceil(JSON.stringify(body).length / CHARS_PER_TOKEN);
     const req: ReservationRequest = { model: MODEL, promptTokens, maxTokens: body["max_output_tokens"] as number, searchUses: search?.uses ?? 0, fetchUses: 0, maxContentTokens: SEARCH_CONTENT_TOKENS };
 
+    const began = performance.now();
+    const allowance = c.timeoutMs ?? L.callTimeoutMs;
     for (let attempt = 0; ; attempt++) {
       const remaining = this.gov.remainingToHardMs();
       if (remaining <= 0 || this.gov.abortReason()) return fail({ refused: this.gov.abortReason() ?? "deadline" });
-      const timeoutMs = Math.min(c.timeoutMs ?? L.callTimeoutMs, remaining);
+      // a retry gets what is left of the caller's allowance, so it never takes time reserved for what follows
+      const timeoutMs = Math.min(attempt === 0 ? allowance : Math.max(1, Math.round(allowance - (performance.now() - began))), remaining);
       const signal = AbortSignal.any([this.gov.signal, AbortSignal.timeout(timeoutMs)]);
       // every attempt (retries included) reserves against the same run-level guard before it is sent
       const r = this.guard.reserve(req);

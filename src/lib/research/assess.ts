@@ -480,6 +480,10 @@ export async function assessFields(input: AssessInput, llm: LlmPort): Promise<{ 
     if (!c.ok) {
       lost(field, `req${i + 1}`, c, q.passages);
       addOpen(field, { id: `req${i + 1}`, routes: routesFor(stage, q.text), kind: q.kind ?? "prerequisite", statement: q.text.slice(0, 300), ...(c.sourceId ? { sourceId: c.sourceId } : {}) });
+      // one exact, consecutive part of what it did cite may still establish it: it goes on to the later checks under
+      // its own id, and the item above stays open unless they confirm the same requirement (requirements only)
+      const part = view.bestRun(q.passages, q.text);
+      if (part) stated.set(field, [...(stated.get(field) ?? []), { id: `req${i + 1}r`, text: q.text, evidence: { kind: "source" as const, sourceId: part.sourceId, quote: part.quote } }]);
       return;
     }
     stated.set(field, [...(stated.get(field) ?? []), { id: `req${i + 1}`, text: q.text, evidence: { kind: "source" as const, sourceId: c.sourceId, quote: c.quote } }]);

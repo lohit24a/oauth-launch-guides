@@ -10,6 +10,7 @@ import type { Guide } from "../src/lib/guide/types.ts";
 import { gateClaim, mkClaim, resetClaimIds } from "./helpers/claims.ts";
 import { alternativeNotes } from "../src/lib/guide/present.ts";
 import { glance } from "../src/lib/guide/view.ts";
+import { quickAnswers } from "../src/lib/guide/answers.ts";
 import { mkLedger } from "./helpers/ledger.ts";
 import { SRC } from "./helpers/packet.ts";
 
@@ -372,4 +373,58 @@ test("a third party's listing is never offered as the place to register; the dev
   assert.ok(!/lei-register|vendor/.test(none.verdict.nextAction.text), none.verdict.nextAction.text);
   const docs = live([unassessed], [], { sourceRefs: refs([...listings, "https://developers.acme.test/docs/register-your-application", "https://acme.test/developer"]) });
   assert.match(docs.verdict.nextAction.text, /Check https:\/\/developers\.acme\.test\/docs\/register-your-application /, docs.verdict.nextAction.text);
+});
+
+// ---- 2026-12-11 (owner decision): a documented "only if" prerequisite is a condition of an established route, not a
+// missing fact. A live Procore guide showed "testing is not established" beside a validated sandbox statement.
+const onlyIf = (over: Record<string, unknown> = {}, kind: "prerequisite" | "mandatory_approval" | "paid_tier" = "prerequisite", trigger = "you test in a customer's sandbox") => gateClaim(kind, "own_test", { requirement: trigger, trigger, ...over }, { field: "testing", text: `A key is needed when ${trigger}.`, evidence: at(`A key is needed when ${trigger}.`) });
+const testing = () => [credential(), testAccess()];
+
+test("established testing access with a prerequisite for particular cases is Conditional, and says the case everywhere", () => {
+  const g = live([...testing(), onlyIf({ approver: "customer_admin" })]);
+  const t = g.routes[0]!;
+  assert.equal(t.verdict, "conditional");
+  assert.deepEqual(t.conditional.map((c) => c.trigger), ["you test in a customer's sandbox"]);
+  assert.match(g.verdict.sentence, /Testing is possible\. If you test in a customer's sandbox: A key is needed/);
+  assert.match(t.nextAction.text, /If you test in a customer's sandbox: A key is needed/);
+  assert.match(quickAnswers(g).find((a) => a.question === "Can I test now?")!.answer, /^Yes, with conditions:.*customer's sandbox/);
+});
+
+test("what is not a documented condition still keeps the route Unknown", () => {
+  const is = (claims: Claim[]) => v(live(claims))[0];
+  assert.equal(is([...testing(), onlyIf({ approver: "provider" })]), "unknown", "it needs the provider's approval");
+  assert.equal(is([...testing(), onlyIf({ approver: "end_user" })]), "unknown");
+  assert.equal(is([...testing(), onlyIf({}, "mandatory_approval")]), "unknown", "an approval is never turned into a condition");
+  assert.equal(is([...testing(), onlyIf({}, "paid_tier")]), "unknown");
+  const unproven = { ...onlyIf(), validation: { layers: { schema: "pass", source: "pass", quote_numeric: "pass", observation: "n/a", semantic: "not_run" }, outcome: "unvalidated", reasons: ["semantic_not_covered"] } } as Claim;
+  assert.equal(is([...testing(), unproven]), "unknown", "an unverified prerequisite is not a documented one");
+  assert.equal(is([credential(), onlyIf()]), "unknown", "no statement that testing is open");
+  const open = mkClaim({ field: "testing", topic: "unknown_gap", label: "Unknown", gap: "open_requirement:own_test — x", evidence: [], critical: false, text: "A prerequisite for testing is mentioned but could not be verified." });
+  assert.equal(is([...testing(), onlyIf(), open]), "unknown");
+});
+
+test("a newly Conditional testing route never hides the unverified launch requirement from the headline", () => {
+  const openLaunch = mkClaim({ field: "production", topic: "unknown_gap", label: "Unknown", gap: "open_requirement:own_production — x", evidence: [], critical: false, text: "An approval requirement for launch is mentioned but could not be verified." });
+  const g = live([...testing(), openUse(), onlyIf(), openLaunch]);
+  assert.deepEqual(v(g), ["conditional", "unknown"]);
+  assert.match(g.verdict.biggestBlocker!.text, /^Open question .*approval requirement for launch/);
+});
+
+test("with more than two conditions the headline says the others are listed below", () => {
+  const g = live([...testing(), onlyIf({}, "prerequisite", "you use webhooks"), onlyIf({}, "prerequisite", "you use two regions"), onlyIf({}, "prerequisite", "you test with real data")]);
+  assert.equal(v(g)[0], "conditional");
+  assert.match(g.verdict.sentence, /Further conditions are listed below\./);
+});
+
+test("a reviewed guide's trigger rules are unchanged", () => {
+  const r = buildGuide(mkLedger([...testing(), onlyIf({ approver: "provider" })]), {}, D, { mode: "curated", reviewed: true });
+  assert.equal(r.kind === "guide" && r.guide.routes[0]!.verdict, "conditional", "reviewed guides already read a trigger as an open condition");
+});
+
+test("an approval among several conditions is named in the headline, ahead of ordinary prerequisites", () => {
+  const approval = gateClaim("mandatory_approval", "own_test", { requirement: "upload review", capabilityId: "upload", approver: "provider", trigger: "your app uploads files" }, { field: "testing", text: "Upload access is reviewed by the provider.", evidence: at("Upload access is reviewed by the provider.") });
+  const g = live([...testing(), onlyIf({}, "prerequisite", "you use webhooks"), onlyIf({}, "prerequisite", "you use two regions"), approval]);
+  assert.equal(v(g)[0], "conditional");
+  assert.match(g.routes[0]!.conditional[0]!.text, /reviewed by the provider/);
+  assert.match(g.verdict.sentence, /Upload access is reviewed by the provider\./);
 });

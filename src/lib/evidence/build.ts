@@ -11,8 +11,8 @@ import { FIELD_IDS, FIELD_SPECS, type ResearchPacket } from "../research/types.t
 import { istTimestamp } from "./sanitize.ts";
 import { deriveFields } from "./fields.ts";
 import { loadHumanObservations as _load, humanCandidates, matchesIdentity, refFromHuman, type HumanObservation } from "./humanObs.ts";
-import { LedgerSchema, SEMANTIC_DISCLAIMER, type Candidate, type Claim, type Ledger, type Rejected } from "./ledger.ts";
-import { fallbackCandidates, normalizePacket, observationCandidates, type NormalizationResult } from "./normalize.ts";
+import { isAccessCredit, LedgerSchema, SEMANTIC_DISCLAIMER, type Candidate, type Claim, type Ledger, type Rejected } from "./ledger.ts";
+import { failedNormalization, normalizePacket, observationCandidates, recoveredEvidence, type NormalizationResult } from "./normalize.ts";
 import { classifyPolicy, conflictCandidates } from "./policy.ts";
 import { scopeCandidates } from "./scopes.ts";
 import { applySemantic, resolveConflicts, semanticCheck, type GapCheck, type SemanticReport } from "./semantic.ts";
@@ -38,6 +38,8 @@ export interface LedgerBuildOptions {
   previous?: Ledger;
   /** Told which statements with unmatched citations stayed open, and which validated claim closed the others. */
   onGaps?: (summary: string) => void;
+  /** Told how each normalization call ended: status, time taken, time allowed, reason. */
+  onNormalization?: (summary: string) => void;
   /** The run's spend guard: the support check's call and money are held before normalization starts. */
   spend?: Pick<BudgetGuard, "remainingUsd" | "setHold" | "releaseHold">;
 }
@@ -45,6 +47,8 @@ export interface LedgerBuildOptions {
 /** What one normalization call and the support check can reserve at most (prompt estimate and output ceiling). */
 export const NORMALIZATION_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 12_000, maxTokens: 12_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
 export const SUPPORT_CHECK_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 40_000, maxTokens: 12_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+/** A call with less time than this is not started: it would only be cut off, and still billed. */
+const MIN_CALL_MS = 1_000;
 
 /** Identity components credited by Phase 2A's DETERMINISTIC identity verification (verbatim excerpts, not model output). */
 function identityCandidates(packet: ResearchPacket): Candidate[] {
@@ -94,6 +98,12 @@ function carryJudgements(claims: Claim[], previous: Ledger, packet: ResearchPack
     : c));
 }
 
+/** Statements that open a route or waive a step: never accepted on a quotation recovered from a failed citation. */
+const grantsAccess = (c: Claim) => c.gate?.kind === "route_available" || c.gate?.kind === "no_approval_required" || !!c.gate?.optional || isAccessCredit(c);
+/** An approval, review, restriction or fee always counts, wherever its sentence sits, even when it fails a check. */
+const RESTRICTIVE_KINDS = new Set(["mandatory_approval", "security_assessment", "restricted_access", "route_unavailable", "paid_tier"]);
+const restrictive = (g: { kind: string; approver?: string | undefined } | undefined) => !!g && (RESTRICTIVE_KINDS.has(g.kind) || g.approver === "provider");
+
 const skippedReport = (reason: string): SemanticReport => ({ status: "skipped", reason, checked: [], items: new Map(), pairs: new Map(), usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 });
 
 export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptions): Promise<Ledger> {
@@ -107,8 +117,11 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
   const human = resolved ? (opts.human ?? []).filter((h) => matchesIdentity(h, { ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), officialHosts: id.officialHosts })) : [];
   const humanRefs = human.map(refFromHuman);
   const ctx = contextFromPacket(packet, humanRefs, opts.evaluationDate);
-  /** A stage's own time limit, shortened so the run's deadline (less what must still follow) is never passed. */
-  const within = (limitMs: number, afterMs: number) => (opts.clock ? Math.max(5_000, Math.min(limitMs, opts.clock.remainingToHardMs() - afterMs)) : limitMs);
+  /**
+   * How long a stage may take. With a run clock: everything left before the run's deadline, less what must still follow
+   * (the clock already ends before saving needs its time). Without one: the stage's own default.
+   */
+  const allowed = (defaultMs: number, afterMs: number) => (opts.clock ? Math.max(0, opts.clock.remainingToHardMs() - afterMs) : defaultMs);
 
   let claims: Claim[] = [];
   let rejected: Rejected[] = [];
@@ -119,16 +132,17 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
   if (resolved) {
     // ---- normalization: one bounded tool-less call, or the verbatim-only fallback ----
     if (opts.authored) norm = { ...norm, reason: "authored_claims", candidates: opts.authored };
-    else if (opts.clock && opts.clock.remainingToHardMs() <= 0) {
-      const f = fallbackCandidates(packet);
-      norm = { status: "fallback", reason: "deadline_before_normalization", candidates: f.candidates, modelRejections: f.rejectedParaphrases, usage: norm.usage, elapsedMs: 0 };
+    else if (opts.clock && allowed(stage.normalizationTimeoutMs, SUPPORT_CHECK_MS) < MIN_CALL_MS) {
+      norm = failedNormalization(packet, ctx, opts.clock.remainingToHardMs() <= 0 ? "deadline_before_normalization" : "no_time_for_normalization");
     } else {
       // two parallel calls only when they and the support check can all be paid; the support check's share is held first
       const parallel = !opts.spend || opts.spend.remainingUsd() >= 2 * NORMALIZATION_RESERVE_USD + SUPPORT_CHECK_RESERVE_USD;
       opts.spend?.setHold({ usd: SUPPORT_CHECK_RESERVE_USD, requests: 1 });
+      const timeoutMs = allowed(stage.normalizationTimeoutMs, SUPPORT_CHECK_MS);
       try {
-        norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs: within(stage.normalizationTimeoutMs, SUPPORT_CHECK_MS), parallel });
+        norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs, parallel });
       } finally { opts.spend?.releaseHold(); }
+      if (norm.calls?.length) opts.onNormalization?.(norm.calls.map((c, i) => `${i + 1}:${c.status}:${c.elapsedMs}ms of ${timeoutMs}ms${c.reason ? `:${c.reason}` : ""}`).join(";"));
     }
     ev?.emit("normalization_finished", `Normalization ${norm.status}${norm.reason ? ` (${norm.reason})` : ""}: ${norm.candidates.length} candidate claims`, { status: norm.status, candidates: norm.candidates.length });
 
@@ -151,13 +165,19 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     const gaps: GapCheck[] = gapChecks(open, claims);
 
     // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
-    if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
-    else report = await semanticCheck({ claims, pairs, gaps, ctx, llm: opts.llm, timeoutMs: within(stage.semanticTimeoutMs, 0), onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
+    if (opts.clock && opts.clock.remainingToHardMs() < MIN_CALL_MS) report = skippedReport("deadline");
+    else report = await semanticCheck({ claims, pairs, gaps, ctx, llm: opts.llm, timeoutMs: allowed(stage.semanticTimeoutMs, 0), onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
     const applied = applySemantic(claims, report);
     rejected.push(...applied.rejected);
-    const rc = resolveConflicts(applied.claims, pairs, report);
+    // What rests only on a recovered quotation stays if it passed every check and does not open a route. Another
+    // failure of it is recorded but blocks nothing, since the open item it came from already does; an approval or
+    // restriction keeps counting. This is decided before conflicts, so a discarded claim never disputes a good one.
+    const fromRecovered = recoveredEvidence(packet);
+    const usable = applied.claims.filter((c) => !(fromRecovered(c.evidence.flatMap((e) => (e.kind === "source" ? [e] : []))) && (grantsAccess(c) || (c.validation.outcome !== "validated" && !restrictive(c.gate)))));
+    const rc = resolveConflicts(usable, pairs, report);
     claims = rc.claims;
     conflicts = rc.conflicts;
+    rejected = rejected.map((r) => (r.critical && !restrictive(r.gate) && fromRecovered((r.sourceIds ?? []).flatMap((sourceId) => (r.quotes ?? []).map((quote) => ({ sourceId, quote })))) ? { ...r, critical: false } : r));
     ev?.emit("semantic_check_finished", `AI support check ${report.status}${report.reason ? ` (${report.reason})` : ""}: ${report.checked.length} claims checked`, { status: report.status, checked: report.checked.length });
     for (const r of rejected.filter((x) => x.critical).slice(0, 10)) ev?.emit("claim_rejected", `Critical claim not validated (layer ${r.layer}): ${r.reasons[0] ?? "rejected"}`, { layer: r.layer, key: r.key });
 
@@ -173,6 +193,7 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     // a field that was not assessed or processed in full stays visibly incomplete, whatever other evidence covers
     for (const f of packet.fields) {
       const why = f.gap?.reason.startsWith("assessment_unavailable") ? `${f.gap.reason} — ${f.gap.detail}`
+        : norm.failed?.includes(f.field) ? "assessment_unavailable:normalization_failed — What was found for this field could not be checked in time, so it is not used."
         : norm.unprocessed?.includes(f.field) ? "assessment_unavailable:claim_limit — More was found for this field than could be processed." : null;
       if (!why || gapCands.some((g) => g.field === f.field && g.gap!.startsWith("assessment_unavailable"))) continue;
       gapCands.push({ key: `gap:${f.field}:assessment`, field: f.field, topic: "unknown_gap", text: `Part of this was not assessed: ${f.title}.`, evidence: [], gap: why.slice(0, 280), origin: "code_gap" });

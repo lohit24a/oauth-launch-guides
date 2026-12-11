@@ -12,7 +12,7 @@ import { normalizeQuoteText } from "../src/lib/evidence/text.ts";
 import { runResearch } from "../src/lib/research/run.ts";
 import { startSite, page } from "./helpers/site.ts";
 import { buildProvider, scriptedModel, HOST } from "./helpers/provider.ts";
-import { FakeLlm } from "./helpers/llm.ts";
+import { FakeLlm, reply } from "./helpers/llm.ts";
 
 const www = "https://www.acme.com";
 const dev = "https://developer.acme.com";
@@ -342,8 +342,11 @@ test("a full run stores bounded discovery decisions per stage with retrieval out
     const search = stages.find((s) => s.stage === "discovery");
     assert.ok(search, stages.map((s) => s.stage).join(","));
     const byPath = (part: string) => search!.entries.find((e) => e.url.includes(part));
-    assert.equal(byPath("/docs/pricing")?.decision, "selected");
-    assert.equal(byPath("/docs/pricing")?.outcome, "retrieved_readable", "a readable page, not just an HTTP 200 (R6)");
+    // a general page waits in the search stage and is read by the crawl that follows
+    assert.equal(byPath("/docs/pricing")?.decision, "after_consequential_pages");
+    const later = stages.find((s) => s.stage === "crawl-after-search")!.entries.find((e) => e.url.includes("/docs/pricing"));
+    assert.match(later?.decision ?? "", /^selected/, "picked by the ranking, or read because it was waiting");
+    assert.equal(later?.outcome, "retrieved_readable", "a readable page, not just an HTTP 200 (R6)");
     assert.equal(byPath("/download/app.dmg")?.decision, "not_documentation");
     assert.equal(byPath("/someone/notes")?.decision, "not_official");
     assert.ok(!JSON.stringify(stages).includes("SECRET-VALUE"), "query values are never kept");
@@ -397,4 +400,41 @@ test("topic coverage: consequential questions without a readable page get a slot
   assert.ok(!covered.includes(`${d}/legal/terms`));
   const fresh = freshPages(links, [], [], [], { covered: new Set<string>() }).pages.slice(0, 4);
   assert.ok(fresh.includes(`${d}/f/register-an-app`) && fresh.includes(`${d}/g/request-upload-access`), fresh.join(" "));
+});
+
+// ---- 2026-12-11: a live run fetched troubleshooting, payload and changelog pages as one search returned them, and the
+// other search's marketplace requirements then found no request left ----
+test("general search results wait until the consequential ones are fetched, and are all still read when there is room", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    const general = Array.from({ length: 12 }, (_, i) => `/docs/troubleshooting-${i}`);
+    const consequential = ["/docs/marketplace-requirements", "/docs/app-review-checks", "/docs/create-an-app"];
+    for (const p of [...general, ...consequential]) site.set(HOST, p, { body: page(`Lichessish ${p}`, `<p>Notes about ${p} for the Lichessish API.</p>`) });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [...general, ...consequential].map((p) => `${origin}${p}`) }));
+    const packet = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const order = site.log.map((l) => l.path);
+    const first = (paths: string[]) => paths.map((p) => order.indexOf(p));
+    assert.ok(first(general).every((i) => i >= 0), `every general result is read when there is room: ${order.join(" ")}`);
+    assert.ok(Math.max(...first(consequential)) < Math.min(...first(general)), order.join(" "));
+    const search = packet.metrics.diagnostics!.discovery.find((s) => s.stage === "discovery")!;
+    assert.equal(search.entries.find((e) => e.url.includes("/docs/troubleshooting-0"))?.decision, "after_consequential_pages");
+  } finally { await site.close(); }
+});
+
+test("a waiting result is not fetched again under another spelling from the other search", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    for (const p of ["/docs/troubleshooting", "/docs/troubleshooting/", "/docs/troubleshooting.md"]) site.set(HOST, p, { body: page("Lichessish troubleshooting", "<p>Troubleshooting notes for the Lichessish API.</p>") });
+    const scripted = scriptedModel(site);
+    let searches = 0;
+    const llm = new FakeLlm((c) => (c.purpose === "official_discovery"
+      ? reply({ text: "found", searchResultUrls: searches++ === 0 ? [`${origin}/docs/troubleshooting`] : [`${origin}/docs/troubleshooting/`, `${origin}/docs/troubleshooting.md`] })
+      : scripted(c)));
+    // without follow-up rounds, which may deliberately try the other copy of a page already read
+    await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps }, limits: { rounds: { targeted: 0, gap: 0 } } });
+    const asked = site.log.filter((l) => l.path.startsWith("/docs/troubleshooting")).map((l) => l.path);
+    assert.equal(asked.length, 1, asked.join(" "));
+  } finally { await site.close(); }
 });

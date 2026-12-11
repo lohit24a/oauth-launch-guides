@@ -109,9 +109,10 @@ export function identityDiagnostics(runId: string, packet: ResearchPacket, enter
 /** The stored research diagnostics, as short strings under one hard size cap (each clipped with a marker). */
 export const DIAGNOSTICS_MAX_CHARS = 12_000;
 const clipTo = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, Math.max(0, max - 32))}…+${s.length - Math.max(0, max - 32)} chars clipped`);
-export function diagnosticStrings({ rounds, diagnostics, gaps, overflow, reader }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics; gaps?: string; overflow?: string; reader?: string }): Record<string, string> {
+export function diagnosticStrings({ rounds, diagnostics, gaps, overflow, reader, normalization }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics; gaps?: string; overflow?: string; reader?: string; normalization?: string }): Record<string, string> {
   const out: Record<string, string> = {};
   if (reader) out["reader"] = reader;
+  if (normalization) out["normalizationCalls"] = clipTo(normalization, 300);
   if (overflow) out["overflow"] = clipTo(overflow, 300);
   if (gaps) out["gaps"] = clipTo(gaps, 800);
   if (diagnostics?.admissions?.length) out["admission"] = clipTo(diagnostics.admissions.map((a) => `${a.step}@${a.atMs}ms:est${a.estMs}ms:${a.ok ? "ok" : a.reason ?? "no"}`).join(";"), 700);
@@ -155,8 +156,9 @@ export function replyMetrics(diags: Array<{ status?: string; servedModel?: strin
 function overflowOf(ledger: Awaited<ReturnType<typeof buildLedger>>): string {
   const over = ledger.rejected.filter((r) => r.reasons[0] === "claim_limit").length;
   const unchecked = ledger.claims.filter((c) => c.validation.reasons.includes("semantic_not_covered")).length;
-  const fields = ledger.claims.filter((c) => c.gap?.startsWith("assessment_unavailable:claim_limit")).map((c) => c.field);
-  return `claims_over_limit=${over},not_checked=${unchecked}${fields.length ? `,unprocessed=${fields.join("+")}` : ""}`;
+  const fieldsWith = (reason: string) => ledger.claims.filter((c) => c.gap?.startsWith(`assessment_unavailable:${reason}`)).map((c) => c.field);
+  const fields = fieldsWith("claim_limit"), failed = fieldsWith("normalization_failed");
+  return `claims_over_limit=${over},not_checked=${unchecked}${fields.length ? `,unprocessed=${fields.join("+")}` : ""}${failed.length ? `,failed=${failed.join("+")}` : ""}`;
 }
 
 const host = (u: string) => { try { return new URL(u).host; } catch { return u.slice(0, 60); } };
@@ -243,6 +245,7 @@ export async function generate(input: { query: string; visitor: string; who?: Wh
     // ---- 4. evidence ledger and five validation layers, on the same deadline, guard and call allowance ----
     const evidenceStart = elapsed();
     let gapOutcomes: string | undefined;
+    let normalizationCalls: string | undefined;
     const stage = { ...STAGE_DEFAULTS, cutoffMs: cutoffMs - persistMs };
     const limits = continuationLimits(defaultLimits(), { elapsedMs: evidenceStart, claudeCalls: packet.metrics.claude.calls }, stage);
     const gov = new RunGovernor(limits, { signal: requestSignal });
@@ -252,7 +255,7 @@ export async function generate(input: { query: string; visitor: string; who?: Wh
     activity("evidence", "validation_started", "Checking every finding against the retrieved text before it can affect the guide");
     let ledger;
     try {
-      ledger = await buildLedger(packet, { onGaps: (s) => { gapOutcomes = s; }, llm, evaluationDate, ...(deps.human ? { human: deps.human } : {}), events, clock: gov, stage, spend: guard });
+      ledger = await buildLedger(packet, { onGaps: (s) => { gapOutcomes = s; }, onNormalization: (s) => { normalizationCalls = s; }, llm, evaluationDate, ...(deps.human ? { human: deps.human } : {}), events, clock: gov, stage, spend: guard });
     } finally { gov.dispose(); }
     trace?.save("ledger", ledger);
     if (signal.aborted) return cancelled();
@@ -272,7 +275,7 @@ export async function generate(input: { query: string; visitor: string; who?: Wh
     // the stored record also keeps the research diagnostics (rounds, rejected citations, discovery decisions); they are
     // never streamed: the visitor's completion line carries `metrics` exactly as before
     const chosen = input.who ? WHO_SCENARIO[input.who] : undefined;
-    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", ...(chosen ? { selected: chosen } : {}), evaluationDate, now: now(), pipeline: { ...metrics, ...diagnosticStrings({ rounds: packet.rounds, diagnostics: packet.metrics.diagnostics, ...(gapOutcomes ? { gaps: gapOutcomes } : {}), overflow: overflowOf(ledger), reader: !deps.reader?.enabled ? "off" : deps.reader.apiKey ? "authenticated" : "anonymous" }) } });
+    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", ...(chosen ? { selected: chosen } : {}), evaluationDate, now: now(), pipeline: { ...metrics, ...diagnosticStrings({ rounds: packet.rounds, diagnostics: packet.metrics.diagnostics, ...(gapOutcomes ? { gaps: gapOutcomes } : {}), ...(normalizationCalls ? { normalization: normalizationCalls } : {}), overflow: overflowOf(ledger), reader: !deps.reader?.enabled ? "off" : deps.reader.apiKey ? "authenticated" : "anonymous" }) } });
     if (built.kind === "no_guide") { status = "completed"; return end({ type: "no_guide", category: "not_verified", message: built.message }); }
     const snapshot: Snapshot = built.snapshot;
     const chosenKey = chosen && variantOf(snapshot, serializeScenario(chosen)) ? serializeScenario(chosen) : "";

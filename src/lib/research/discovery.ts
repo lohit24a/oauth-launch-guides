@@ -28,6 +28,8 @@ export interface RunState {
   inflight?: Set<string>;
   /** Official pages found (search results, sitemap entries) but not yet requested: candidates for any later fetch. */
   pool?: Set<string>;
+  /** Search results that are only general documentation: read after the consequential pages, while requests remain. */
+  waiting?: Set<string>;
   /** Pages the search model named as answering a question (code still checks they are official results). */
   nominated?: Set<string>;
   /** Bounded diagnostics kept for the stored record (discovery decisions per stage, rejected citations). */
@@ -349,8 +351,13 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
   const repeats = fresh.pages.filter((u) => s.store.has(u));
   const ordered = fresh.pages.filter((u) => !s.store.has(u)).sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)));
   for (const u of ordered.filter(isNamed)) (s.nominated ??= new Set()).add(u);
-  const take = ordered.slice(0, pagesAllowed(s));
-  for (const u of ordered.slice(take.length)) { rec.set(u, "no_request_allowance"); (s.pool ??= new Set()).add(u); }
+  // Two searches report at different times, so whatever arrives first could use up the requests. A result that is only
+  // general documentation therefore waits: the crawl that follows reads it after the pages that decide a launch.
+  const general = (u: string) => { const p = parse(u); return !!p && linkTopic(p).score < START_WEIGHT; };
+  for (const u of ordered.filter(general)) { rec.set(u, "after_consequential_pages"); (s.waiting ??= new Set()).add(u); (s.pool ??= new Set()).add(u); }
+  const decisive = ordered.filter((u) => !general(u));
+  const take = decisive.slice(0, pagesAllowed(s));
+  for (const u of decisive.slice(take.length)) { rec.set(u, "no_request_allowance"); (s.pool ??= new Set()).add(u); }
   const [results] = await Promise.all([
     Promise.all(take.map((u) => retrieveClaimed(s, u, requestedBy))),
     Promise.all(repeats.map((u) => retrieve(s, u, requestedBy))),
@@ -717,7 +724,12 @@ export async function crawlOfficial(s: RunState, requestedBy: string, round: { f
   const cap = pagesAllowed(s);
   const focus = new Set((round.focus ?? []).flatMap((f) => FIELD_TOPICS[f] ?? []));
   const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}), ...(round.minScore !== undefined ? { minScore: round.minScore } : {}), covered: coveredTopics(s), note: diag.note, drop: diag.drop, textOf: (u) => texts.get(u) });
-  const got = await Promise.all(pick.map((u) => retrieveClaimed(s, u, requestedBy)));
+  // every waiting search result there is still a request for is read too, whether or not the ranking would pick it
+  // (through the same de-duplication as any request: the two searches may name one page in two spellings)
+  const queued = freshPages([...(s.waiting ?? [])], [...requestedUrls(s), ...pick], readableUrls(s), [...claimed, ...pick]).pages;
+  const spare = queued.filter((u) => !pick.includes(u) && !s.store.has(u) && !claimed.has(u)).slice(0, Math.max(0, cap - pick.length));
+  for (const u of spare) { s.waiting!.delete(u); diag.note(u, "selected_after_waiting"); }
+  const got = await Promise.all([...pick, ...spare].map((u) => retrieveClaimed(s, u, requestedBy)));
   return { retrieved: got.filter(Boolean).length };
 }
 

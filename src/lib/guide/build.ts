@@ -206,7 +206,10 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
     // live guides: an Unknown route that still states a validated conditional requirement says so, unless a higher-ranked gap is open
     // (only when the other route is established: with both routes Unknown, the missing evidence leads, R2 2026-12-10)
     ?? (mode === "live" && [core.prod, core.test].some((e) => e.result.verdict !== "unknown") ? [core.prod, core.test].find((e) => e.result.verdict === "unknown" && e.result.conditional.length && !conditionOutranked(e, claims)) : undefined);
-  if (!blockers[0] && condition) { const c = heaviest(condition.result.conditional)!; biggest = { text: `If ${c.trigger}: ${c.text}`, claimIds: c.claimIds }; }
+  // live: a requirement that could not be verified on one route keeps leading the headline; a condition of the other,
+  // established route does not take its place
+  const unverified = mode === "live" && [core.prod, core.test].some((e) => e.result.verdict === "unknown" && (!!e.openGap || conditionOutranked(e, claims)));
+  if (!blockers[0] && condition && !(unverified && condition.result.verdict !== "unknown")) { const c = heaviest(condition.result.conditional)!; biggest = { text: `If ${c.trigger}: ${c.text}`, claimIds: c.claimIds }; }
   const lead = [core.test, core.prod].find((e) => viable.has(e.result.verdict)) ?? core.prod;
   const questions = questionsFor(ledger, claims, rejected, s, mode);
   const depends = mode === "curated" ? byAnswerFor(ledger, claims, rejected, s, core, questions) : null;

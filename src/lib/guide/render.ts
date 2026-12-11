@@ -32,7 +32,7 @@ const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subjec
   if (f.verdict === "conditional" && f.conditional?.length) {
     // the open condition leads: it is what decides whether anything more is needed
     const conditions = f.conditional.slice(0, 2).map((c) => `If ${c.trigger}: ${sentence(c.text)}`).join(" ");
-    return `${subject} is possible${f.prerequisites?.length ? " once the documented prerequisites are met" : ""}. ${conditions}`;
+    return `${subject} is possible${f.prerequisites?.length ? " once the documented prerequisites are met" : ""}. ${conditions}${live && f.conditional.length > 2 ? " Further conditions are listed below." : ""}`;
   }
   if (f.verdict !== "unknown") return templates[f.verdict];
   // live guides: a validated conditional requirement is established information even when the route's verdict is not (reviewed guides keep their approved sentences)
@@ -74,10 +74,10 @@ export function verdictSentence(app: string, test: StageFacts, prodIn: StageFact
   const rest = prod.verdict === "conditional" ? (prod.conditional ?? []).filter((c) => !said.has(c.claimIds.join())) : [];
   const repeats = prod.verdict === "conditional" && rest.length < (prod.conditional?.length ?? 0);
   const launch = repeats
-    ? `${label} is possible${prod.prerequisites?.length ? " once the documented prerequisites are met" : ""}; the condition above applies too.${rest.slice(0, 2).map((c) => ` If ${c.trigger}: ${sentence(c.text)}`).join("")}`
+    ? `${label} is possible${prod.prerequisites?.length ? " once the documented prerequisites are met" : ""}; the condition above applies too.${rest.slice(0, 2).map((c) => ` If ${c.trigger}: ${sentence(c.text)}`).join("")}${live && rest.length > 2 ? " Further conditions are listed below." : ""}`
     : stageSentence(production(label), prod, label, live);
   const stages = both
-    ? stageSentence(TEST, test, `Testing and ${lower(label)}`).replace(" is possible", " are possible")
+    ? stageSentence(TEST, test, `Testing and ${lower(label)}`, live).replace(" is possible", " are possible")
     : `${stageSentence(TEST, test, "Testing", live)} ${launch}`;
   // a condition lying beside a Self-service route is stated once, after the verdicts
   const beside = new Map([test, prod].filter((f) => f.verdict === "self_service").flatMap((f) => f.conditional ?? []).map((c) => [c.claimIds.join(), ` If ${c.trigger}: ${sentence(c.text)}`]));

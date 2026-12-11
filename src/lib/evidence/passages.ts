@@ -252,6 +252,10 @@ interface Entry { sourceId: string; n: number; text: string; seg: Seg }
 /** A failed citation names its reason and, once its ids are known to come from one source, that source (diagnostics only). */
 export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[]; crossSection?: true } | { ok: false; reason: string; sourceId?: string };
 
+/** Words that make a statement conditional: a cited passage holding one is never left out of a recovered quote. */
+const CONDITION_WORDS = /\b(?:if|unless|only|when|except|provided)\b/i;
+const contentWords = (t: string) => new Set(t.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+
 /** The passages shown to ONE model call. Only these can be cited by that call. */
 export class PassageView {
   private readonly sources: Array<{ sourceId: string; n: number; text: string; shown: Seg[] }> = [];
@@ -312,6 +316,37 @@ export class PassageView {
     if (quote.length < MIN_QUOTE) return fail("quote_too_short", src);
     const crossSection = all.slice(first.seg.index + 1, last.seg.index).some((s) => s.kind === "heading");
     return { ok: true, sourceId: first.sourceId, quote, start: first.seg.start, end: last.seg.end, segs: list.filter((e) => e.seg.kind !== "heading").map((e) => e.seg), ...(crossSection ? { crossSection: true as const } : {}) };
+  }
+
+  /**
+   * For a citation that cannot be accepted as given: of the cited passages this call showed, the one consecutive run
+   * (resolved by the same rules) that shares most words with the statement, at least two. Runs are never joined. Nothing
+   * is returned when a cited passage left outside the run states a condition, because the run alone would then claim
+   * more than what was cited. What is returned is only a candidate: it still needs every later check.
+   */
+  bestRun(ids: unknown, statement: string): Extract<Citation, { ok: true }> | null {
+    if (!Array.isArray(ids)) return null;
+    const cited = [...new Set(ids.map((x) => (typeof x === "string" ? x.trim() : "")))].flatMap((id) => { const e = this.byId.get(id); return e ? [{ id, e }] : []; });
+    cited.sort((a, b) => a.e.n - b.e.n || a.e.seg.index - b.e.seg.index);
+    const consecutive = (pair: string[]) => { const c = this.resolve(pair); return c.ok || c.reason === "quote_too_short" || c.reason === "heading_only"; };
+    const runs: Array<typeof cited> = [];
+    for (const x of cited) {
+      const run = runs[runs.length - 1];
+      if (run && run.length < MAX_CITED && run[0]!.e.n === x.e.n && consecutive([run[run.length - 1]!.id, x.id])) run.push(x);
+      else runs.push([x]);
+    }
+    const wanted = contentWords(statement);
+    const matching = runs.flatMap((run) => {
+      const c = this.resolve(run.map((r) => r.id));
+      if (!c.ok) return [];
+      const have = contentWords(c.quote);
+      const score = [...wanted].filter((w) => have.has(w)).length;
+      return score >= 2 ? [{ run, c, score }] : [];
+    }).sort((a, b) => b.score - a.score || a.c.quote.length - b.c.quote.length);
+    const best = matching[0];
+    if (!best) return null;
+    const kept = new Set(best.run.map((r) => r.id));
+    return cited.some((x) => !kept.has(x.id) && CONDITION_WORDS.test(x.e.text.slice(x.e.seg.start, x.e.seg.end))) ? null : best.c;
   }
 }
 

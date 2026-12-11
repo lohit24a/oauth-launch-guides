@@ -23,6 +23,10 @@ export interface NormalizationResult {
   modelRejections: Rejected[];
   /** Setup fields holding a finding that could not be processed within the limits. */
   unprocessed?: FieldName[];
+  /** Fields whose findings were in a call that did not complete (or never started): not the claim limit. */
+  failed?: FieldName[];
+  /** How each call ended, for the stored diagnostics. */
+  calls?: Array<{ status: NormalizationResult["status"]; reason?: string; elapsedMs: number }>;
   usage: { inputTokens: number; outputTokens: number; usd: number };
   elapsedMs: number;
   /** The reply's own diagnostics (status, incomplete reason, served model, reasoning tokens), never its text. */
@@ -46,6 +50,21 @@ const SETUP_FIELDS = new Set<FieldName>(["registration", "testing", "production"
 type Sent = { field: FieldName; sourceId: string; quote: string };
 const LAUNCH_SIDE = new Set<FieldName>(["production", "cost", "time", "managed_oauth"]);
 const isRequirementFinding = (id: string) => /(?:^|:)req\d+$/.test(id);
+/** A requirement whose citation failed, carried on with only the part of it that could be quoted (assess.ts). */
+const isRecoveredFinding = (id: string) => /(?:^|:)req\d+r(?:_\d+)?$/.test(id);
+const onlyRecovered = (g: FindingGroup) => g.members.every((m) => isRecoveredFinding(m.id));
+
+/**
+ * Tells whether evidence rests only on such recovered quotations: it overlaps one and no properly cited finding. What
+ * rests on them can help (close the open item) but never adds a block of its own and never establishes access.
+ */
+export function recoveredEvidence(packet: ResearchPacket): (evidence: Array<{ sourceId: string; quote: string }>) => boolean {
+  const all = packet.fields.flatMap((f) => f.findings).flatMap((x) => (x.evidence.kind === "source" ? [{ sourceId: x.evidence.sourceId, quote: normalizeQuoteText(x.evidence.quote), recovered: isRecoveredFinding(x.id) }] : []));
+  return (evidence) => {
+    const overlaps = (recovered: boolean) => evidence.some((e) => { const q = normalizeQuoteText(e.quote); return all.some((a) => a.recovered === recovered && a.sourceId === e.sourceId && (a.quote.includes(q) || q.includes(a.quote))); });
+    return overlaps(true) && !overlaps(false);
+  };
+}
 
 /** Findings that quote the same text (or one inside the other) of one source, sent once with all they state. */
 export interface FindingGroup { sourceId: string; quote: string; members: Array<{ id: string; field: FieldName; text: string; quote: string; components: string }> }
@@ -69,7 +88,8 @@ export function findingGroups(packet: ResearchPacket, ctx: ValidationContext): F
       }
     }
   }
-  return out.map(({ key: _key, ...g }) => g);
+  // recovered quotations come after everything properly cited, so they take only what room is left
+  return out.map(({ key: _key, ...g }) => g).sort((a, b) => Number(onlyRecovered(a)) - Number(onlyRecovered(b)));
 }
 
 /** One call, or two run in parallel (testing side and launch side) when one call could not hold every finding. */
@@ -236,14 +256,15 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
   for (const g of o.groups ?? findingGroups(packet, ctx)) {
     const s = ctx.sources.get(g.sourceId)!;
     const hit = pending.length < MAX_FINDINGS ? findSegs(s.text, g.quote) : [];
-    if (hit.length === 0 || !(show(s.id, neighbourhood(s.text, hit)) || show(s.id, hit))) { for (const m of g.members) unsent.add(m.field); continue; }
+    // a recovered quotation that does not fit is simply left out: its open item already keeps the route unresolved
+    if (hit.length === 0 || !(show(s.id, neighbourhood(s.text, hit)) || show(s.id, hit))) { if (!onlyRecovered(g)) for (const m of g.members) unsent.add(m.field); continue; }
     const [first, ...rest] = g.members;
     pending.push({
       head: `FINDING ${first!.id} field=${first!.field} credited-components=${first!.components}\n  assessed text: ${first!.text}`,
       also: rest.map((m) => `\n  the same passages were also assessed as (FINDING ${m.id} field=${m.field} credited-components=${m.components}): ${m.text}`).join(""),
       sourceId: s.id, hit,
     });
-    for (const m of g.members) sent.push({ field: m.field, sourceId: g.sourceId, quote: m.quote });
+    for (const m of g.members) if (!isRecoveredFinding(m.id)) sent.push({ field: m.field, sourceId: g.sourceId, quote: m.quote });
   }
   const dated = o.dated === false ? [] : datedPassages(packet, ctx, 12).filter((d) => show(d.sourceId, [d.seg]));
   const view = new PassageView();
@@ -258,6 +279,7 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
     "=== SCOPES ALREADY ADDED BY CODE (do not output scope_mapping claims for these) ===", scopeCandidates(packet).flatMap((c) => c.gate?.scopes ?? []).join(", ") || "(none)",
     "=== EVIDENCE PASSAGES (cite these ids; nothing else can be cited) ===", passages || "(none)",
     "=== CANDIDATE FINDINGS (unvalidated research assessments) ===", pending.map((p) => `${p.head}\n  cites: ${ids(p.sourceId, p.hit)}${p.also}`).join("\n\n") || "(none)",
+    ...(pending.some((p) => /^FINDING (?:\S+:)?req\d+r(?:_\d+)? /.test(p.head)) ? ["A finding whose id ends in r quotes only part of what it was assessed from. After all your other claims you may add one claim for each, beyond the claim limit, only if its passages state the whole requirement including any condition."] : []),
     "=== DATED PASSAGES (candidates for policy and timeline claims) ===", dated.map((d) => view.idOf(d.sourceId, d.seg)).filter(Boolean).join(", ") || "(none)",
     "=== PROBE OBSERVATIONS (code adds these; do not claim about them) ===", probes || "(none)",
   ].join("\n");
@@ -279,7 +301,7 @@ export function buildNormalizationInput(packet: ResearchPacket, ctx: ValidationC
       },
     } } },
   };
-  return { system: SYSTEM, user, schema, sourceIds, view, findingCount: sent.length, dateLineCount: dated.length, sent, unsent: [...unsent] };
+  return { system: SYSTEM, user, schema, sourceIds, view, findingCount: pending.length, dateLineCount: dated.length, sent, unsent: [...unsent] };
 }
 
 const TOPIC_BY_FIELD: Partial<Record<(typeof FIELD_IDS)[number], Candidate["topic"]>> = { application_identity: "identity", authentication: "auth_method", registration: "registration_path", testing: "test_access" };
@@ -336,14 +358,22 @@ export async function normalizePacket(packet: ResearchPacket, ctx: ValidationCon
   const plan = planNormalization(packet, ctx);
   const batches = plan.length > 1 && opts.parallel !== false ? plan : [findingGroups(packet, ctx)];
   const results = await Promise.all(batches.map((groups, i) => normalizeBatch(packet, ctx, llm, opts, groups, i === batches.length - 1)));
-  return results.length === 1 ? results[0]! : combine(results, batches);
+  const calls = results.filter((r) => r.status !== "skipped").map((r) => ({ status: r.status, ...(r.reason ? { reason: r.reason } : {}), elapsedMs: r.elapsedMs }));
+  return { ...(results.length === 1 ? results[0]! : combine(results)), calls };
 }
 
-/** Two calls become one result: keys stay distinct, and the fields of a call that failed are recorded as unprocessed. */
-function combine(results: NormalizationResult[], batches: FindingGroup[][]): NormalizationResult {
+const fieldsOf = (groups: FindingGroup[]): FieldName[] => [...new Set(groups.flatMap((g) => g.members.map((m) => m.field)))];
+
+/** The verbatim-only result for findings no model call processed, saying which fields that leaves unchecked. */
+export function failedNormalization(packet: ResearchPacket, ctx: ValidationContext, reason: string): NormalizationResult {
+  const f = fallbackCandidates(packet);
+  return { status: "fallback", reason, candidates: f.candidates, modelRejections: f.rejectedParaphrases, failed: fieldsOf(findingGroups(packet, ctx)), usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, elapsedMs: 0 };
+}
+
+/** Two calls become one result: keys stay distinct, and the fields of a call that failed are recorded as failed. */
+function combine(results: NormalizationResult[]): NormalizationResult {
   const keyed = (i: number, key: string) => `${i + 1}.${key}`;
   const candidates = results.flatMap((r, i) => (r.candidates as Candidate[]).map((c) => ({ ...c, key: keyed(i, c.key), ...(c.policy?.supersededByKey ? { policy: { ...c.policy, supersededByKey: keyed(i, c.policy.supersededByKey) } } : {}) })));
-  const lost = results.flatMap((r, i) => (r.status === "fallback" ? batches[i]!.flatMap((g) => g.members.map((m) => m.field)).filter((f) => SETUP_FIELDS.has(f)) : []));
   const reasons = results.flatMap((r, i) => (r.reason && r.status !== "skipped" ? [`call ${i + 1}: ${r.reason}`] : []));
   const reply = results.find((r) => r.reply)?.reply;
   return {
@@ -351,7 +381,8 @@ function combine(results: NormalizationResult[], batches: FindingGroup[][]): Nor
     ...(reasons.length ? { reason: reasons.join("; ").slice(0, 120) } : {}),
     candidates,
     modelRejections: results.flatMap((r, i) => r.modelRejections.map((x) => ({ ...x, key: keyed(i, x.key) }))),
-    unprocessed: [...new Set([...results.flatMap((r) => r.unprocessed ?? []), ...lost])],
+    unprocessed: [...new Set(results.flatMap((r) => r.unprocessed ?? []))],
+    failed: [...new Set(results.flatMap((r) => r.failed ?? []))],
     usage: results.reduce((u, r) => ({ inputTokens: u.inputTokens + r.usage.inputTokens, outputTokens: u.outputTokens + r.usage.outputTokens, usd: u.usd + r.usage.usd }), { inputTokens: 0, outputTokens: 0, usd: 0 }),
     elapsedMs: Math.max(...results.map((r) => r.elapsedMs)),
     ...(reply ? { reply } : {}),
@@ -366,7 +397,7 @@ async function normalizeBatch(packet: ResearchPacket, ctx: ValidationContext, ll
   const fb = (reason: string, usage = zero, elapsedMs = 0): NormalizationResult => {
     const f = fallbackCandidates(packet);
     const mine = new Set(groups.flatMap((g) => g.members.map((m) => `fb:${m.id}`)));
-    return { status: "fallback", reason, candidates: f.candidates.filter((c) => mine.has(c.key)), modelRejections: f.rejectedParaphrases.filter((c) => mine.has(c.key)), usage, elapsedMs, ...(diag ? { reply: diag } : {}) };
+    return { status: "fallback", reason, candidates: f.candidates.filter((c) => mine.has(c.key)), modelRejections: f.rejectedParaphrases.filter((c) => mine.has(c.key)), failed: fieldsOf(groups), usage, elapsedMs, ...(diag ? { reply: diag } : {}) };
   };
   const r = await llm.call({ purpose: "normalization", system: input.system, user: input.user, maxTokens: 8000, jsonSchema: input.schema, timeoutMs: opts.timeoutMs });
   const usage = { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens, usd: r.usd };
@@ -406,11 +437,15 @@ async function normalizeBatch(packet: ResearchPacket, ctx: ValidationContext, ll
   const own = candidates.filter((c) => !(c.gate?.kind === "scope_mapping" && c.gate.scopes?.length && c.gate.scopes.every((s) => named.has(s))));
   // the claim limit never costs a decision claim silently: the most consequential are chosen first, the rest recorded
   const limit = opts.maxClaims ?? CLAIMS_PER_CALL;
-  const chosen = new Set([...own].sort((a, b) => decisionPriority(a) - decisionPriority(b)).slice(0, limit));
-  const over = own.filter((c) => !chosen.has(c) && decisionPriority(c) < 3);
+  // claims resting only on a recovered quotation are extras: they neither take a slot nor count as overflow
+  const fromRecovered = recoveredEvidence(packet);
+  const extra = new Set(own.filter((c) => fromRecovered(c.evidence.flatMap((e) => (e.kind === "source" ? [e] : [])))));
+  const direct = own.filter((c) => !extra.has(c));
+  const chosen = new Set([...[...direct].sort((a, b) => decisionPriority(a) - decisionPriority(b)).slice(0, limit), ...extra]);
+  const over = direct.filter((c) => !chosen.has(c) && decisionPriority(c) < 3);
   for (const c of over) modelRejections.push({ key: c.key, field: c.field, topic: c.topic, text: c.text.slice(0, 300), ...assertedBy(c), critical: true, layer: 1, reasons: ["claim_limit"] });
   const kept = own.filter((c) => chosen.has(c));
-  const full = !!note || rawClaims.length >= limit;
+  const full = !!note || rawClaims.length - extra.size >= limit;
   const unprocessed = [...new Set([...input.unsent.filter((f) => SETUP_FIELDS.has(f)), ...(full ? unfitted(input.sent, [...kept, ...over.filter((c) => c.gate)]) : [])])];
   candidates.splice(0, candidates.length, ...kept);
   return { status: "ok", ...(note ? { reason: note } : {}), candidates, modelRejections, unprocessed, usage, elapsedMs: r.elapsedMs, ...(diag ? { reply: diag } : {}) };

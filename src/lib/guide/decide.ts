@@ -226,10 +226,14 @@ function applicable(claims: Claim[], route: Route, s: Scenario, rules: RuleOptio
     // is unresolved. Live guides treat a trigger expressed through `when` and matched by the selection as enforced. In a
     // reviewed guide `when` alone means the answers decide it; a `trigger` means they cannot, so the condition stays open.
     const openKind = !!rules.openConditions && REQUIREMENT_KINDS.has(g.kind);
+    // Live guides (owner decision 2026-12-11): a validated prerequisite that applies only in a stated case is a known
+    // condition of the route ("If …"), not a missing fact. Never an approval, restriction or fee, and never one that
+    // needs the provider's or the end user's approval: those stay unresolved.
+    const documentedCondition = !rules.openConditions && g.kind === "prerequisite" && g.approver !== "provider" && g.approver !== "end_user";
     if (g.trigger && !g.optional && (openKind || !c.conditions?.when)) {
       if (g.requirement && optionalKeys.has(g.requirement)) optionalPath.push(c);
       else if (openKind && a === "match" && s.audience && g.asideFor?.includes(s.audience)) aside.push(c);
-      else if (openKind && a === "match") open.push(c);
+      else if ((openKind || documentedCondition) && a === "match") open.push(c);
       else uncertain.push(c);
     } else if (a === "match") active.push(c);
     else uncertain.push(c);
@@ -338,6 +342,7 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   const conditional = [...uncertain.filter((c) => c.gate!.trigger && REQUIREMENT_KINDS.has(c.gate!.kind)), ...openRequired, ...asideRequired];
   // capability conditions: the condition names the capability (and the plan or tier when the source gives one)
   const capRef = (c: Claim): Ref => ({ ...ref(c), trigger: `your app needs ${capabilityOf(c)}${c.gate!.trigger ? ` (${c.gate!.trigger})` : ""}` });
+  const needsSayso = (c: Claim) => ["mandatory_approval", "security_assessment", "restricted_access", "route_unavailable"].includes(c.gate!.kind) || c.gate!.approver === "provider";
   const prereqs = of("prerequisite", "paid_tier");
   const credential = of("route_available").filter(appRoute);
   // live guides: how to register is the registration claim, not a test-access sentence that happens to be listed first
@@ -381,6 +386,10 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     if (higher.length) { reasons.push(`higher_severity_unresolved:${higher[0]!.kind ?? higher[0]!.reason}`); verdict = "unknown"; }
   }
   const shown = live ? material : unresolved;
+  // live: approvals, reviews and restrictions are listed first, so a headline that shows two conditions never leaves
+  // one of them out in favour of an ordinary prerequisite
+  const listed = [...conditional.map((c) => ({ c, r: ref(c) })), ...capability.map((c) => ({ c, r: capRef(c) }))];
+  if (live) listed.sort((a, b) => Number(needsSayso(b.c)) - Number(needsSayso(a.c)));
   if (verdict === "unknown") for (const u of shown) reasons.push(`unresolved:${u.reason}:${u.kind ?? "fact"}`);
   const blockers: Blocker[] = [...unavailable, ...restricted, ...approvals].map((c) => ({ ...ref(c), rank: rank(c.gate!.kind), route }));
   const specific = exemptions.filter((c) => c.gate!.requirement);
@@ -391,7 +400,7 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     ...(general ? { noApprovalStated: ref(general) } : {}),
     route, verdict, verdictName: VERDICT_NAMES[verdict], reasons,
     prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
-    conditional: [...conditional.map(ref), ...capability.map(capRef)], userConsent: userConsent.map(ref),
+    conditional: listed.map((x) => x.r), userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
     nextAction: nextActionFor(ledger, route, verdict, { reviewed: !!rules.openConditions, ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved, material, hasAccess: access.length > 0, ...(openGap ? { openGap } : {}) }),
     claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access, ...capability].map((c) => c.id))],

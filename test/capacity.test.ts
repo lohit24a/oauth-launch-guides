@@ -44,7 +44,9 @@ test("one failed call of two keeps the other's claims and records the failed cal
   const packet = bigPacket();
   const r = await normalizePacket(packet, contextFromPacket(packet, [], D), llm, { timeoutMs: 1000 });
   assert.equal(r.status, "ok");
-  assert.ok(r.unprocessed!.length > 0, "what the failed call held is recorded, never silently dropped");
+  assert.ok(r.failed!.length > 0, "what the failed call held is recorded, never silently dropped");
+  assert.deepEqual(r.unprocessed, [], "a failed call is not the claim limit");
+  assert.deepEqual(r.calls!.map((c) => c.status).sort(), ["fallback", "ok"]);
 });
 
 /** A model that reserves and bills the most each call can cost, replying one tick later so parallel calls overlap. */
