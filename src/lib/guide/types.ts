@@ -56,7 +56,7 @@ export type Managed = z.infer<typeof ManagedSchema>;
 
 export const StepSchema = z.object({ order: z.number().int().positive(), text: z.string(), owner: z.enum(["agent", "human"]), stage: z.enum(["test_ready", "production_ready", "any"]), claimIds: z.array(z.string()).min(1) }).strict();
 export const QuestionSchema = z.object({
-  id: z.enum(["capability", "audience", "data"]), prompt: z.string(), reason: z.string(),
+  id: z.enum(["capability", "audience", "integration", "data"]), prompt: z.string(), reason: z.string(),
   options: z.array(z.object({ id: z.string(), label: z.string(), claimIds: z.array(z.string()) }).strict()).min(2),
 }).strict();
 

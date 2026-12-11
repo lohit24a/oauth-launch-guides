@@ -1,6 +1,6 @@
 // The scenario URL rule, kept free of imports so the client-side scenario control can use it without pulling the guide
 // engine into the browser bundle. Parameters keep a fixed order so one scenario has exactly one address.
-const ORDER = ["capability", "audience", "data"] as const;
+const ORDER = ["capability", "audience", "integration", "data"] as const;
 
 /** The address for `basePath` with one answer set (`value`) or cleared (`null`). Other answers are kept. */
 export function scenarioUrl(basePath: string, scenarioKey: string, key: string, value: string | null): string {

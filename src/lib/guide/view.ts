@@ -7,7 +7,7 @@ import { formatRange, managedSummary, plainReason, safeSourceUrl, uncertainties,
 import { SHORT, launchLabel } from "./render.ts";
 import type { Guide, Ref, RouteResult, Timeline, Verdict } from "./types.ts";
 
-export interface SourceRefLike { id: string; url: string; class: "official" | "third-party" | "unverified"; retrieval?: "rendered" | "embedded" }
+export interface SourceRefLike { id: string; url: string; class: "official" | "third-party" | "unverified"; retrieval?: "rendered" | "embedded" | "frame" | "pdf" }
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const claimsById = (g: Guide) => new Map(g.evidence.claims.map((c) => [c.id, c]));
@@ -144,10 +144,8 @@ export function glance(g: Guide): { stages: Array<{ id: "test_ready" | "producti
   const aud = g.scenario.audience;
   const stages = ([["test_ready", "Testing"], ["production_ready", launchLabel(aud)]] as const).map(([id, label]) => ({ id, label, ...stageTrack(g.timelines[id]), claimIds: g.timelines[id].claimIds }));
   const rows = approvalRows(g);
-  // with both routes Unknown, a condition-only approval is not shown as "who has to say yes" (it stays in the details),
-  // so the first screen never names an approval the headline does not lead with (R2, 2026-12-10)
-  const bothUnknown = g.reviewStatus === "ai_generated" && g.routes.slice(0, 2).every((r) => r.verdict === "unknown");
-  const owners = uniqueBy(rows.formal.filter((r) => r.strength !== "optional" && !(bothUnknown && r.strength === "conditional")).map((r) => ({ who: r.who, when: r.when, claimIds: r.claimIds })), (o) => `${o.who}|${o.when}`);
+  // every approval the approvals section lists, each with its condition ("only if ..."), so the two never disagree
+  const owners = uniqueBy(rows.formal.filter((r) => r.strength !== "optional").map((r) => ({ who: r.who, when: r.when, claimIds: r.claimIds })), (o) => `${o.who}|${o.when}`);
   const ownersText = owners.length ? owners.map((o) => `${o.who}, ${o.when}`).join("; ")
     : rows.consent.length ? "Only ordinary end-user sign-in consent is documented (not a review). That is not proof that no other approval exists."
     : "No approval requirement has been established. That is not proof that none exists.";
@@ -238,7 +236,7 @@ export function upcomingView(g: Guide, today: string): UpcomingItem[] {
 
 // ---------- scenario ----------
 export interface ScenarioOptionView { id: string; label: string; /** The label in full (the engine clamps long capability labels at 80 characters). */ full: string; scopes: string[] }
-export interface ScenarioQuestionView { id: "capability" | "audience" | "data"; prompt: string; reason: string; selectedId: string | null; selectedLabel: string | null; options: ScenarioOptionView[]; collapsed: boolean; /** One option per line with its full text; chips are for short options only. */ list: boolean }
+export interface ScenarioQuestionView { id: "capability" | "audience" | "integration" | "data"; prompt: string; reason: string; selectedId: string | null; selectedLabel: string | null; options: ScenarioOptionView[]; collapsed: boolean; /** One option per line with its full text; chips are for short options only. */ list: boolean }
 export const COLLAPSE_ABOVE = 6;
 const LIST_ABOVE = 34;
 /** Single-choice questions with their current answer. An unanswered question stays unanswered; every option is kept, in full. */

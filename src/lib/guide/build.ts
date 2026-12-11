@@ -51,7 +51,7 @@ function fingerprint(core: Core, scopes: string[]): string {
 }
 
 /** Every combination of the options of the given questions, added to a base selection. */
-function combinations(base: Scenario, dims: Array<{ id: "capability" | "audience" | "data"; options: string[] }>): Scenario[] {
+function combinations(base: Scenario, dims: Array<{ id: keyof Scenario; options: string[] }>): Scenario[] {
   return dims.reduce<Scenario[]>((acc, d) => acc.flatMap((s) => d.options.map((o) => ({ ...s, [d.id]: o }) as Scenario)), [base]);
 }
 

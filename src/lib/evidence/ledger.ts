@@ -45,6 +45,8 @@ export const APPROVERS = ["provider", "customer_admin", "end_user"] as const;
 export const MECHANISMS = ["oauth_app", "public_client", "personal_token", "api_key"] as const;
 export const AUDIENCES = ["developer", "organization", "public"] as const;
 export const DATA_MODES = ["server", "client_only"] as const;
+/** What kind of integration it is: for your own organisation, custom work for one client, or a product many customers connect. */
+export const INTEGRATION_TYPES = ["own", "client", "product"] as const;
 export const PROBE_ABOUT = ["rfc8414", "oidc", "rfc9728", "authorize-dummy", "console", "human"] as const;
 export const POLICY_STATUSES = ["current", "upcoming", "legacy", "superseded", "conflicted"] as const;
 
@@ -52,6 +54,7 @@ export const WhenSchema = z.object({
   capability: z.array(z.string()).optional(),
   audience: z.array(z.enum(AUDIENCES)).optional(),
   data: z.array(z.enum(DATA_MODES)).optional(),
+  integration: z.array(z.enum(INTEGRATION_TYPES)).optional(),
 }).strict();
 export type When = z.infer<typeof WhenSchema>;
 
@@ -255,7 +258,7 @@ export const SourceRefSchema = z.object({
   id: z.string(), url: z.string(), class: z.enum(["official", "third-party", "unverified"]),
   retrievedAt: z.string(), sha256: z.string(), lastModifiedHeader: z.string().optional(),
   /** How an official page's text was obtained when it arrived as an empty shell (the page keeps its official identity). */
-  retrieval: z.enum(["rendered", "embedded"]).optional(),
+  retrieval: z.enum(["rendered", "embedded", "frame", "pdf"]).optional(),
 }).strict();
 
 export const ConflictSchema = z.object({ requirement: z.string(), claimIds: z.array(z.string()).min(2), status: z.enum(["conflicted", "unresolved_applicability"]) }).strict();

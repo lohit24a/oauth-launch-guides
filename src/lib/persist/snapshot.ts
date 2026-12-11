@@ -113,7 +113,7 @@ export type GuideView = { kind: "ok"; guide: Guide; scenarioKey: string } | { ki
 
 /** Scenario parameters are validated against what the snapshot holds; an unsupported value is never silently replaced. */
 export function guideFromSnapshot(s: Snapshot, params: Record<string, string | undefined>): GuideView {
-  const given = Object.fromEntries((["capability", "audience", "data"] as const).flatMap((k) => (params[k] !== undefined && params[k] !== "" ? [[k, params[k]]] : [])));
+  const given = Object.fromEntries((["capability", "audience", "integration", "data"] as const).flatMap((k) => (params[k] !== undefined && params[k] !== "" ? [[k, params[k]]] : [])));
   const parsed = ScenarioSchema.safeParse(given);
   const key = parsed.success ? serializeScenario(parsed.data) : "";
   const variant = parsed.success ? variantOf(s, key) : undefined;

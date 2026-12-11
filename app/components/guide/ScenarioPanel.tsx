@@ -17,7 +17,7 @@ export interface PanelOption { id: string; label: string; full: string; scopes: 
 export interface PanelQuestion { id: string; prompt: string; reason: string; selectedId: string | null; selectedLabel: string | null; options: PanelOption[]; collapsed: boolean; list: boolean }
 type Answers = Record<string, string>;
 
-const SHORT: Record<string, string> = { capability: "Capability", audience: "Audience", data: "Data" };
+const SHORT: Record<string, string> = { capability: "Capability", audience: "Audience", integration: "Integration", data: "Data" };
 
 export function ScenarioPanel({ basePath, scenarioKey, questions, resultText }: { basePath: string; scenarioKey: string; questions: PanelQuestion[]; resultText: string }) {
   const router = useRouter();
@@ -42,13 +42,15 @@ export function ScenarioPanel({ basePath, scenarioKey, questions, resultText }: 
   // the address is the source of truth (back and forward buttons): follow it when it changes
   if (state.key !== scenarioKey) setState({ key: scenarioKey, answers: fromServer() });
 
+  // answers the address carries that no question here asks (the choice made on the search form) are kept
+  const kept = Object.fromEntries([...new URLSearchParams(scenarioKey)].filter(([k]) => !questions.some((q) => q.id === k)));
   function choose(id: string, value: string) {
     const answers = { ...state.answers };
     if (value === "") delete answers[id]; else answers[id] = value;
     setState({ key: state.key, answers });
-    start(() => router.push(scenarioUrlFor(basePath, answers), { scroll: false }));
+    start(() => router.push(scenarioUrlFor(basePath, { ...kept, ...answers }), { scroll: false }));
   }
-  function submit(e: FormEvent) { e.preventDefault(); start(() => router.push(scenarioUrlFor(basePath, state.answers), { scroll: false })); }
+  function submit(e: FormEvent) { e.preventDefault(); start(() => router.push(scenarioUrlFor(basePath, { ...kept, ...state.answers }), { scroll: false })); }
 
   if (questions.length === 0) return null;
   const answered = questions.filter((q) => state.answers[q.id] !== undefined).length;
@@ -63,6 +65,7 @@ export function ScenarioPanel({ basePath, scenarioKey, questions, resultText }: 
           <Icon name="chevron" size={18} className="g-disc-chevron g-scenario-chevron" />
         </summary>
         <form method="get" action={basePath} onSubmit={submit} className="g-scenario-form">
+          {Object.entries(kept).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           {questions.map((q) => {
             const current = state.answers[q.id] ?? "";
             const picked = q.options.find((o) => o.id === current);

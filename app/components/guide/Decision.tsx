@@ -3,13 +3,14 @@
 // owners come after the scenario instead, see Owners). Everything comes from the validated guide
 // for the selected scenario; nothing is recomputed and no sentence is rewritten.
 import { displayText, glance, officialLink, scenarioSummary, verdictParts } from "../../../src/lib/guide/view.ts";
+import { WHO_CHOICES } from "../../../src/lib/guide/who.ts";
 import type { GuideCtx } from "./ctx.ts";
 import { Evidence } from "./Evidence.tsx";
 import { Owners } from "./Owners.tsx";
 import { Icon } from "./Icon.tsx";
 import { Track } from "./Track.tsx";
 
-const SHORT_PROMPT: Record<string, string> = { capability: "What it needs to do", audience: "Who connects", data: "Data handling" };
+const SHORT_PROMPT: Record<string, string> = { capability: "What it needs to do", audience: "Who connects", data: "Data handling", integration: "For" };
 
 export function Decision({ ctx }: { ctx: GuideCtx }) {
   const g = ctx.guide;
@@ -21,9 +22,12 @@ export function Decision({ ctx }: { ctx: GuideCtx }) {
   const { questions } = scenarioSummary(g);
   const answered = questions.filter((q) => q.selectedId !== null);
   const at = glance(g);
+  // a saved choice of who will connect is named even when no question in this guide depends on it
+  const chosen = g.scenario.integration && !answered.some((q) => q.id === "integration") ? WHO_CHOICES.find((w) => w.id === g.scenario.integration)?.label : undefined;
+  const selection = [...(chosen ? [`For: ${chosen}`] : []), ...answered.map((q) => `${SHORT_PROMPT[q.id] ?? q.id}: ${q.selectedLabel}`)];
   return (
     <section id="decision" className="g-decision" aria-labelledby="decision-h">
-      <h2 id="decision-h" className="g-eyebrow"><Icon name="route" size={15} />Launch decision{answered.length ? <span className="g-eyebrow-sel">{answered.map((q) => `${SHORT_PROMPT[q.id] ?? q.id}: ${q.selectedLabel}`).join(" · ")}</span> : null}</h2>
+      <h2 id="decision-h" className="g-eyebrow"><Icon name="route" size={15} />Launch decision{selection.length ? <span className="g-eyebrow-sel">{selection.join(" · ")}</span> : null}</h2>
       <p className={`g-verdict g-verdict--${parts.size}`}>{parts.lead ? <span className={parts.plainLead ? "sr-only" : "g-verdict-lead"}>{parts.lead}</span> : null}{parts.headline}</p>
       {parts.more.length ? <div className="g-verdict-more">{parts.more.map((s, i) => <p key={i}>{s}</p>)}</div> : null}
       {questions.length && answered.length === 0 ? <a className="g-jump" href="#scenario">Personalize this guide<Icon name="arrow" size={14} /></a> : null}

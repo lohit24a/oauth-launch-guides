@@ -323,7 +323,8 @@ test("headline: with both routes Unknown, a conditional clause never heads the p
   assert.deepEqual(v(g), ["unknown", "unknown"]);
   assert.ok(!/charge end users a fee/.test(g.verdict.biggestBlocker?.text ?? ""), g.verdict.biggestBlocker?.text);
   assert.ok(g.routes[1]!.conditional.some((c) => /charge end users a fee/.test(c.trigger ?? "")), "the condition stays visible");
-  assert.ok(!glance(g).owners.some((o) => /fee/.test(o.when ?? "")), "the first-screen owners do not name an approval the headline does not lead with");
+  assert.ok(glance(g).owners.every((o) => !/fee/.test(o.when) || /^only if/.test(o.when)), "the first screen names the approval only with its condition, as the approvals section does (D08)");
+  assert.match(glance(g).ownersText, /only if you charge end users a fee/);
   // an established testing route keeps the Dropbox behaviour: the production condition may head the page
   const g2 = live([credential(), testAccess(), fee]);
   assert.equal(v(g2)[0], "self_service");
