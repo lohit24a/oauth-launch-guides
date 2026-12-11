@@ -177,7 +177,10 @@ export const upTo = (segs: Seg[], limit: number) => segs.filter((s) => s.end <= 
 /** Page text that imitates a passage id is shown as plain text, so it cannot pass for a code-assigned id. */
 export const neutralizeMarkers = (s: string) => s.replace(/\[(P\d+\.\d+)\]/g, "($1)");
 
-/** Exactly what a call is shown for source number `n`: numbered passages in page order, omissions marked, never hidden. */
+/**
+ * Exactly what a call is shown for source number `n`: numbered passages in page order, omissions marked, never hidden.
+ * A heading is context: it is shown without an id, so a call cannot cite a heading as if it stated something.
+ */
 export function renderPassages(n: number, text: string, shown: readonly Seg[]): string {
   if (shown.length === 0) return "";
   const out: string[] = [];
@@ -185,7 +188,7 @@ export function renderPassages(n: number, text: string, shown: readonly Seg[]): 
   for (const seg of shown) {
     if (prev && seg.index !== prev.index + 1) out.push("[…]");
     const body = neutralizeMarkers(collapse(text.slice(seg.start, seg.end)));
-    out.push(`[P${n}.${seg.index + 1}] ${seg.kind === "heading" && !/^(#|\*\*)/.test(body) ? `## ${body}` : body}`);
+    out.push(seg.kind === "heading" ? (/^(#|\*\*)/.test(body) ? body : `## ${body}`) : `[P${n}.${seg.index + 1}] ${body}`);
     prev = seg;
   }
   const rest = text.length - prev!.end;
@@ -194,7 +197,7 @@ export function renderPassages(n: number, text: string, shown: readonly Seg[]): 
 }
 
 // Words that state rules: obligations, approvals, distribution, administrators, limits, scopes and fees (counted, capped).
-const RULE_TERMS = /\b(?:approv\w*|review\w*|verif\w*|certif\w*|submi\w*|eligib\w*|admin\w*|install\w*|distribut\w*|publish\w*|marketplace|listing|quotas?|rate limits?|scopes?|permissions?|credentials?|partners?|must|required?|unless|except|only|optional|fees?|paid|restrict\w*)\b/gi;
+const RULE_TERMS = /\b(?:approv\w*|review\w*|verif\w*|certif\w*|submi\w*|eligib\w*|admin\w*|install\w*|distribut\w*|publish\w*|marketplace|listing|quotas?|rate limits?|scopes?|permissions?|credentials?|partners?|must|required?|unless|except|only|optional|fees?|paid|restrict\w*|sandbox\w*|grants?|endpoints?|tokens?|redirect\w*|refresh\w*|expir\w*|retry|throttl\w*)\b/gi;
 const DURATION = /\b\d+(?:\s*(?:-|–|to)\s*\d+)?\s+(?:business\s+|working\s+)?(?:minutes?|hours?|days?|weeks?|months?)\b/i;
 /** The opening of a long page (title, overview) is always shown, up to this many characters. */
 const HEAD = 2000;
@@ -247,7 +250,7 @@ export function selectPassages(segs: Seg[], text: string, limit: number, n = 1):
 
 interface Entry { sourceId: string; n: number; text: string; seg: Seg }
 /** A failed citation names its reason and, once its ids are known to come from one source, that source (diagnostics only). */
-export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[] } | { ok: false; reason: string; sourceId?: string };
+export type Citation = { ok: true; sourceId: string; quote: string; start: number; end: number; segs: Seg[]; crossSection?: true } | { ok: false; reason: string; sourceId?: string };
 
 /** The passages shown to ONE model call. Only these can be cited by that call. */
 export class PassageView {
@@ -275,7 +278,11 @@ export class PassageView {
     return src ? renderPassages(src.n, src.text, src.shown) : "";
   }
 
-  /** Resolve one citation: shown ids, one source, consecutive, within one section; headings stay context. */
+  /**
+   * Resolve one citation: shown ids, one source, consecutive (headings between them do not break a run, since they have
+   * no id to list). A run that crosses a heading is kept as ONE exact slice, heading included, and marked: such a quote
+   * only supports a claim that passes the support check (validate.ts).
+   */
   resolve(ids: unknown): Citation {
     const fail = (reason: string, sourceId?: string): Citation => ({ ok: false, reason, ...(sourceId ? { sourceId } : {}) });
     if (!Array.isArray(ids) || ids.length === 0) return fail("empty_citation");
@@ -291,18 +298,28 @@ export class PassageView {
     if (new Set(entries.map((e) => e.n)).size > 1) return fail("cross_source");
     const src = entries[0]!.sourceId;
     entries.sort((a, b) => a.seg.index - b.seg.index);
-    for (let i = 1; i < entries.length; i++) if (entries[i]!.seg.index !== entries[i - 1]!.seg.index + 1) return fail("gapped_citation", src);
+    const all = segment(entries[0]!.text);
+    for (let i = 1; i < entries.length; i++) {
+      for (let j = entries[i - 1]!.seg.index + 1; j < entries[i]!.seg.index; j++) if (all[j]?.kind !== "heading") return fail("gapped_citation", src);
+    }
     const context = (s: Seg) => s.kind === "heading" || s.header === true;
     let list = entries;
     while (list.length && context(list[0]!.seg)) list = list.slice(1);
     while (list.length && context(list[list.length - 1]!.seg)) list = list.slice(0, -1);
     if (list.length === 0) return fail("heading_only", src);
-    if (list.some((e) => e.seg.kind === "heading")) return fail("crosses_section", src);
     const first = list[0]!, last = list[list.length - 1]!;
     const quote = collapse(first.text.slice(first.seg.start, last.seg.end));
     if (quote.length < MIN_QUOTE) return fail("quote_too_short", src);
-    return { ok: true, sourceId: first.sourceId, quote, start: first.seg.start, end: last.seg.end, segs: list.map((e) => e.seg) };
+    const crossSection = all.slice(first.seg.index + 1, last.seg.index).some((s) => s.kind === "heading");
+    return { ok: true, sourceId: first.sourceId, quote, start: first.seg.start, end: last.seg.end, segs: list.filter((e) => e.seg.kind !== "heading").map((e) => e.seg), ...(crossSection ? { crossSection: true as const } : {}) };
   }
+}
+
+/** Whether this quote of the page runs across a heading (such evidence needs the support check before it counts). */
+export function quoteCrossesHeading(text: string, quote: string): boolean {
+  const at = locate(text, quote);
+  if (!at) return false;
+  return segment(text).some((s) => s.kind === "heading" && s.start > at.start && s.end < at.end);
 }
 
 /** Original offsets of a quote, comparing with whitespace collapsed; null if the page does not contain it. */

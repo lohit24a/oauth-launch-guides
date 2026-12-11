@@ -1,6 +1,6 @@
 // Supporting detail, on demand: permissions, gates, route comparison, ordered steps, limits, costs, gaps and the full
 // evidence list. One disclosure pattern, at most two levels deep (a section, then an evidence trigger inside it).
-import { alternativeNotes, costClaims, documentedLimits, permissionsLine, reviewStages, timingLine, uniqueClaimIds } from "../../../src/lib/guide/present.ts";
+import { alternativeNotes, authorizationFacts, costClaims, documentedAbsence, documentedLimits, permissionsLine, reviewStages, timingLine, uniqueClaimIds } from "../../../src/lib/guide/present.ts";
 import { routeLabel } from "../../../src/lib/guide/render.ts";
 import { VERDICT_NAMES, type Ref } from "../../../src/lib/guide/types.ts";
 import { displayText } from "../../../src/lib/guide/view.ts";
@@ -27,13 +27,16 @@ export function Details({ ctx }: { ctx: GuideCtx }) {
   const others = alternativeNotes(g);
   const limits = documentedLimits(g);
   const stages = reviewStages(g);
+  const signIn = authorizationFacts(g);
+  const noScopes = documentedAbsence(g, "scope_mappings");
   return (
     <section id="details" className="g-details" aria-labelledby="details-h">
       <h2 id="details-h" className="g-section-title">Details</h2>
+      {signIn.length ? <Disclosure summary="How authorization works" meta={String(signIn.length)}>{list(signIn, ctx)}</Disclosure> : null}
       <Disclosure summary="Scopes and permissions" meta={permissionsLine(g) ? "selected" : String(g.capabilities.options.length)}>
         {g.capabilities.options.length
           ? <><ul>{g.capabilities.options.map((o) => <li key={o.id}><code className="g-scope">{o.scopes.join(", ")}</code>: {g.evidence.claims.find((c) => c.id === o.claimIds[0])?.text.replace(/^Scope \S+: /, "") ?? o.id.replace(/_/g, " ")}<Evidence ids={o.claimIds} ctx={ctx} /></li>)}</ul><p className="muted g-small">A listed scope is documented as available; it is not approval to use it.</p></>
-          : <p>No capability-to-scope mapping was established.</p>}
+          : noScopes ? list([noScopes], ctx) : <p>No capability-to-scope mapping was established.</p>}
       </Disclosure>
       <Disclosure summary="Approval gates and prerequisites, by route">
         {g.routes.map((r) => (
@@ -67,7 +70,7 @@ export function Details({ ctx }: { ctx: GuideCtx }) {
           : <p>No step was established from the evidence.</p>}
       </Disclosure>
       {others.length ? <Disclosure summary="Other ways to connect (not assessed here)">{list(others, ctx)}</Disclosure> : null}
-      <Disclosure summary="Limits and caps">
+      <Disclosure summary="Limits and operations" meta={limits.length ? String(limits.length) : undefined}>
         {limits.length ? list(limits, ctx) : <p>No user cap or rate limit was established. That is not proof that none applies.</p>}
       </Disclosure>
       <Disclosure summary="Costs">

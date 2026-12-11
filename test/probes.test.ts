@@ -94,21 +94,19 @@ test("the dummy authorize probe sends only the dummy client, never follows an un
   } finally { gov.dispose(); await site.close(); }
 });
 
-test("probe selection: the model picks from the offered ids only; invalid picks are dropped; failure falls back to code order", async () => {
+test("probe selection is code: every offered probe runs when they fit, so nothing the old model choice could pick is lost", () => {
   const offered: ProbeCandidate[] = ["a", "b", "c"].map((x, i) => ({ id: `P${i}`, kind: "authorize-dummy", url: `https://h${x}.test/oauth/authorize`, purpose: "x", basis: "documented-in-source", issuerStatus: "not_applicable" }));
-  const llm = new FakeLlm(() => reply({ text: fence({ selections: [{ id: "P2", purpose: "check the documented authorize endpoint" }, { id: "P99", purpose: "invented" }, { id: "P0", purpose: "second" }] }) }));
-  const s = await selectProbes(offered, llm, { maxProbes: 12, maxPerHost: 2 });
-  assert.equal(s.source, "model");
-  assert.deepEqual(s.selected.map((x) => x.candidate.id), ["P2", "P0"]);
-  assert.deepEqual(s.selected.map((x) => x.purpose), ["check the documented authorize endpoint", "second"]);
-  assert.equal(llm.calls[0]!.webSearch, undefined);
-  assert.equal(llm.calls[0]!.nativeFetch, undefined, "selection call has no tools");
-  const failing = new FakeLlm(() => reply({ ok: false, text: "", error: "boom" }));
-  const f = await selectProbes(offered, failing, { maxProbes: 2, maxPerHost: 2 });
-  assert.equal(f.source, "fallback");
-  assert.deepEqual(f.selected.map((x) => x.candidate.id), ["P0", "P1"], "deterministic order, capped");
-  const junk = new FakeLlm(() => reply({ text: "not json at all" }));
-  assert.equal((await selectProbes(offered, junk, { maxProbes: 12, maxPerHost: 2 })).source, "fallback");
+  assert.deepEqual(selectProbes(offered, { maxProbes: 12, maxPerHost: 2 }).selected.map((x) => x.candidate.id), ["P0", "P1", "P2"]);
+});
+
+test("probe selection over the limit takes one of each kind first (console, authorization, metadata), within the per-host limit", () => {
+  const c = (id: string, kind: ProbeCandidate["kind"], host: string): ProbeCandidate => ({ id, kind, url: `https://${host}/x`, purpose: id, basis: "documented-in-source", issuerStatus: "not_applicable" });
+  const offered = [c("m1", "rfc8414", "a.test"), c("m2", "oidc", "a.test"), c("m3", "rfc8414", "b.test"), c("z1", "authorize-dummy", "c.test"), c("z2", "authorize-dummy", "d.test"), c("con", "console", "e.test")];
+  const got = selectProbes(offered, { maxProbes: 3, maxPerHost: 2 });
+  assert.deepEqual(got.selected.map((x) => x.candidate.id), ["con", "z1", "m1"]);
+  assert.equal(got.dropped.length, 3);
+  const oneHost = selectProbes([c("a1", "authorize-dummy", "a.test"), c("a2", "authorize-dummy", "a.test"), c("a3", "authorize-dummy", "a.test")], { maxProbes: 12, maxPerHost: 2 });
+  assert.deepEqual(oneHost.selected.map((x) => x.candidate.id), ["a1", "a2"]);
 });
 
 // Probe wording may state only what the response shows (live finding 2026-12-07).

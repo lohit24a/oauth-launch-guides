@@ -340,3 +340,24 @@ test("an open setup question sends the reader to a registration page, never a to
   assert.ok(!/authorized-by|oauth-overview/.test(none.verdict.nextAction.text), "no registration page: the homepage, not a generic authentication page");
   assert.match(none.verdict.nextAction.text, /Check https:\/\/acme\.test\//);
 });
+
+// ---- open requirements: a rejected statement keeps only its own route open (D02, 2026-12-11) ----
+const gapFor = (routes: string, over: Partial<Claim> = {}) => mkClaim({ field: routes === "own_test" ? "testing" : routes === "own_production" ? "production" : "registration", topic: "unknown_gap", label: "Unknown", critical: false, evidence: [], gap: `open_requirement:${routes} — the statement's citation could not be matched`, text: `A security or certification review for launch is mentioned on https://acme.test/docs/review but could not be verified.`, ...over });
+
+test("a launch requirement that could not be verified leaves testing established and keeps only launch open", () => {
+  const g = live([...base(), gapFor("own_production")]);
+  assert.deepEqual(v(g), ["self_service", "unknown"]);
+  assert.ok(g.routes[1]!.reasons.includes("open_requirement"));
+  assert.match(g.verdict.nextAction.text + g.verdict.sentence + (g.verdict.biggestBlocker?.text ?? ""), /certification review for launch is mentioned on https:\/\/acme\.test\/docs\/review/, "named in plain words");
+});
+
+test("a sandbox requirement that could not be verified never blocks launch", () => {
+  assert.deepEqual(v(live([...base(), gapFor("own_test")])), ["unknown", "self_service"]);
+});
+
+test("a registration requirement that could not be verified keeps both routes open, and the headline still states validated access", () => {
+  const g = live([...base(), gapFor("own_test+own_production")]);
+  assert.deepEqual(v(g), ["unknown", "unknown"]);
+  assert.match(g.verdict.sentence, /Documented: You can test with your own account before review\./, "validated access reaches the summary");
+  assert.doesNotMatch(g.verdict.sentence, /test access is not yet confirmed/);
+});

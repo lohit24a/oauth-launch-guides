@@ -89,11 +89,11 @@ test("requirement fields that were never assessed block a positive verdict inste
 
 // ---- prerequisites are not lost: normalization ----
 test("a requirement beyond the claim limit is kept ahead of descriptive claims", async () => {
-  const many = Array.from({ length: 14 }, (_, i) => mc({ key: `d${i}` }));
+  const many = Array.from({ length: 16 }, (_, i) => mc({ key: `d${i}`, text: `Statement ${i}.` }));
   const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ claims: asCited(c.user, [...many, mc({ key: "late", topic: "gate", gate: gate({ kind: "prerequisite", route: "any", requirement: "redirect_url" }) })]) }) }));
   const packet = makePacket();
   const r = await normalizePacket(packet, contextFromPacket(packet, [], "2026-12-08"), llm, { timeoutMs: 1000 });
-  assert.equal(r.candidates.length, 12);
+  assert.equal(r.candidates.length, 14);
   assert.ok((r.candidates as Array<{ key: string }>).some((c) => c.key === "late"));
 });
 

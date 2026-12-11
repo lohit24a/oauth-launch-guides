@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { DISCOVERY_RULES, SERVICE_RULES, type LaneRules, type ServiceRoute } from "../../src/lib/net/policy.ts";
 import type { TransportDeps } from "../../src/lib/net/transport.ts";
 
-export interface Route { status?: number; headers?: Record<string, string>; body?: string; delayMs?: number; hang?: boolean; location?: string }
+export interface Route { status?: number; headers?: Record<string, string>; body?: string | Buffer; delayMs?: number; hang?: boolean; location?: string }
 export interface Site {
   port: number;
   rules: LaneRules;

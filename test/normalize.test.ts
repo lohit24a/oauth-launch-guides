@@ -168,7 +168,7 @@ function sectionedPacket(): ResearchPacket {
 test("normalization shows each finding's passages with its section heading and neighbours, never the next section", () => {
   const p = sectionedPacket();
   const input = buildNormalizationInput(p, ctxOf(p));
-  assert.match(input.user, /^\[P1\.1\] ## Using the API$/m);
+  assert.match(input.user, /^## Using the API$/m, "headings are context without an id");
   assert.match(input.user, /^\[P1\.2\] We invite anyone/m);
   assert.match(input.user, /^\[P1\.4\] You can use our services/m);
   assert.doesNotMatch(input.user, /Each person may hold one account/, "neighbours stop at the next heading");

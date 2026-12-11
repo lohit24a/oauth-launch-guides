@@ -96,9 +96,23 @@ test("link ranking: certification, terms, specification and introduction pages a
   for (const must of [`${www}/help/articles/market-your-integration`, `${www}/terms-of-service`, `${dev}/openapi.json`, `${dev}/api/v1/introduction.md`]) assert.ok(picked.includes(must), `${must} in ${picked.join(" ")}`);
 });
 
-test("link ranking: one directory cannot take every slot", () => {
-  const picked = rankLinks(Array.from({ length: 8 }, (_, i) => `${www}/developers/apps/app${i}`), [], 6);
-  assert.equal(picked.length, 3);
+test("link ranking: documentation kept in one directory is all reachable; there is no per-directory limit (D04)", () => {
+  const flat = ["oauth-keys", "oauth-grant-flow", "development-sandboxes", "marketplace-review", "install-your-app", "rate-limits", "token-lifetime", "app-permissions", "register-an-app", "verification", "private-apps", "access-levels", "scopes", "certification", "publish-your-app", "admin-approval", "redirect-uris", "client-credentials", "service-accounts", "distribution"].map((s) => `https://developers.acme.com/documentation/${s}`);
+  const picked = rankLinks(flat, [], 30);
+  assert.ok(picked.length >= 18, `${picked.length} of 20 taken: ${flat.filter((u) => !picked.includes(u)).join(" ")}`);
+});
+
+test("app creation and developer account pages count as registration, whatever the word order", () => {
+  for (const slug of ["building-apps-create-new", "create-an-app", "registering-a-developer-account", "apps-creating-your-first"]) {
+    assert.equal(linkTopic(new URL(`https://developers.acme.test/documentation/${slug}`)).topic, "registration", slug);
+  }
+});
+
+test("getting started, quickstart and FAQ pages are followed, though their address names no topic", () => {
+  const d = "https://developers.acme.test/docs";
+  const picked = rankLinks([`${d}/getting-started/`, `${d}/quickstart`, "https://help.acme.test/knowledge/api-faq-12906", `${d}/team`], [], 10);
+  assert.equal(picked.length, 3, picked.join(" "));
+  assert.ok(!picked.includes(`${d}/team`));
 });
 
 test("a tiny script-only page is a shell, a small page with real text is not", () => {
@@ -113,9 +127,9 @@ test("when an official reference is a shell, the next search asks for the publis
     site.set(HOST, "/docs/api", { body: `<html><head><title>API Docs</title><script type="module" src="/assets/index-abc123def456.js"></script><link rel="stylesheet" href="/assets/index-abc123def456.css"><style>html,body{margin:unset}</style><meta name="viewport" content="width=device-width, initial-scale=1.0"><link id="favicon" rel="icon" type="image/svg+xml" href="./assets/favicon-abc123def456.svg"><link rel="preconnect" href="https://lichessish.test" crossorigin></head><body><div id="app"></div></body></html>` });
     const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/api`] }));
     await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
-    const later = llm.calls.filter((c) => c.purpose === "official_discovery").slice(1);
-    assert.ok(later.length > 0, "a gap round ran");
-    assert.match(later[0]!.user, /OpenAPI specification/);
+    const later = llm.calls.filter((c) => c.purpose === "official_discovery").slice(2); // after the two stage-1 searches
+    assert.ok(later.length > 0, "a follow-up search ran");
+    assert.ok(later.some((c) => /OpenAPI specification/.test(c.user)), later.map((c) => c.user).join(" | "));
   } finally { await site.close(); }
 });
 
@@ -303,7 +317,7 @@ test("discovery decisions: a page never offered is absent; an offered page says 
   const picked = rankLinks(links, [`${d}/install-links`], 6, { note: (u, decision) => notes.push([u, decision]), drop: (r) => drops.push(r) });
   const of = (u: string) => notes.find(([x]) => x === u)?.[1];
   for (const u of picked) assert.equal(of(u), "selected");
-  assert.equal(of(`${d}/guides/scope-list`), "topic_cap", "a fourth scope page: the topic already has three");
+  assert.equal(of(`${d}/guides/scope-list`), "selected", "no per-topic limit: a fourth page is taken while it still adds something");
   assert.equal(of(`${d}/install-links`), "requested_before");
   assert.equal(of(`${d}/never-linked`), undefined, "never offered: no entry at all");
   assert.ok(drops.includes("filtered") && drops.includes("no_topic"), "a sign-in page and a page with no topic are counted, not listed");
@@ -372,9 +386,8 @@ test("generic legal and marketing pages rank below developer documentation; deve
 test("topic coverage: consequential questions without a readable page get a slot before a second page on a covered question", () => {
   const d = "https://developers.acme.test/docs";
   const links = [`${d}/a/scopes`, `${d}/b/scope-reference`, `${d}/c/permissions`, `${d}/d/install-your-app`, `${d}/e/publish-your-app`, `${d}/f/register-an-app`, `${d}/g/request-upload-access`, `${d}/legal/terms`];
-  const plain = rankLinks(links, [], 4);
+  
   const covered = rankLinks(links, [], 4, { covered: new Set<string>() });
-  assert.ok(!plain.includes(`${d}/f/register-an-app`) || !plain.includes(`${d}/g/request-upload-access`), "by score alone one question can take most slots");
   assert.ok(covered.includes(`${d}/f/register-an-app`) && covered.includes(`${d}/g/request-upload-access`), covered.join(" "));
   assert.equal(new Set(covered.map((u) => linkTopic(new URL(u)).topic)).size, 4, "four slots, four questions");
   // a question already answered by a readable page does not get a second slot ahead of an open one

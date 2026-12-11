@@ -25,6 +25,8 @@ export interface GovFetchInit {
   maxBytes?: number;
   rules?: LaneRules;
   routes?: readonly ServiceRoute[];
+  /** Research-clock time after which this request is not started (page reading must leave the assessment its time). */
+  startByMs?: number;
 }
 
 export interface GovernorOptions {
@@ -84,9 +86,13 @@ export class RunGovernor {
   elapsedMs(): number { return Math.round(this.now() - this.startedAt); }
   remainingToTargetMs(): number { return Math.max(0, this.limits.deadlineTargetMs - this.elapsedMs()); }
   remainingToHardMs(): number { return Math.max(0, this.limits.deadlineHardMs - this.elapsedMs()); }
-  /** True when optional work with this expected duration is projected to finish inside the intended target. */
-  canStartOptional(estimatedMs: number): boolean {
-    return this.reason === null && this.elapsedMs() + estimatedMs <= this.limits.deadlineTargetMs;
+  private trusted: ((host: string) => boolean) | null = null;
+  /** Hosts this says yes to (verified official ones) are bounded by the run's request total, not the per-host limit. */
+  trust(isOfficial: (host: string) => boolean) { this.trusted = isOfficial; }
+  private hostLimit(host: string): number {
+    let official = false;
+    try { official = !!host && !!this.trusted?.(host); } catch { official = false; }
+    return official ? this.limits.http.maxRequests : this.limits.http.maxPerHost;
   }
 
   counters() {
@@ -119,7 +125,7 @@ export class RunGovernor {
   }
 
   private canCount(host: string): boolean {
-    return this.httpTotal < this.limits.http.maxRequests && (this.byHost.get(host) ?? 0) < this.limits.http.maxPerHost;
+    return this.httpTotal < this.limits.http.maxRequests && (this.byHost.get(host) ?? 0) < this.hostLimit(host);
   }
 
   async fetch(url: string, init: GovFetchInit): Promise<TransportResult> {
@@ -133,11 +139,14 @@ export class RunGovernor {
       try {
         this.assertOpen();
         if (this.httpTotal >= this.limits.http.maxRequests) throw new LimitError("http_requests", `${this.limits.http.maxRequests}`);
-        if ((this.byHost.get(host) ?? 0) >= this.limits.http.maxPerHost - (init.reserve ?? 0)) throw new LimitError("http_per_host", host);
+        if ((this.byHost.get(host) ?? 0) >= this.hostLimit(host) - (init.reserve ?? 0)) throw new LimitError("http_per_host", host);
         const remaining = this.remainingToHardMs();
         if (remaining <= 0) throw new LimitError("deadline");
         const defaultTimeout = init.kind === "probe" ? this.limits.http.probeTimeoutMs : this.limits.http.docsTimeoutMs;
-        const timeoutMs = Math.min(init.timeoutMs ?? defaultTimeout, remaining + 25); // +25 ms so the deadline abort wins the race
+        // decided once a slot is free: a request that waited past its start time is not made, and a late one is short
+        const untilStart = init.startByMs === undefined ? undefined : init.startByMs - this.elapsedMs();
+        if (untilStart !== undefined && untilStart <= 0) throw new LimitError("retrieval_time");
+        const timeoutMs = Math.min(init.timeoutMs ?? defaultTimeout, remaining + 25, ...(untilStart === undefined ? [] : [untilStart + 3_000])); // +25 ms so the deadline abort wins the race
         const maxBytes = init.maxBytes ?? (init.kind === "probe" ? this.limits.http.probeMaxBytes : this.limits.http.docsMaxBytes);
         this.httpTotal++;
         if (attempt > 0) this.httpRetries++;

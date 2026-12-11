@@ -121,7 +121,7 @@ const normalize = async (claims: unknown[], packet = makePacket()) => normalizeP
 
 test("every decision claim beyond the limit is recorded with what it asserted, not only requirements", async () => {
   const q = (quote: string) => [{ kind: "source", sourceId: SRC.official, quote }];
-  const requirements = Array.from({ length: 12 }, (_, i) => mc({ key: `r${i}`, topic: "gate", text: `Requirement ${i}.`, evidence: q(T.prereq), gate: gate({ kind: "prerequisite", route: "any", requirement: `req_${i}` }) }));
+  const requirements = Array.from({ length: 14 }, (_, i) => mc({ key: `r${i}`, topic: "gate", text: `Requirement ${i}.`, evidence: q(T.prereq), gate: gate({ kind: "prerequisite", route: "any", requirement: `req_${i}` }) }));
   const r = await normalize([
     ...requirements,
     mc({ key: "free", topic: "gate", text: "No review in test mode.", evidence: q(T.noReview), gate: gate({ kind: "no_approval_required", route: "own_test" }) }),
@@ -129,7 +129,7 @@ test("every decision claim beyond the limit is recorded with what it asserted, n
     mc({ key: "only", text: "Applies to partners.", evidence: q(T.partner), appliesTo: "partners" }),
     mc({ key: "plain" }),
   ]);
-  assert.equal(r.candidates.length, 12);
+  assert.equal(r.candidates.length, 14);
   assert.deepEqual(r.modelRejections.map((x) => [x.key, x.critical, x.reasons[0], x.gate?.kind ?? x.conditions?.appliesTo]), [
     ["free", true, "claim_limit", "no_approval_required"], ["wait", true, "claim_limit", "wait_time"], ["only", true, "claim_limit", "partners"],
   ]);
@@ -142,17 +142,19 @@ test("access and credential statements are chosen before descriptive claims", as
 
 test("setup findings the model could not fit are recorded; below the limit its judgement stands", async () => {
   const packet = withFindings({ testing: [found("t1", T.noReview)], registration: [found("g1", T.register)], production: [found("p1", T.pkce)] });
-  assert.deepEqual((await normalize(filler(12), packet)).unprocessed, ["testing", "registration"], "p1's passage did become a claim");
+  assert.deepEqual((await normalize(filler(14), packet)).unprocessed, ["testing", "registration"], "p1's passage did become a claim");
   assert.deepEqual((await normalize(filler(3), packet)).unprocessed, []);
 });
 
-test("findings beyond the input limit are recorded, setup and approval findings are sent first, identity is not sent", async () => {
+test("findings quoting the same text are sent once; setup and approval findings come first, identity is not sent, none is left unsent", async () => {
   const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => found(`${prefix}${i}`, QUOTES[i % QUOTES.length]!));
   const packet = withFindings({ application_identity: many("id", 2), authentication: many("a", 3), production: many("p", 20), testing: many("t", 8), registration: many("g", 3) });
   const input = buildNormalizationInput(packet, contextFromPacket(packet, [], "2026-12-08"));
   assert.doesNotMatch(input.user, /FINDING id0 /);
   assert.ok(input.user.indexOf("FINDING p0 ") < input.user.indexOf("FINDING t0 "));
-  assert.deepEqual((await normalize([], packet)).unprocessed, ["registration"]);
+  for (const id of ["a0", "a2", "p0", "p19", "t7", "g2"]) assert.ok(input.user.includes(`FINDING ${id} `), id);
+  assert.ok(!/^FINDING t0 /m.test(input.user) && input.user.includes("(FINDING t0 field=testing"), "t0 quotes the same text as p0, so it is listed with p0, not sent twice");
+  assert.deepEqual((await normalize([], packet)).unprocessed, []);
 });
 
 test("a finding that could not be processed blocks a positive verdict on its route", async () => {
@@ -160,7 +162,7 @@ test("a finding that could not be processed blocks a positive verdict on its rou
   const claims = [
     mc({ key: "reg", field: "registration", topic: "gate", text: "Create an application in the developer console.", evidence: q(T.register), gate: gate({ kind: "route_available", route: "any", mechanism: "oauth_app" }), component: "registration_path" }),
     mc({ key: "ex", field: "production", topic: "gate", text: "Test mode needs no review.", evidence: q(T.noReview), gate: gate({ kind: "no_approval_required", route: "any" }) }),
-    ...filler(10),
+    ...filler(12),
   ];
   const run = async (packet: ReturnType<typeof makePacket>) => {
     const g = buildGuide(await buildLedger(packet, { llm: ledgerModel({ claims }), evaluationDate: "2026-12-08" }), {}, "2026-12-08");

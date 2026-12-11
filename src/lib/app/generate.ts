@@ -22,6 +22,10 @@ import { runResearch } from "../research/run.ts";
 import type { Diagnostics, ResearchPacket } from "../research/types.ts";
 import type { ReaderOptions } from "../sources/reader.ts";
 import { sameName } from "../research/identity.ts";
+import { buildGuide } from "../guide/build.ts";
+import { serializeScenario } from "../guide/scenario.ts";
+import { scenarioUrlFor } from "../guide/scenarioUrl.ts";
+import { WHO_SCENARIO, type Who } from "../guide/who.ts";
 import type { NoGuideCategory, Stage, StreamLine, TerminalLine } from "./protocol.ts";
 import type { TraceFactory } from "./trace.ts";
 
@@ -105,8 +109,12 @@ export function identityDiagnostics(runId: string, packet: ResearchPacket, enter
 /** The stored research diagnostics, as short strings under one hard size cap (each clipped with a marker). */
 export const DIAGNOSTICS_MAX_CHARS = 12_000;
 const clipTo = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, Math.max(0, max - 32))}…+${s.length - Math.max(0, max - 32)} chars clipped`);
-export function diagnosticStrings({ rounds, diagnostics }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics }): Record<string, string> {
+export function diagnosticStrings({ rounds, diagnostics, gaps, overflow, reader }: { rounds: ResearchPacket["rounds"]; diagnostics?: Diagnostics; gaps?: string; overflow?: string; reader?: string }): Record<string, string> {
   const out: Record<string, string> = {};
+  if (reader) out["reader"] = reader;
+  if (overflow) out["overflow"] = clipTo(overflow, 300);
+  if (gaps) out["gaps"] = clipTo(gaps, 800);
+  if (diagnostics?.admissions?.length) out["admission"] = clipTo(diagnostics.admissions.map((a) => `${a.step}@${a.atMs}ms:est${a.estMs}ms:${a.ok ? "ok" : a.reason ?? "no"}`).join(";"), 700);
   const t = diagnostics?.targetedSearch;
   const r = [...(t ? [`t:${t.status}${t.reason ? `:${t.reason}` : ""}:${t.topics.join(",")}`] : []), ...rounds.map((x) => `r${x.round}:${x.kind}:${x.status}${x.reason ? `:${x.reason}` : ""}:${x.fields.join(",")}`)].join(";");
   if (r) out["rounds"] = clipTo(r, 1_500);
@@ -116,7 +124,7 @@ export function diagnosticStrings({ rounds, diagnostics }: { rounds: ResearchPac
     out["citationIssues"] = clipTo(c, 3_000);
   }
   if (diagnostics?.assessments?.length) {
-    const a = diagnostics.assessments.map((x) => `r${x.round}[considered=${x.considered}]: ${x.chosen.map((c) => `${c.id}:${c.shown}/${c.total}${c.cut ? "cut" : ""}`).join(",")}${x.excluded.length ? ` excluded ${x.excluded.map((e) => `${e.id}:${e.reason}`).join(",")}` : ""}`).join(";");
+    const a = diagnostics.assessments.map((x) => `r${x.round}[considered=${x.considered}]: ${x.chosen.map((c) => `${c.id}:${c.shown}/${c.total}${c.cut ? "cut" : ""}${c.ids ? `[${c.ids}]` : ""}`).join(",")}${x.excluded.length ? ` excluded ${x.excluded.map((e) => `${e.id}:${e.reason}`).join(",")}` : ""}`).join(";");
     out["assessment"] = clipTo(a, 2_500);
   }
   if (diagnostics?.discovery.length) {
@@ -143,6 +151,14 @@ export function replyMetrics(diags: Array<{ status?: string; servedModel?: strin
   };
 }
 
+/** What did not fit: decision claims over the limit, claims the support check never reached, fields not fully processed. */
+function overflowOf(ledger: Awaited<ReturnType<typeof buildLedger>>): string {
+  const over = ledger.rejected.filter((r) => r.reasons[0] === "claim_limit").length;
+  const unchecked = ledger.claims.filter((c) => c.validation.reasons.includes("semantic_not_covered")).length;
+  const fields = ledger.claims.filter((c) => c.gap?.startsWith("assessment_unavailable:claim_limit")).map((c) => c.field);
+  return `claims_over_limit=${over},not_checked=${unchecked}${fields.length ? `,unprocessed=${fields.join("+")}` : ""}`;
+}
+
 const host = (u: string) => { try { return new URL(u).host; } catch { return u.slice(0, 60); } };
 
 async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
@@ -151,7 +167,17 @@ async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise
   finally { clearTimeout(t); }
 }
 
-export async function generate(input: { query: string; visitor: string }, deps: GenerateDeps, emit: (l: StreamLine) => void, signal: AbortSignal): Promise<TerminalLine> {
+/** A reviewed guide opens on the visitor's audience when it asks that question; otherwise on its own default view. */
+function curatedPath(c: NonNullable<ReturnType<CuratedRegistry["latest"]>>, who?: Who): string {
+  const base = `/guides/${c.slug}`;
+  if (!who) return base;
+  const r = buildGuide(c.ledger, {}, c.evaluationDate, { mode: "curated", reviewed: true });
+  const { audience } = WHO_SCENARIO[who];
+  const asked = r.kind === "guide" && r.guide.questions.some((q) => q.id === "audience" && q.options.some((o) => o.id === audience));
+  return asked ? scenarioUrlFor(base, { audience }) : base;
+}
+
+export async function generate(input: { query: string; visitor: string; who?: Who }, deps: GenerateDeps, emit: (l: StreamLine) => void, signal: AbortSignal): Promise<TerminalLine> {
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const secrets = deps.secrets ?? [];
@@ -167,7 +193,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
   if (match.kind === "ambiguous") return end({ type: "disambiguation", message: match.message, choices: match.choices });
   if (match.kind === "entry") {
     const curated = deps.curated.latest(match.entry.id);
-    if (curated) return end({ type: "curated", path: `/guides/${curated.slug}`, name: match.entry.name });
+    if (curated) return end({ type: "curated", path: curatedPath(curated, input.who), name: match.entry.name });
   }
   const norm = normalizeInput(input.query, deps.http?.rules ?? DISCOVERY_RULES);
   if (!norm.ok) return end({ type: "no_guide", category: "rejected_input", message: NO_GUIDE.rejected_input });
@@ -190,10 +216,11 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     guard.setHold({ usd: RUN_PLAN.ledgerUsd, requests: RUN_PLAN.ledgerCalls });
     const over = deps.researchLimits ?? {};
     const packet = await runResearch(query, {
+      ...(input.who ? { who: input.who } : {}),
       runId, secrets, signal: requestSignal, ...(deps.http ? { http: deps.http } : {}), ...(deps.reader ? { reader: deps.reader } : {}),
       // research must leave the evidence stage its worst-case time (normalization + support-check timeouts) and persistence
       remainingUsd: (o) => guard.remainingUsd(o),
-      protectEndMs: Math.max(0, cutoffMs - persistMs - (STAGE_DEFAULTS.normalizationTimeoutMs + STAGE_DEFAULTS.semanticTimeoutMs) - elapsed()),
+      cutoffMs: Math.max(0, cutoffMs - elapsed()),
       llm: model,
       limits: { ...over, deadlineTargetMs: over.deadlineTargetMs ?? RUN_PLAN.researchTargetMs, deadlineHardMs: over.deadlineHardMs ?? RUN_PLAN.researchHardMs, claude: { maxCalls: RUN_PLAN.totalCalls - RUN_PLAN.ledgerCalls, ...over.claude } },
       onEvent: (e) => activity("research", e.kind, e.message),
@@ -215,6 +242,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
 
     // ---- 4. evidence ledger and five validation layers, on the same deadline, guard and call allowance ----
     const evidenceStart = elapsed();
+    let gapOutcomes: string | undefined;
     const stage = { ...STAGE_DEFAULTS, cutoffMs: cutoffMs - persistMs };
     const limits = continuationLimits(defaultLimits(), { elapsedMs: evidenceStart, claudeCalls: packet.metrics.claude.calls }, stage);
     const gov = new RunGovernor(limits, { signal: requestSignal });
@@ -224,7 +252,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     activity("evidence", "validation_started", "Checking every finding against the retrieved text before it can affect the guide");
     let ledger;
     try {
-      ledger = await buildLedger(packet, { llm, evaluationDate, ...(deps.human ? { human: deps.human } : {}), events, clock: gov, stage });
+      ledger = await buildLedger(packet, { onGaps: (s) => { gapOutcomes = s; }, llm, evaluationDate, ...(deps.human ? { human: deps.human } : {}), events, clock: gov, stage, spend: guard });
     } finally { gov.dispose(); }
     trace?.save("ledger", ledger);
     if (signal.aborted) return cancelled();
@@ -243,10 +271,12 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     };
     // the stored record also keeps the research diagnostics (rounds, rejected citations, discovery decisions); they are
     // never streamed: the visitor's completion line carries `metrics` exactly as before
-    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", evaluationDate, now: now(), pipeline: { ...metrics, ...diagnosticStrings({ rounds: packet.rounds, diagnostics: packet.metrics.diagnostics }) } });
+    const chosen = input.who ? WHO_SCENARIO[input.who] : undefined;
+    const built = buildSnapshot(ledger, { reviewStatus: "ai_generated", ...(chosen ? { selected: chosen } : {}), evaluationDate, now: now(), pipeline: { ...metrics, ...diagnosticStrings({ rounds: packet.rounds, diagnostics: packet.metrics.diagnostics, ...(gapOutcomes ? { gaps: gapOutcomes } : {}), overflow: overflowOf(ledger), reader: !deps.reader?.enabled ? "off" : deps.reader.apiKey ? "authenticated" : "anonymous" }) } });
     if (built.kind === "no_guide") { status = "completed"; return end({ type: "no_guide", category: "not_verified", message: built.message }); }
     const snapshot: Snapshot = built.snapshot;
-    const summary = () => { const g = variantOf(snapshot, "")!; return { sentence: g.verdict.sentence, blocker: g.verdict.biggestBlocker?.text ?? "No blocker was established.", nextAction: g.verdict.nextAction.text }; };
+    const chosenKey = chosen && variantOf(snapshot, serializeScenario(chosen)) ? serializeScenario(chosen) : "";
+    const summary = () => { const g = variantOf(snapshot, chosenKey)!; return { sentence: g.verdict.sentence, blocker: g.verdict.biggestBlocker?.text ?? "No blocker was established.", nextAction: g.verdict.nextAction.text }; };
     try { assertPublishable(snapshot, deps.provenance, deps.store.kind); }
     catch { return end({ type: "error", code: "unpublishable", message: "The result did not pass the publication checks, so it was not saved.", summary: summary() }); }
     if (requestSignal.aborted) return end({ type: "error", code: "deadline", message: "The time limit was reached before the guide could be saved. No share link was created.", summary: summary() });
@@ -257,7 +287,7 @@ export async function generate(input: { query: string; visitor: string }, deps: 
     try { shareId = await withTimeout(deps.store.save(newShareId(), snapshot, contentSha(snapshot)), persistMs, "persist_timeout"); }
     catch { return end({ type: "error", code: "persistence_failed", message: "The guide could not be saved, so there is no share link. This is not a completed result.", summary: summary() }); }
     status = "completed";
-    return end({ type: "complete", shareId, path: `/g/${shareId}`, metrics: { ...metrics, persistMs: elapsed() - saveStart, totalMs: elapsed() } });
+    return end({ type: "complete", shareId, path: chosen && chosenKey ? scenarioUrlFor(`/g/${shareId}`, chosen) : `/g/${shareId}`, metrics: { ...metrics, persistMs: elapsed() - saveStart, totalMs: elapsed() } });
   } catch (e) {
     return end({ type: "error", code: "internal", message: `The run failed before a guide could be produced (${redact(String((e as Error)?.name ?? "error"), secrets)}). Nothing was saved.` });
   } finally {

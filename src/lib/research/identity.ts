@@ -8,11 +8,14 @@ import { validateUrl } from "../net/policy.ts";
 import type { RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
 import type { SourceStore, SourceRecord } from "../sources/store.ts";
-import { apexOf, entityKeyFor, isSharedPlatformHost, normalizeHost, type IdentityScope } from "../sources/classify.ts";
+import { apexOf, classifySource, entityKeyFor, isSharedPlatformHost, normalizeHost, type IdentityScope } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import type { NormalizedInput } from "./input.ts";
 import { parseJsonReply } from "./json.ts";
 import type { Identity, IdentityCandidate } from "./types.ts";
+
+/** A same-site host whose first label says it holds developer documentation. */
+const DOCS_HOST_LABEL = /^(?:developers?|docs?|api|apidocs|devdocs|dev)\./;
 
 export interface IdentityCtx { gov: RunGovernor; store: SourceStore; llm: LlmPort; events: EventSink; secrets: string[] }
 
@@ -329,14 +332,21 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
   if (chosen.rec.url !== chosen.rec.finalUrl && normalizeHost(new URL(chosen.rec.url).hostname) !== host) assumptions.push(`The submitted address redirects to ${host}; the final host defines the application identity (redirect observed).`);
   // docs hosts claimed by the model count only if they share the verified apex, sit under the verified path, or are linked from the verified homepage
   const linkedHosts = new Set(chosen.rec.links.map((l) => { try { return normalizeHost(new URL(l).hostname); } catch { return ""; } }));
+  const sameSite = (h: string) => officialApexes.some((a) => h === a || h.endsWith("." + a));
+  const addHost = (h: string) => { if (!officialHosts.includes(h)) officialHosts.push(h); };
   for (const d of chosen.raw?.docsUrls ?? []) {
     const dv = validateUrl(d, gov.rules);
     if (!dv.ok) continue;
     const dh = normalizeHost(dv.url.hostname);
-    if (officialApexes.some((a) => dh === a || dh.endsWith("." + a)) || officialHosts.includes(dh) || isUnderPrefix(dv.url, officialPathPrefixes)) continue;
+    if (officialHosts.includes(dh) || isUnderPrefix(dv.url, officialPathPrefixes)) continue;
+    // a same-site documentation host is read and probed like the homepage; its forum or user pages stay unofficial
+    if (sameSite(dh)) { if (classifySource(dv.url, { officialHosts, officialApexes, officialPathPrefixes }).class === "official") addHost(dh); continue; }
     if (!isSharedPlatformHost(dh) && linkedHosts.has(dh)) officialHosts.push(dh);
     else assumptions.push(`Docs host ${dh} was proposed but is not linked from the verified homepage; it stays unverified until an official page links to it.`);
   }
+  // documentation hosts the homepage itself links to, and the bare domain behind a www address
+  for (const h of linkedHosts) if (sameSite(h) && DOCS_HOST_LABEL.test(h)) addHost(h);
+  if (host.startsWith("www.") && officialApexes.includes(host.slice(4))) addHost(host.slice(4));
   const canonicalName = input.kind === "name" ? chosen.cand.name
     : ek.shared && ek.pathPrefix ? ek.pathPrefix.slice(1)
     : addressName ? addressName.slice(0, 80)

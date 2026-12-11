@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { useRouter } from "next/navigation";
 import { readEventStream, type ActivityLine } from "../../../src/lib/app/protocol.ts";
 import { canStart, connection, describeOutcome, reduceProgress, type NodeStatus, type Outcome } from "../../../src/lib/app/progress.ts";
+import { WHO_CHOICES, type Who } from "../../../src/lib/guide/who.ts";
 import { Disclosure } from "../guide/Disclosure.tsx";
 import { Icon, type IconName } from "../guide/Icon.tsx";
 
@@ -37,6 +38,7 @@ export function Discover({ copy, visual, researchEnabled, reviewedQueries, quick
   const [endedAt, setEndedAt] = useState<number | null>(null);
   const [lastSeen, setLastSeen] = useState<number | null>(null);
   const [empty, setEmpty] = useState(false);
+  const [who, setWho] = useState<Who | "">("");
   const busy = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -50,7 +52,7 @@ export function Discover({ copy, visual, researchEnabled, reviewedQueries, quick
     setStartedAt(Date.now()); setPhase("running");
     let end: Outcome;
     try {
-      const res = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q }), signal: ac.signal });
+      const res = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q, ...(who ? { who } : {}) }), signal: ac.signal });
       if (!res.ok || !res.body) end = { type: "request_failed", reachable: true, message: `The request wasn't accepted (HTTP ${res.status}). Check the application name or website and try again.` };
       else {
         const r = await readEventStream(res.body, (l) => { setLastSeen(Date.now()); if (l.type === "activity") setLines((prev) => [...prev, l]); });
@@ -95,6 +97,12 @@ export function Discover({ copy, visual, researchEnabled, reviewedQueries, quick
                 <button type="submit" className="h-go" disabled={running}>{running ? "Researching…" : <>Get launch guide<Icon name="arrow" size={18} /></>}</button>
               </div>
               {empty ? <p id="q-error" className="h-field-error" role="alert"><Icon name="alert" size={16} />Enter an application name or website to continue.</p> : null}
+              <div className="h-who">
+                <label htmlFor="who">Who will connect? <span className="muted">(optional)</span></label>
+                <select id="who" name="who" value={who} onChange={(e) => setWho(e.target.value as Who | "")} disabled={running}>
+                  {WHO_CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </div>
               <p id="q-hint" className="h-hint">Press Enter to search. A website is checked against the application it names.</p>
             </form>
             <div className="h-quick" role="group" aria-label="Open a reviewed guide">

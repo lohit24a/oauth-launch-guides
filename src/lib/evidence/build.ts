@@ -15,8 +15,12 @@ import { LedgerSchema, SEMANTIC_DISCLAIMER, type Candidate, type Claim, type Led
 import { fallbackCandidates, normalizePacket, observationCandidates, type NormalizationResult } from "./normalize.ts";
 import { classifyPolicy, conflictCandidates } from "./policy.ts";
 import { scopeCandidates } from "./scopes.ts";
-import { applySemantic, resolveConflicts, semanticCheck, type SemanticReport } from "./semantic.ts";
+import { applySemantic, resolveConflicts, semanticCheck, type GapCheck, type SemanticReport } from "./semantic.ts";
+import { gapClaim, gapChecks, openRoutes } from "./openItems.ts";
 import { contextFromPacket, validateCandidates } from "./validate.ts";
+import { normalizeQuoteText } from "./text.ts";
+import { reservationUsd, type BudgetGuard } from "../claude/budgetGuard.ts";
+import { SUPPORT_CHECK_MS } from "../research/admission.ts";
 import { refFromProbe } from "./observations.ts";
 
 export interface Clock { elapsedMs(): number; remainingToTargetMs(): number; remainingToHardMs(): number }
@@ -32,7 +36,15 @@ export interface LedgerBuildOptions {
   authored?: Candidate[];
   /** An earlier build of the same guide: a claim identical to one it validated keeps that judgement. */
   previous?: Ledger;
+  /** Told which statements with unmatched citations stayed open, and which validated claim closed the others. */
+  onGaps?: (summary: string) => void;
+  /** The run's spend guard: the support check's call and money are held before normalization starts. */
+  spend?: Pick<BudgetGuard, "remainingUsd" | "setHold" | "releaseHold">;
 }
+
+/** What one normalization call and the support check can reserve at most (prompt estimate and output ceiling). */
+export const NORMALIZATION_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 12_000, maxTokens: 12_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+export const SUPPORT_CHECK_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 40_000, maxTokens: 12_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
 
 /** Identity components credited by Phase 2A's DETERMINISTIC identity verification (verbatim excerpts, not model output). */
 function identityCandidates(packet: ResearchPacket): Candidate[] {
@@ -52,6 +64,25 @@ function identityCandidates(packet: ResearchPacket): Candidate[] {
 const stable = (v: unknown): string => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${k}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v));
 /** Everything the support check judges, without ids, timestamps or its own result. */
 const judged = (c: Claim) => stable({ key: c.key, field: c.field, topic: c.topic, text: c.text, label: c.label, gate: c.gate, component: c.component, componentStatus: c.componentStatus, conditions: c.conditions, policy: { status: c.policy.status, effectiveAt: c.policy.effectiveAt, publishedAt: c.policy.publishedAt }, evidence: c.evidence.map((e) => (e.kind === "source" ? { sourceId: e.sourceId, quote: e.quote } : e)) });
+
+const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const quoted = (c: Claim) => c.evidence.flatMap((e) => (e.kind === "source" ? [{ sourceId: e.sourceId, quote: normalizeQuoteText(e.quote) }] : []));
+const asserts = (c: Claim) => stable({ field: c.field, topic: c.topic, label: c.label, gate: c.gate, component: c.component, componentStatus: c.componentStatus, conditions: c.conditions, limit: c.limit, status: c.policy.status, effectiveAt: c.policy.effectiveAt });
+/**
+ * Two findings (or the two parallel calls) can state one fact twice. Claims asserting exactly the same thing, in the
+ * same words or under the same named requirement, from overlapping quotes are checked once; anything else stays.
+ */
+export function mergeEquivalent(claims: Claim[]): Claim[] {
+  const kept: Claim[] = [];
+  for (const c of claims) {
+    const mine = quoted(c);
+    const i = !mine.length ? -1 : kept.findIndex((k) => asserts(k) === asserts(c) && (words(k.text) === words(c.text) || (!!c.gate?.requirement && k.gate?.requirement === c.gate.requirement))
+      && quoted(k).some((a) => mine.some((b) => a.sourceId === b.sourceId && (a.quote.includes(b.quote) || b.quote.includes(a.quote)))));
+    if (i < 0) kept.push(c);
+    else if (c.critical && !kept[i]!.critical) kept[i] = c;
+  }
+  return kept;
+}
 
 /** Do not ask again about an unchanged claim on an unchanged page: its earlier judgement stands. */
 function carryJudgements(claims: Claim[], previous: Ledger, packet: ResearchPacket): Claim[] {
@@ -76,6 +107,8 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
   const human = resolved ? (opts.human ?? []).filter((h) => matchesIdentity(h, { ...(id.canonicalName ? { canonicalName: id.canonicalName } : {}), ...(id.provider ? { provider: id.provider } : {}), officialHosts: id.officialHosts })) : [];
   const humanRefs = human.map(refFromHuman);
   const ctx = contextFromPacket(packet, humanRefs, opts.evaluationDate);
+  /** A stage's own time limit, shortened so the run's deadline (less what must still follow) is never passed. */
+  const within = (limitMs: number, afterMs: number) => (opts.clock ? Math.max(5_000, Math.min(limitMs, opts.clock.remainingToHardMs() - afterMs)) : limitMs);
 
   let claims: Claim[] = [];
   let rejected: Rejected[] = [];
@@ -89,7 +122,14 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     else if (opts.clock && opts.clock.remainingToHardMs() <= 0) {
       const f = fallbackCandidates(packet);
       norm = { status: "fallback", reason: "deadline_before_normalization", candidates: f.candidates, modelRejections: f.rejectedParaphrases, usage: norm.usage, elapsedMs: 0 };
-    } else norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs: stage.normalizationTimeoutMs });
+    } else {
+      // two parallel calls only when they and the support check can all be paid; the support check's share is held first
+      const parallel = !opts.spend || opts.spend.remainingUsd() >= 2 * NORMALIZATION_RESERVE_USD + SUPPORT_CHECK_RESERVE_USD;
+      opts.spend?.setHold({ usd: SUPPORT_CHECK_RESERVE_USD, requests: 1 });
+      try {
+        norm = await normalizePacket(packet, ctx, opts.llm, { timeoutMs: within(stage.normalizationTimeoutMs, SUPPORT_CHECK_MS), parallel });
+      } finally { opts.spend?.releaseHold(); }
+    }
     ev?.emit("normalization_finished", `Normalization ${norm.status}${norm.reason ? ` (${norm.reason})` : ""}: ${norm.candidates.length} candidate claims`, { status: norm.status, candidates: norm.candidates.length });
 
     // ---- layers 1-4 (deterministic) ----
@@ -102,12 +142,17 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
     rejected = [...norm.modelRejections, ...v.rejected];
     const pol = classifyPolicy(v.claims, opts.evaluationDate);
     rejected.push(...pol.rejected);
-    claims = opts.previous ? carryJudgements(pol.claims, opts.previous, packet) : pol.claims;
+    const distinct = opts.authored ? pol.claims : mergeEquivalent(pol.claims);
+    claims = opts.previous ? carryJudgements(distinct, opts.previous, packet) : distinct;
     const pairs = conflictCandidates(claims, opts.evaluationDate);
+    // statements rejected for their citation that could restrict a route: the support check judges whether another
+    // validated requirement establishes the same thing
+    const open = packet.fields.flatMap((f) => f.openItems ?? []);
+    const gaps: GapCheck[] = gapChecks(open, claims);
 
     // ---- layer 5: ONE batched AI support check; only critical claims once the useful-result target has passed ----
     if (opts.clock && opts.clock.remainingToHardMs() <= 0) report = skippedReport("deadline");
-    else report = await semanticCheck({ claims, pairs, ctx, llm: opts.llm, timeoutMs: stage.semanticTimeoutMs, onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
+    else report = await semanticCheck({ claims, pairs, gaps, ctx, llm: opts.llm, timeoutMs: within(stage.semanticTimeoutMs, 0), onlyCritical: !!opts.clock && opts.clock.remainingToTargetMs() <= 0, maxClaims: 48, maxChars: 90_000, application: `${id.canonicalName} (provider ${id.provider ?? "unknown"})` });
     const applied = applySemantic(claims, report);
     rejected.push(...applied.rejected);
     const rc = resolveConflicts(applied.claims, pairs, report);
@@ -132,11 +177,18 @@ export async function buildLedger(packet: ResearchPacket, opts: LedgerBuildOptio
       if (!why || gapCands.some((g) => g.field === f.field && g.gap!.startsWith("assessment_unavailable"))) continue;
       gapCands.push({ key: `gap:${f.field}:assessment`, field: f.field, topic: "unknown_gap", text: `Part of this was not assessed: ${f.title}.`, evidence: [], gap: why.slice(0, 280), origin: "code_gap" });
     }
+    const outcomes = open.map((item, i) => {
+      const routes = openRoutes(item, gaps, report, claims);
+      if (routes.length) gapCands.push(gapClaim(item, i, routes, packet.sources.find((s) => s.id === item.sourceId)?.finalUrl));
+      const closers = gaps.filter((g) => g.id.startsWith(`gap${i}.`) && report.pairs.get(g.id) === "yes").map((g) => g.claimId);
+      return `${item.id}[${item.routes.join("+")}]:${routes.length ? `open:${routes.join("+")}` : "closed"}${closers.length ? `<-${closers.join(",")}` : ""}`;
+    });
+    if (outcomes.length) opts.onGaps?.(outcomes.join(";"));
     claims = [...claims, ...validateCandidates(gapCands, ctx).claims];
   }
 
   const fields = deriveFields(claims, packet.fields);
-  const recoveredAs = (s: (typeof packet.sources)[number]) => { const r = s.provenance.recovery; return r?.method && !r.failed ? (r.method === "rendered_reader" ? "rendered" as const : "embedded" as const) : undefined; };
+  const recoveredAs = (s: (typeof packet.sources)[number]) => { if (s.provenance.pdf && !s.provenance.pdf.failed) return "pdf" as const; if (s.provenance.framedBy) return "frame" as const; const r = s.provenance.recovery; return r?.method && !r.failed ? (r.method === "rendered_reader" ? "rendered" as const : "embedded" as const) : undefined; };
   const sourceRefs = packet.sources.map((s) => { const via = recoveredAs(s); return { id: s.id, url: s.finalUrl, class: s.classification.class, retrievedAt: s.retrievedAt, sha256: s.textSha256, ...(s.publishedAt ? { lastModifiedHeader: s.publishedAt } : {}), ...(via ? { retrieval: via } : {}) }; });
   const observationRefs = resolved ? [...packet.observations.map(refFromProbe), ...humanRefs] : [];
   const ledger: Ledger = {

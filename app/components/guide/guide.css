@@ -37,11 +37,12 @@ html { scroll-padding-top: var(--s-4); }
   .g-nav a:hover { color: var(--action-hover); text-decoration: underline; }
 }
 
-/* ---- top grid: decision on the left; managed OAuth then the scenario in a side column (DOM order is the mobile order) ---- */
+/* ---- top grid: decision on the left, the scenario in a side column when there is one (DOM order is the mobile order) ---- */
 .g-top { display: grid; gap: var(--s-4); margin-top: var(--s-5); }
 @media (min-width: 64rem) {
-  .g-top { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; grid-template-areas: "decision managed" "decision scenario"; column-gap: var(--s-6); row-gap: var(--s-4); align-items: start; margin-top: var(--s-5); }
-  .g-decision { grid-area: decision; } .g-managed { grid-area: managed; } .g-scenario { grid-area: scenario; }
+  .g-top { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-areas: "decision scenario"; column-gap: var(--s-6); row-gap: var(--s-4); align-items: start; margin-top: var(--s-5); }
+  .g-decision { grid-area: decision; } .g-scenario { grid-area: scenario; }
+  .g-top:not(:has(> .g-scenario)) { grid-template-columns: minmax(0, 56rem); grid-template-areas: "decision"; }
 }
 
 /* ---- decision ---- */
@@ -94,7 +95,7 @@ html { scroll-padding-top: var(--s-4); }
 .g-seg--not_applicable { background: var(--inset); color: var(--ink-2); border-color: var(--line); }
 
 /* ---- managed OAuth (compact: three one-line checks; the long questions are on demand) ---- */
-.g-managed { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); box-shadow: var(--shadow-1); }
+.g-managed { margin-top: var(--s-6); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); box-shadow: var(--shadow-1); }
 .g-panel-title { margin: 0 0 var(--s-2); font-size: 1.0625rem; line-height: 1.25; }
 .g-managed-head { margin: 0 0 var(--s-2); padding: 8px var(--s-3); border-radius: var(--r-md); background: var(--inset); color: var(--ink); font-size: .875rem; line-height: 1.45; }
 .g-managed-head--off { background: var(--surface); border: 1px dashed var(--line-input); color: var(--ink-2); }
@@ -362,3 +363,22 @@ html { scroll-padding-top: var(--s-4); }
 .g-correction p { margin: 0 0 var(--s-1); }
 .g-correction-title { font: 700 1.0625rem/1.3 var(--font-display-stack); color: var(--err-fg); }
 .g-correction-keep { font-size: .875rem; color: var(--ink-2); }
+
+/* quick answers, checklists and provider questions: an open answer is dashed, as everywhere else on this page */
+.g-answers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: var(--s-4) 0 0; }
+.g-answer { display: grid; gap: 2px var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-left: 3px solid var(--line-input); border-radius: var(--r-md); background: var(--surface); }
+.g-answer dt { display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: .875rem; color: var(--ink); }
+.g-answer dd { margin: 0; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.g-answer--open { border-style: dashed; border-color: var(--line-input); border-left-width: 1px; }
+@media (min-width: 40rem) { .g-answer { grid-template-columns: 12.5rem minmax(0, 1fr); align-items: start; } }
+.g-checklists, .g-ask { margin-top: var(--s-6); }
+.g-checklist-cols { display: grid; gap: var(--s-4); }
+@media (min-width: 48rem) { .g-checklist-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.g-checklist { min-width: 0; padding: var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.g-checklist ol, .g-ask ol { margin: 0; padding-left: 1.25rem; }
+.g-checklist li, .g-ask li { margin-bottom: var(--s-3); overflow-wrap: anywhere; }
+.g-checklist li > p { margin: 0; }
+.g-checklist-meta { display: flex; flex-wrap: wrap; gap: 2px var(--s-3); font-size: .8125rem; color: var(--ink-2); }
+.g-copy { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.g-copy textarea { width: 100%; }
+.g-head-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: flex-start; }

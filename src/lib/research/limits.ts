@@ -26,7 +26,8 @@ export interface RunLimits {
     callTimeoutMs: number;
   };
   cost: { perRunUsd: number; taskUsd: number };
-  text: { maxCharsPerSource: number; maxCharsTotal: number; maxSources: number; maxLinksPerRound: number };
+  /** How many pages a run reads is bounded by its requests and total text, not by a page count. */
+  text: { maxCharsPerSource: number; maxCharsTotal: number };
   rounds: { targeted: number; gap: number };
   probes: { maxProbes: number; maxPerHost: number };
   composio: { enabled: boolean; maxRequests: number };
@@ -84,7 +85,7 @@ export function defaultLimits(): RunLimits {
     // maxTokens: the assessment's output ceiling, reasoning included (6,000 asked + 4,000 reasoning allowance)
     claude: { model: MODEL, maxCalls: 12, maxSearches: 8, maxSearchesPerCall: 3, maxNativeFetches: 1, maxTokens: 10_000, maxPromptTokens: 60_000, callTimeoutMs: 60_000 },
     cost: { perRunUsd: 1.1, taskUsd: 2.5 },
-    text: { maxCharsPerSource: 150_000, maxCharsTotal: 1_000_000, maxSources: 40, maxLinksPerRound: 6 },
+    text: { maxCharsPerSource: 150_000, maxCharsTotal: 1_000_000 },
     rounds: { targeted: 1, gap: 2 },
     probes: { maxProbes: 12, maxPerHost: 2 },
     composio: { enabled: false, maxRequests: 8 },

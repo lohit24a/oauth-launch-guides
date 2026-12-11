@@ -9,6 +9,7 @@ import { LimitError } from "../net/governor.ts";
 import { istTimestamp } from "../evidence/sanitize.ts";
 import { classifySource, normalizeHost, type Classification, type IdentityScope } from "./classify.ts";
 import { cutKeepingScheme } from "./specSections.ts";
+import { extractPdfText, looksLikePdf, PDF_MAX_BYTES, type PdfOptions } from "./pdf.ts";
 
 export type SourceType = "html" | "json" | "markdown" | "text" | "other";
 
@@ -32,10 +33,16 @@ export interface SourceRecord {
   textToBodyRatio: number;
   truncated: boolean;
   links: string[];
+  /** HTML link text by URL, used only to rank which links to follow. */
+  anchors?: Record<string, string>;
   pageMeta: PageMeta;
   retention: { purpose: "verification"; republish: "review-required"; restricted: boolean };
   provenance: {
     method: "direct-fetch"; requestedBy: string; elapsedMs: number; redirectChain: string[];
+    /** The page whose frame this one is: its text was read from this address, not from the outer page. */
+    framedBy?: string;
+    /** For a PDF: how much of it was read, or why it was not. */
+    pdf?: { pagesRead?: number; totalPages?: number; failed?: string };
     /** Other requested addresses that redirected to this same readable page with identical text, each with its own hops. */
     redirectAliases?: Array<{ url: string; redirectChain: string[]; requestedBy: string }>;
     /** What happened to a page that arrived as an empty shell: recovered (how), failed (why) or skipped (why). */
@@ -53,7 +60,7 @@ export interface SourceRecovery {
   skipped?: string;
 }
 /** What the store knows about a page when it asks whether the page can be recovered. */
-export interface RecoverDraft { requested: string; finalUrl: string; requestedBy: string; classification: Classification; raw: string; text: string; bodyBytes: number }
+export interface RecoverDraft { requested: string; finalUrl: string; requestedBy: string; classification: Classification; raw: string; text: string; bodyBytes: number; /** False for a page with some text of its own around a frame: only the frame is worth reading. */ shell: boolean }
 export type RecoverResult =
   | { kind: "recovered"; text: string; method: NonNullable<SourceRecovery["method"]>; via: string; title?: string; links: string[] }
   | { kind: "failed"; method?: SourceRecovery["method"]; reason: string }
@@ -73,13 +80,29 @@ export function sourceIdFor(u: string): string {
   return "src_" + createHash("sha256").update(normalizeUrl(u)).digest("hex").slice(0, 12);
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ", ensp: " ", emsp: " ", thinsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", bull: "•", middot: "·",
+  mdash: "—", ndash: "–", hellip: "…", times: "×", divide: "÷", plusmn: "±", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+  laquo: "«", raquo: "»", larr: "←", rarr: "→", copy: "©", reg: "®", trade: "™", deg: "°", sect: "§", para: "¶",
+  euro: "€", pound: "£", yen: "¥", cent: "¢", frac12: "½", check: "✓", shy: "", zwj: "", zwnj: "",
+};
+/** One pass, so "&amp;lt;" stays the text "&lt;". A number that is not a character, or an unknown name, is left as written. */
 function decodeEntities(s: string): string {
-  return s
-    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"').replace(/&#0*39;|&#x27;|&apos;/gi, "'")
-    .replace(/&bull;/gi, "•").replace(/&middot;/gi, "·").replace(/&mdash;/gi, "—").replace(/&ndash;/gi, "–")
-    .replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_m, n: string) => String.fromCodePoint(parseInt(n, 16)));
+  return s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z][a-z0-9]{1,8});/gi, (whole, body: string) => {
+    if (body[0] !== "#") return NAMED_ENTITIES[body.toLowerCase()] ?? whole;
+    const n = body[1] === "x" || body[1] === "X" ? parseInt(body.slice(2), 16) : Number(body.slice(1));
+    return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : whole;
+  });
+}
+
+const HIDDEN_EMAIL = /<(a|span)\b[^<>]*\bdata-cfemail\s*=\s*["']([0-9a-f]{4,512})["'][^<>]*>[\s\S]{0,200}?<\/\1>/gi;
+/** Cloudflare's e-mail hiding (first byte is the key). Only a result that is a plain address replaces the placeholder. */
+function revealEmails(html: string): string {
+  return html.replace(HIDDEN_EMAIL, (whole, _tag: string, hex: string) => {
+    const bytes = Buffer.from(hex, "hex");
+    const address = Buffer.from(bytes.subarray(1).map((b) => b ^ bytes[0]!)).toString("utf8");
+    return /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(address) ? address : whole;
+  });
 }
 
 const UNSAFE = /<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi;
@@ -124,7 +147,7 @@ export function markdownHtmlTables(md: string): string {
 
 export function htmlToText(html: string): string {
   // unsafe content goes first; simple tables then become pipe rows before cell boundaries are flattened
-  let t = htmlTablesToPipes(html.replace(UNSAFE, " ").replace(COMMENT, " "))
+  let t = htmlTablesToPipes(revealEmails(html.replace(UNSAFE, " ").replace(COMMENT, " ")))
     .replace(/<\/(p|div|li|h[1-6]|tr|section|article|header|footer|br|ul|ol|table|pre)>|<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
   t = decodeEntities(t);
@@ -152,7 +175,21 @@ export function extractPageMeta(raw: string, type: SourceType): PageMeta {
 }
 
 /** Absolute http(s) links, fragment-free, de-duplicated, capped. */
-export function extractLinks(raw: string, base: URL, type: SourceType, cap = 200): string[] {
+/** The text of each HTML link, by absolute URL (first text wins, trimmed). Used only to rank which links to follow. */
+export function anchorTexts(raw: string, base: URL): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of raw.matchAll(/<a\b[^<>]*?href\s*=\s*(?:"([^"<>]*)"|'([^'<>]*)')[^<>]*>([\s\S]{0,300}?)<\/a>/gi)) {
+    let u: URL;
+    try { u = new URL((m[1] ?? m[2] ?? "").trim(), base); } catch { continue; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") continue;
+    u.hash = "";
+    const text = m[3]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (text) out[u.toString()] ??= text;
+  }
+  return out;
+}
+
+export function extractLinks(raw: string, base: URL, type: SourceType, cap = Number.POSITIVE_INFINITY): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (candidate: string) => {
@@ -172,6 +209,29 @@ export function extractLinks(raw: string, base: URL, type: SourceType, cap = 200
   }
   return out;
 }
+
+/**
+ * The visible frame of the same site that holds a page's documentation, if it has one. Hidden and zero-size frames,
+ * other origins and the page itself never qualify.
+ */
+export function contentFrame(raw: string, base: URL): string | null {
+  for (const m of raw.replace(UNSAFE, " ").replace(COMMENT, " ").matchAll(/<iframe\b([^<>]*)>/gi)) {
+    const attrs = m[1]!;
+    if (/(?:^|\s)hidden(?=\s|=|\/|$)|display\s*:\s*none|visibility\s*:\s*hidden|\s(?:width|height)\s*=\s*["']?[01](?:px)?["'\s/]/i.test(`${attrs} `)) continue;
+    const src = attrs.match(/(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (!src) continue;
+    let u: URL;
+    try { u = new URL(decodeEntities((src[1] ?? src[2] ?? "").trim()), base); } catch { continue; }
+    u.hash = "";
+    const self = new URL(base);
+    self.hash = "";
+    if (u.origin !== self.origin || (u.protocol !== "https:" && u.protocol !== "http:") || u.toString() === self.toString()) continue;
+    return u.toString();
+  }
+  return null;
+}
+/** A page with this little text of its own and a content frame is a wrapper around that frame. */
+const FRAME_WRAPPER_TEXT_BYTES = 2048;
 
 function typeOf(contentType: string, url: string): SourceType {
   const ct = contentType.toLowerCase();
@@ -199,10 +259,13 @@ export interface StoreOptions {
   maxTotalChars?: number;
   /** Asked once for a page that arrived as an empty HTML shell (never for a recovery's own request). */
   recover?: (d: RecoverDraft) => Promise<RecoverResult>;
+  /** The run's cancellation and time left, for reading PDFs. */
+  pdf?: PdfOptions;
 }
 /** `recover: false` marks a request made BY a recovery: it is never itself recovered (no recursion). */
-export interface FetchOpts { requestedBy?: string; timeoutMs?: number; maxBytes?: number; recover?: boolean }
+export interface FetchOpts { requestedBy?: string; timeoutMs?: number; maxBytes?: number; recover?: boolean; framedBy?: string }
 
+const PAGE_MAX_BYTES = 2 * 1024 * 1024;
 const ACCEPT = "text/markdown, text/html;q=0.9, application/json;q=0.9, */*;q=0.5";
 
 export class SourceStore {
@@ -217,6 +280,7 @@ export class SourceStore {
   private readonly maxSources: number;
   private readonly maxTotalChars: number;
   private readonly recover?: StoreOptions["recover"];
+  private readonly pdfOptions: PdfOptions;
   /** One recovery per final page address, finished or still running: other addresses of that page share it. */
   private readonly recoveries = new Map<string, Promise<RecoverResult>>();
   private totalChars = 0;
@@ -232,6 +296,7 @@ export class SourceStore {
     this.maxSources = o.maxSources ?? Number.POSITIVE_INFINITY;
     this.maxTotalChars = o.maxTotalChars ?? Number.POSITIVE_INFINITY;
     this.recover = o.recover;
+    this.pdfOptions = o.pdf ?? {};
   }
 
   /** Set the verified identity scope and re-classify everything retained so far (e.g. the homepage fetched before verification). */
@@ -254,18 +319,38 @@ export class SourceStore {
     return p;
   }
 
+  /** Fetch a page again, once, when what can be done with it has changed (its host became official after it arrived). */
+  refetch(url: string, opts: FetchOpts = {}): Promise<SourceRecord> {
+    this.byUrl.delete(normalizeUrl(url));
+    return this.fetch(url, opts);
+  }
+
   private async doFetch(url: string, opts: FetchOpts): Promise<SourceRecord> {
     if (this.stats.networkCalls >= this.maxSources) throw new LimitError("sources", `${this.maxSources}`);
     this.stats.networkCalls++;
     const requested = normalizeUrl(url);
     // English documentation when the site offers a choice; a page without it still arrives in its own language
-    const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes: opts.maxBytes, headers: { accept: ACCEPT, "accept-language": "en" } });
+    const maxBytes = opts.maxBytes ?? (/\.pdf$/i.test(new URL(requested).pathname) ? PDF_MAX_BYTES : undefined);
+    const res = await this.fetcher(requested, { timeoutMs: opts.timeoutMs, maxBytes, headers: { accept: ACCEPT, "accept-language": "en" } });
     const finalUrl = new URL(res.finalUrl);
     const contentType = res.headers["content-type"] ?? "";
     let sourceType = typeOf(contentType, res.finalUrl);
-    const raw = res.body.toString("utf8");
+    const isPdf = res.status === 200 && looksLikePdf(contentType, res.body);
+    // an address ending .pdf is allowed more bytes; anything else it returns is cut to the ordinary page size
+    const oversize = !isPdf && res.body.length > PAGE_MAX_BYTES;
+    const raw = isPdf ? "" : (oversize ? res.body.subarray(0, PAGE_MAX_BYTES) : res.body).toString("utf8");
     let text = sourceType === "html" ? htmlToText(raw) : sourceType === "markdown" ? markdownHtmlTables(raw) : raw;
-    let truncated = res.truncated;
+    let truncated = res.truncated || oversize;
+    // a PDF is opened only from an official address and only whole; otherwise it has no text and supports nothing
+    let pdf: SourceRecord["provenance"]["pdf"];
+    if (isPdf) {
+      const cls = this.classifyFn ? this.classifyFn(finalUrl, new URL(requested)) : classifySource(finalUrl, this.scope);
+      const r = cls.class !== "official" ? { ok: false as const, reason: "not_official" } : res.truncated ? { ok: false as const, reason: "too_large" } : await extractPdfText(res.body, this.pdfOptions);
+      sourceType = r.ok ? "text" : "other";
+      text = r.ok ? r.text : "";
+      pdf = r.ok ? { pagesRead: r.pagesRead, totalPages: r.totalPages } : { failed: r.reason };
+      if (r.ok) truncated = r.pagesRead < r.totalPages;
+    }
     // an empty JavaScript shell: the run may recover the official page's text (its own embedded data, or one rendered
     // read of this exact URL). A failure never fails the fetch: the shell record stays as before, with the reason.
     let recovery: SourceRecovery | undefined;
@@ -273,8 +358,9 @@ export class SourceStore {
     let renderedTitle: string | undefined;
     const textBytes0 = Buffer.byteLength(text);
     const shell = res.status === 200 && sourceType === "html" && (isShell({ sourceType, textBytes: textBytes0, bodyBytes: res.body.length, textToBodyRatio: res.body.length ? textBytes0 / res.body.length : 0 }) || text.trim() === "");
-    if (shell && this.recover && opts.recover !== false) {
-      const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length };
+    const wrapper = !shell && res.status === 200 && sourceType === "html" && textBytes0 < FRAME_WRAPPER_TEXT_BYTES && contentFrame(raw, finalUrl) !== null;
+    if ((shell || wrapper) && this.recover && opts.recover !== false) {
+      const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length, shell };
       // another address of the same page (a redirect) shares that page's recovery, even while it is still running,
       // so one document is never rendered twice; it then becomes an alias of the recovered record below
       const pageKey = normalizeUrl(res.finalUrl);
@@ -344,10 +430,11 @@ export class SourceStore {
       bodyBytes: res.body.length,
       textToBodyRatio: res.body.length === 0 ? 0 : Math.round((Buffer.byteLength(text) / res.body.length) * 1000) / 1000,
       truncated,
-      links: recovery?.method && !recovery.failed ? [...new Set([...extractLinks(raw, finalUrl, "html"), ...extraLinks])] : extractLinks(raw, finalUrl, sourceType),
+      links: recovery?.method && !recovery.failed ? [...new Set([...extractLinks(raw, finalUrl, "html"), ...extraLinks])] : extractLinks(isPdf ? text : raw, finalUrl, sourceType),
       pageMeta: recovery?.method && !recovery.failed ? { ...extractPageMeta(raw, "html"), ...(renderedTitle ? { title: renderedTitle } : {}) } : extractPageMeta(raw, sourceType),
+      ...(sourceType === "html" ? { anchors: anchorTexts(raw, finalUrl) } : {}),
       retention: { purpose: "verification", republish: "review-required", restricted: this.restricted.some((r) => host === r || host.endsWith("." + r)) },
-      provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain, ...(recovery ? { recovery } : {}) },
+      provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain, ...(recovery ? { recovery } : {}), ...(opts.framedBy ? { framedBy: opts.framedBy } : {}), ...(pdf ? { pdf } : {}) },
     };
     this.records.set(rec.id, rec);
     return rec;

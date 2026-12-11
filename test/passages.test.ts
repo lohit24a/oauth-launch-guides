@@ -3,7 +3,7 @@
 // lists, tables and abbreviations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PassageView, collapse, contextFor, locate, renderPassages, segment, selectPassages, upTo } from "../src/lib/evidence/passages.ts";
+import { PassageView, collapse, contextFor, locate, quoteCrossesHeading, renderPassages, segment, selectPassages, upTo } from "../src/lib/evidence/passages.ts";
 import { normalizeQuoteText } from "../src/lib/evidence/text.ts";
 
 const QUOTA = [
@@ -117,7 +117,7 @@ test("a citation of consecutive passages resolves to the exact text; order is ca
   assert.ok(withHeading.ok && withHeading.quote.startsWith("Besides our website"), "a cited heading is not part of the quote");
 });
 
-test("citations that are unseen, gapped, cross-source, cross-section, heading-only, too long or malformed are rejected", () => {
+test("citations that are unseen, gapped, cross-source, heading-only, too long or malformed are rejected", () => {
   const { v } = view();
   const reason = (ids: unknown) => { const r = v.resolve(ids); return r.ok ? "ok" : r.reason.split(":")[0]; };
   assert.equal(reason([]), "empty_citation");
@@ -125,7 +125,6 @@ test("citations that are unseen, gapped, cross-source, cross-section, heading-on
   assert.equal(reason(["P2.5"]), "unseen_passage", "a passage past what this call showed cannot be cited");
   assert.equal(reason(["P1.3", "P2.2"]), "cross_source");
   assert.equal(reason(["P1.3", "P1.5"]), "gapped_citation");
-  assert.equal(reason(["P1.5", "P1.6", "P1.7"]), "crosses_section");
   assert.equal(reason(["P1.2"]), "heading_only");
   assert.equal(reason(["src_terms"]), "malformed_id");
   assert.equal(reason("P1.3"), "empty_citation");
@@ -133,6 +132,28 @@ test("citations that are unseen, gapped, cross-source, cross-section, heading-on
   const t = Array.from({ length: 10 }, (_, i) => `Sentence number ${i} is here.`).join(" ");
   many.add("s", t, segment(t));
   assert.equal(many.resolve(["P1.1", "P1.2", "P1.3", "P1.4", "P1.5", "P1.6", "P1.7"]).ok, false);
+});
+
+test("a heading is shown as context without a citable id, so a model cannot cite one", () => {
+  const { v } = view();
+  const shown = v.render("src_terms");
+  const heading = segment(TERMS).find((s) => s.kind === "heading")!;
+  assert.ok(!shown.includes(`[P1.${heading.index + 1}] `), "no id on the heading line");
+  assert.match(shown, /^## /m);
+});
+
+test("a range crossing a heading is kept as one exact quote and marked; skipping only a heading stays contiguous", () => {
+  const { v } = view();
+  const across = v.resolve(["P1.5", "P1.6", "P1.7"]);
+  assert.ok(across.ok, "the cited text is kept, not rejected");
+  if (!across.ok) return;
+  assert.equal(across.crossSection, true);
+  assert.ok(normalizeQuoteText(TERMS).includes(normalizeQuoteText(across.quote)), "still an exact slice of the page");
+  assert.equal(quoteCrossesHeading(TERMS, across.quote), true);
+  const skipping = v.resolve(["P1.5", "P1.7"]); // P1.6 is the heading, which has no id to list
+  assert.ok(skipping.ok && skipping.quote === across.quote, "the ids around a heading are consecutive");
+  const inside = v.resolve(["P1.3", "P1.4"]);
+  assert.ok(inside.ok && !inside.crossSection && !quoteCrossesHeading(TERMS, inside.quote));
 });
 
 test("rendering numbers each shown passage, marks omissions, and neutralises page text that imitates an id", () => {

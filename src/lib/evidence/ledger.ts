@@ -2,6 +2,7 @@
 // The ledger REFERENCES the research packet's sources and observations (the packet stays the one source store);
 // frozen snapshots embed the short validated quotes, never the retained page text.
 import { z } from "zod";
+import { INTEGRATION_PHRASE } from "../guide/who.ts";
 import { FIELD_IDS, FIELD_SPECS, ComposioStatusSchema, ReplyDiagnosticsSchema, type FieldId } from "../research/types.ts";
 
 export const LABELS = ["Tested", "Sourced", "Reported", "Unknown"] as const;
@@ -44,9 +45,9 @@ export type LimitFact = z.infer<typeof LimitSchema>;
 export const APPROVERS = ["provider", "customer_admin", "end_user"] as const;
 export const MECHANISMS = ["oauth_app", "public_client", "personal_token", "api_key"] as const;
 export const AUDIENCES = ["developer", "organization", "public"] as const;
-export const DATA_MODES = ["server", "client_only"] as const;
 /** What kind of integration it is: for your own organisation, custom work for one client, or a product many customers connect. */
 export const INTEGRATION_TYPES = ["own", "client", "product"] as const;
+export const DATA_MODES = ["server", "client_only"] as const;
 export const PROBE_ABOUT = ["rfc8414", "oidc", "rfc9728", "authorize-dummy", "console", "human"] as const;
 export const POLICY_STATUSES = ["current", "upcoming", "legacy", "superseded", "conflicted"] as const;
 
@@ -152,6 +153,22 @@ export const ClaimSchema = z.object({
   validation: ValidationSchema,
 }).strict();
 export type Claim = z.infer<typeof ClaimSchema>;
+
+/**
+ * A REQUIREMENT tied to one kind of integration, restated as an ordinary condition ("only if your app is ..."): used
+ * when nobody said which kind theirs is, and when the support check did not confirm that the source makes that tie. All
+ * its conditions move into the trigger, so a partly matching answer never enforces it. Anything that opens a route (an
+ * access statement, an exemption, an available route) stays tied: it counts only for the kind it was made about.
+ */
+export function untieIntegration(c: Claim): Claim {
+  const types = c.conditions?.when?.integration;
+  if (!types?.length || !c.gate || !isRequirementGate(c.gate.kind)) return c;
+  const phrase = `your app is ${types.map((t) => INTEGRATION_PHRASE[t]).join(" or ")}`;
+  const { when: _when, ...rest } = c.conditions!;
+  const { conditions: _conditions, ...claim } = c;
+  const trigger = c.gate.trigger ? `${c.gate.trigger} and ${phrase}`.slice(0, 200) : phrase;
+  return { ...claim, ...(Object.keys(rest).length ? { conditions: rest } : {}), gate: { ...c.gate, trigger } };
+}
 
 export const RejectedSchema = z.object({
   key: z.string(), field: z.enum(FIELD_IDS).optional(), topic: z.enum(TOPICS).optional(), text: z.string(),

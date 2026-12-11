@@ -6,6 +6,7 @@ import { normalizeQuoteText } from "./text.ts";
 import { extractMaterialNumbers, numKey, quoteKeySet } from "./numbers.ts";
 import { assertedBy, rejectionRefs, unparsedRequirement, CandidateSchema, GATE_TOPIC_KINDS, componentIds, type Candidate, type Claim, type GateFact, type Label, type ObservationRef, type Rejected } from "./ledger.ts";
 import { refFromProbe, renderObservationText } from "./observations.ts";
+import { quoteCrossesHeading } from "./passages.ts";
 import type { ResearchPacket } from "../research/types.ts";
 
 export interface SourceInfo { id: string; text: string; class: "official" | "third-party" | "unverified"; retrievedAt: string; url?: string }
@@ -76,7 +77,7 @@ function structural(c: Candidate): string[] {
     else if (!allowed.includes(c.gate.kind)) r.push("gate_kind_not_allowed_for_topic");
   } else if (c.gate) r.push("gate_not_allowed_for_topic");
   if (c.topic === "operational_limit") {
-    if (!c.limit) r.push("limit_requires_values");
+    // a rule without numbers (how to back off after HTTP 429, that refresh tokens rotate) is still an operating fact
     if (c.component) r.push("limit_cannot_credit_component");
   } else if (c.limit) r.push("limit_requires_operational_limit_topic");
   const g = c.gate;
@@ -201,7 +202,9 @@ export function validateCandidates(raw: unknown[], ctx: ValidationContext): { cl
     const id = claimId(c);
     if (seen.has(id)) { reject(1, ["duplicate_claim"], c); continue; }
     seen.add(id);
-    const critical = c.topic !== "unknown_gap" && (isCritical({ gate: c.gate, text: c.text, quotes: srcEv.map((e) => e.quote) }) || DECISION_COMPONENTS.has(c.component ?? "")); // a gap asserts nothing
+    // evidence that runs across a section heading joins two contexts: it counts only once the support check agrees
+    const crossing = srcEv.some((e, i) => quoteCrossesHeading(infos[i]!.text, e.quote));
+    const critical = c.topic !== "unknown_gap" && (isCritical({ gate: c.gate, text: c.text, quotes: srcEv.map((e) => e.quote) }) || DECISION_COMPONENTS.has(c.component ?? "") || crossing); // a gap asserts nothing
     // observation text is rendered by code from the record (layer 4); with no decision input or field credit there is
     // nothing further for a model to judge
     const codeOnly = obsEv.length > 0 && !c.gate && (obsEv.every((e) => ctx.observations.get(e.observationId)?.recordedBy === "code") || !c.component);

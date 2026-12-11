@@ -104,3 +104,48 @@ test("the selected capability's permissions are stated, and one excerpt credited
   const twice = [mkClaim({ field: "application_identity", component: "provider", text: "Same excerpt." }), mkClaim({ field: "application_identity", component: "domain", text: "Same excerpt." })];
   assert.deepEqual(uniqueClaimIds(twice), [twice[0]!.id]);
 });
+
+// ---- 2026-12-11: facts stay visible and the page agrees with itself (D07-D09, D18) ----
+import { authorizationFacts, plainReason } from "../src/lib/guide/present.ts";
+import { approvalRows, glance } from "../src/lib/guide/view.ts";
+import { humanizeReason } from "../src/lib/guide/render.ts";
+
+test("every validated sign-in fact is listed, whatever the verdict (D07)", () => {
+  const grant = (text: string) => mkClaim({ field: "authentication", topic: "auth_method", text });
+  const g = guide([grant("The Authorization Code grant is supported."), grant("The Client Credentials grant is supported."), grant("Tokens are requested from /oauth/token."), grant("Refresh tokens are rotated."), mkClaim({ field: "registration", topic: "descriptive", text: "Apps receive a client id and secret." })]);
+  assert.equal(g.routes[0]!.verdict, "unknown");
+  const facts = authorizationFacts(g).map((f) => f.text);
+  assert.equal(facts.length, 5, facts.join(" | "));
+  const open = uncertainties(g)[0]!.established.map((x) => x.text);
+  assert.ok(open.includes("The Client Credentials grant is supported."), "nothing established is dropped to a three-item preview");
+});
+
+test("the opening summary names the same conditional approvals the approvals section lists (D08)", () => {
+  const g = guide([gateClaim("mandatory_approval", "own_production", { approver: "provider", trigger: "you list the app in the marketplace" })]);
+  assert.equal(g.routes[1]!.verdict, "unknown");
+  assert.ok(approvalRows(g).formal.length === 1);
+  const at = glance(g);
+  assert.match(at.ownersText, /only if you list the app in the marketplace/);
+  assert.doesNotMatch(at.ownersText, /No approval requirement/);
+});
+
+test("an open item is described in plain words, never by an internal code (D09)", () => {
+  for (const text of [
+    humanizeReason("unresolved:rejected_access_layer_5:semantic", undefined, true), humanizeReason("unresolved:unvalidated_access:layer5", undefined, true),
+    humanizeReason("unresolved:rejected_layer_5:x", "route_available", true), humanizeReason("unresolved:conflicted", "wait_time", true),
+    humanizeReason("higher_severity_unresolved:no_approval_required", undefined, true), plainReason("open_requirement"), plainReason("applicability_unresolved"),
+  ]) assert.doesNotMatch(text, /route available|no approval required|wait time|_|layer|rejected access|undefined/i, text);
+  assert.match(humanizeReason("unresolved:rejected_access_layer_5:semantic", undefined, true), /who may use/);
+});
+
+test("a documented absence answers its question without creating access, approval or a zero wait (D17)", async () => {
+  const { documentedAbsence } = await import("../src/lib/guide/present.ts");
+  const noScopes = mkClaim({ field: "capabilities", topic: "descriptive", text: "The API does not use OAuth scopes.", component: "scope_mappings", componentStatus: "not_applicable" });
+  const noTimes = mkClaim({ field: "time", topic: "descriptive", text: "Review times are not published.", component: "waiting_range", componentStatus: "not_applicable" });
+  const g = guide([noScopes, noTimes]);
+  assert.equal(documentedAbsence(g, "scope_mappings")?.text, "The API does not use OAuth scopes.");
+  assert.equal(documentedAbsence(g, "waiting_range")?.text, "Review times are not published.");
+  assert.deepEqual(g.routes.slice(0, 2).map((r) => r.verdict), ["unknown", "unknown"], "no access or approval follows from an absence");
+  assert.equal(g.timelines.production_ready.providerWait.status, "unknown", "never a wait of zero");
+  assert.ok(!g.evidence.unresolvedGaps.some((x) => x.component === "scope_mappings" || x.component === "waiting_range"), "neither is listed as still unknown");
+});

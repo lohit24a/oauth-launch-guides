@@ -52,6 +52,21 @@ test("a name resolves only when the candidate comes from real search results AND
   } finally { await e.done(); }
 });
 
+test("the provider's same-site documentation hosts and apex are verified hosts too; its forum is not (D13)", async () => {
+  const e = await env(llmWith([], []));
+  try {
+    const home = e.site.url("www.acmeish.test", "/");
+    const docsLink = e.site.url("docs.acmeish.test", "/");
+    const forum = e.site.url("community.acmeish.test", "/t/oauth");
+    e.site.set("www.acmeish.test", "/", { body: page("Acmeish", `<a href="${docsLink}">Docs</a><a href="${forum}">Community</a><p>Acmeish API with OAuth.</p>`, `<meta property="og:site_name" content="Acmeish">`) });
+    const llm = llmWith([cand("Acmeish", home, { docsUrls: [e.site.url("developers.acmeish.test", "/documentation/oauth"), forum] })], [home]);
+    const r = await resolveIdentity(input("Acmeish"), "Acmeish", { ...e.ctx, llm });
+    assert.equal(r.status, "resolved");
+    assert.deepEqual(r.officialHosts, ["www.acmeish.test", "developers.acmeish.test", "docs.acmeish.test", "acmeish.test"]);
+    assert.deepEqual(r.officialApexes, ["acmeish.test"]);
+  } finally { await e.done(); }
+});
+
 test("nonexistent applications are unresolved: unretrievable or brand-mismatched homepages never become an identity", async () => {
   const e = await env(llmWith([], []));
   try {

@@ -118,7 +118,7 @@ test("missing, disabled, failing or hanging Composio never breaks research and n
   try { assert.match(field(absent.packet, "managed_oauth").gap?.detail ?? "", /not evidence of no OAuth/i); } finally { await absent.done(); }
 });
 
-test("the crawl skips assets and user-generated pages; optional 404s are not reported as retrieved; an empty JS shell yields only a lead", async () => {
+test("the crawl skips assets and user-generated pages; optional 404s are not reported as retrieved; an empty JS shell is not evidence and costs no model call", async () => {
   const filler = "<!-- " + "x".repeat(4000) + " -->";
   const r = await run("Lichessish", { setup: (s) => {
     s.set(HOST, "/", { body: `<html><head><title>Lichessish • Free Online Chess</title><meta property="og:site_name" content="Lichessish"></head><body><h1>Lichessish</h1><p>API and OAuth for developers.</p><a href="/docs/oauth">OAuth</a><a href="/assets/app-store.svg">app store</a><a href="/forum/oauth-help">oauth help</a><a href="/@/someone/blog/oauth-api">blog</a><a href="/docs/api-shell">API reference</a></body></html>` });
@@ -131,7 +131,7 @@ test("the crawl skips assets and user-generated pages; optional 404s are not rep
     assert.ok(!r.packet.sources.some((s) => s.finalUrl.includes("/forum/") || s.finalUrl.includes("/@/")), "user-generated pages are never retained as sources of record");
     assert.ok(!r.packet.events.some((e) => e.kind === "source_retrieved" && /HTTP 404/.test(e.message)), "a 404 is not a retrieval");
     assert.ok(r.packet.events.some((e) => e.kind === "source_failed" && /HTTP 404/.test(e.message)));
-    assert.ok(r.packet.leads.some((l) => l.via === "native-fetch" && l.url.endsWith("/docs/api-shell") && l.validated === false));
+    assert.ok(!r.llm.calls.some((c) => c.purpose === "native_fetch_lead" || c.purpose === "probe_selection"), "unreadable pages go to the recovery chain; probes are chosen by code");
     assert.ok(!r.packet.sources.some((s) => s.finalUrl.endsWith("/docs/api-shell")), "an empty shell is not retained as evidence");
   } finally { await r.done(); }
 });
@@ -242,20 +242,30 @@ test("documentation the provider redirects to on another host becomes official u
   }
 });
 
-// ---- 2026-12-10: scheduling (R4) ----
-import { roundStart } from "../src/lib/research/run.ts";
+// ---- 2026-12-11: admission from measured time, leaving the later stages what they need ----
+import { admit, downstreamMs, normalizationMs, researchDeadline, NORMALIZATION_BATCH, type Room } from "../src/lib/research/admission.ts";
 
-test("round start: a consequential first round may run past the target only if it still ends before the evidence reserve", () => {
-  const base = { targetMs: 80_000, hardMs: 105_000, protectEndMs: 90_000 };
-  // consequential round 1: may start after the intended target would refuse it ...
-  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["testing", "production"], elapsedMs: 50_000, estMs: 35_000 }), { start: true });
-  // ... but never past the evidence reserve or the hard limit
-  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["testing"], elapsedMs: 60_000, estMs: 35_000 }), { start: false, reason: "projected_past_evidence_reserve" });
-  assert.deepEqual(roundStart({ ...base, protectEndMs: 200_000, n: 1, targets: ["testing"], elapsedMs: 70_000, estMs: 35_000 }), { start: false, reason: "projected_past_evidence_reserve" }, "hard limit minus margin");
-  // a round 1 of low-value fields, and every later round, keep the intended target
-  assert.deepEqual(roundStart({ ...base, n: 1, targets: ["cost", "time"], elapsedMs: 50_000, estMs: 35_000 }), { start: false, reason: "projected_past_intended_target" });
-  assert.deepEqual(roundStart({ ...base, n: 2, targets: ["testing"], elapsedMs: 50_000, estMs: 35_000 }), { start: false, reason: "projected_past_intended_target" });
-  assert.deepEqual(roundStart({ ...base, n: 2, targets: ["testing"], elapsedMs: 40_000, estMs: 35_000 }), { start: true });
+const room = (over: Partial<Room> = {}): Room => ({ elapsedMs: 60_000, hardMs: 105_000, cutoffMs: 175_000, findings: 15, callsLeft: 5, searchesLeft: 4, usdLeft: 1, requestsLeft: 30, ...over });
+const op = (ms: number, over = {}) => ({ ms, calls: 1, searches: 0, usd: 0.1, requests: 3, findings: 6, ...over });
+
+test("a small step runs when a full round cannot; nothing starts that cannot finish before the later stages need the time", () => {
+  assert.equal(admit(op(55_000, { calls: 2, searches: 1 }), room()).ok, false, "a full round does not fit");
+  assert.equal(admit(op(20_000), room()).ok, true, "reading known pages does");
+  assert.deepEqual(admit(op(20_000), room({ elapsedMs: 90_000 })), { ok: false, reason: "no_time" });
+});
+
+test("the deadline never passes the research hard limit, and moves earlier as more findings need normalizing", () => {
+  assert.equal(researchDeadline({ hardMs: 105_000, cutoffMs: 175_000 }, 0), 105_000);
+  assert.ok(researchDeadline({ hardMs: 105_000, cutoffMs: 160_000 }, 24) < researchDeadline({ hardMs: 105_000, cutoffMs: 160_000 }, 8));
+  for (const n of [0, 10, 24, 36, 60]) assert.ok(downstreamMs(n) >= 20_000 + 10_000, "the support check and persistence always keep their time");
+  assert.ok(normalizationMs(NORMALIZATION_BATCH + 2) < normalizationMs(NORMALIZATION_BATCH), "more than one call's worth runs as two parallel calls");
+});
+
+test("a step is refused when calls, searches, money or requests do not cover it, with the reason", () => {
+  assert.deepEqual(admit(op(5_000, { calls: 3 }), room({ callsLeft: 2 })), { ok: false, reason: "no_model_calls" });
+  assert.deepEqual(admit(op(5_000, { searches: 1 }), room({ searchesLeft: 0 })), { ok: false, reason: "no_searches" });
+  assert.deepEqual(admit(op(5_000, { usd: 0.5 }), room({ usdLeft: 0.2 })), { ok: false, reason: "no_budget" });
+  assert.deepEqual(admit(op(5_000, { requests: 5 }), room({ requestsLeft: 4 })), { ok: false, reason: "no_requests" });
 });
 
 test("a targeted search for questions stage 1 left without a readable page runs before the first assessment, within all allowances", async () => {
@@ -263,19 +273,19 @@ test("a targeted search for questions stage 1 left without a readable page runs 
   try {
     const purposes = r.llm.calls.map((c) => c.purpose);
     const firstAssess = purposes.indexOf("field_assessment");
-    assert.equal(purposes.slice(0, firstAssess).filter((p) => p === "official_discovery").length, 2, purposes.join(","));
+    assert.equal(purposes.slice(0, firstAssess).filter((p) => p === "official_discovery").length, 3, `two parallel stage-1 searches and the targeted one: ${purposes.join(",")}`);
     const t = r.packet.metrics.diagnostics?.targetedSearch;
     assert.equal(t?.status, "ran");
     assert.ok(t!.topics.length >= 1 && !t!.topics.includes("auth"), `stage 1 already read an authentication page: ${t!.topics.join(",")}`);
     assert.ok(r.packet.metrics.diagnostics?.discovery.some((s) => s.stage === "targeted"));
   } finally { await r.done(); }
-  // too few calls left for the search, the probe selection and the first assessment: skipped, with the reason
+  // too few calls left for the targeted search and the first assessment: skipped, with the reason
   const tight = await run("Lichessish", { limits: { claude: { maxCalls: 4 } } });
   try {
-    assert.deepEqual([tight.packet.metrics.diagnostics?.targetedSearch?.status, tight.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "calls_or_searches"]);
+    assert.deepEqual([tight.packet.metrics.diagnostics?.targetedSearch?.status, tight.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "no_model_calls"]);
   } finally { await tight.done(); }
   const poor = await run("Lichessish", { limits: { cost: { perRunUsd: 0.05 } } });
   try {
-    assert.deepEqual([poor.packet.metrics.diagnostics?.targetedSearch?.status, poor.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "research_budget"]);
+    assert.deepEqual([poor.packet.metrics.diagnostics?.targetedSearch?.status, poor.packet.metrics.diagnostics?.targetedSearch?.reason], ["skipped", "no_budget"]);
   } finally { await poor.done(); }
 });

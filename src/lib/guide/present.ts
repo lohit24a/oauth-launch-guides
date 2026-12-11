@@ -1,6 +1,7 @@
 // Pure presentation helpers over the typed guide. Every string is built from verdicts, ranges and claim texts that are
 // already in the guide: no new facts and no AI call. Hands-on effort and external waiting are never combined.
-import { launchLabel } from "./render.ts";
+import { humanizeReason, launchLabel } from "./render.ts";
+import { INTEGRATION_PHRASE } from "./who.ts";
 import { matchWhen } from "./scenario.ts";
 import type { Guide, Ref, Timeline } from "./types.ts";
 
@@ -63,7 +64,8 @@ const REASON: Array<[RegExp, string]> = [
 
 export function plainReason(code: string): string {
   for (const [re, text] of REASON) { const m = code.match(re); if (m) return text.replace("$1", (m[1] ?? "").replace(/_/g, " ")); }
-  return code.replace(/[:_]/g, " ");
+  // every other code has its words in the one table the verdict text uses, so no internal code reaches the page
+  return humanizeReason(code, undefined, true);
 }
 
 export function uncertainties(g: Guide): Uncertainty[] {
@@ -75,7 +77,9 @@ export function uncertainties(g: Guide): Uncertainty[] {
     // a stage the answers decide is not an evidence gap
     if (r.verdict !== "unknown" || g.byAnswer?.some((x) => x.stage === (i === 0 ? "test_ready" : "production_ready"))) continue;
     const facts = r.claimIds.flatMap((id) => (claim.has(id) ? [{ text: claim.get(id)!.text, claimIds: [id] }] : []));
-    const established = facts.length ? facts : known.slice(0, 3).map((c) => ({ text: c.text, claimIds: [c.id] }));
+    // a live guide lists every established fact (this route's first); reviewed guides keep their approved layout
+    const others = known.filter((c) => !r.claimIds.includes(c.id)).map((c) => ({ text: c.text, claimIds: [c.id] }));
+    const established = g.reviewStatus === "ai_generated" ? [...facts, ...others] : facts.length ? facts : others.slice(0, 3);
     out.push({
       stage,
       established: established.length ? established : [{ text: `Nothing about ${stage.toLowerCase()} requirements was established from the retrieved sources.`, claimIds: [] }],
@@ -111,6 +115,27 @@ export function permissionsLine(g: Guide): string | null {
 /** Validated, current claims that apply, or could apply, to the selection. */
 function applying(g: Guide) {
   return g.evidence.claims.filter((c) => c.validation.outcome === "validated" && c.label !== "Unknown" && c.policy.status === "current" && matchWhen(c.conditions?.when, g.scenario) !== "no_match");
+}
+
+/** How sign-in works, as far as the sources established it (grant types, endpoints, credentials), whatever the verdict. */
+export function authorizationFacts(g: Guide): Ref[] {
+  const seen = new Set<string>();
+  return applying(g).filter((c) => (c.field === "authentication" || c.field === "registration") && c.topic !== "probe_result" && c.topic !== "operational_limit" && !seen.has(c.text) && !!seen.add(c.text)).map((c) => ({ text: c.text, claimIds: [c.id] }));
+}
+
+/** Rules documented for a different kind of integration than the one chosen, so a change of plan holds no surprise. */
+export function otherIntegrationRules(g: Guide): Ref[] {
+  const mine = g.scenario.integration;
+  if (!mine) return [];
+  return g.evidence.claims
+    .filter((c) => c.validation.outcome === "validated" && c.policy.status === "current" && c.conditions?.when?.integration?.length && !c.conditions.when.integration.includes(mine))
+    .map((c) => ({ text: `If instead your app is ${c.conditions!.when!.integration!.map((t) => INTEGRATION_PHRASE[t]).join(" or ")}: ${c.text}`, claimIds: [c.id] }));
+}
+
+/** A validated statement that something does not exist or is not published: it answers that question, nothing more. */
+export function documentedAbsence(g: Guide, component: "scope_mappings" | "waiting_range"): Ref | null {
+  const c = applying(g).find((x) => x.component === component && x.componentStatus === "not_applicable");
+  return c ? { text: c.text, claimIds: [c.id] } : null;
 }
 
 /** Documented waits that are only part of the total, or are not given as a figure: listed one by one, never added up. */

@@ -273,3 +273,82 @@ test("a page skipped for its first requester's reason can still be recovered onc
   assert.equal(a.provenance.recovery?.method, "rendered_reader");
   assert.equal(b.id, a.id, "the second address aliases the one recovered record");
 });
+
+// ---- 2026-12-11: documentation inside a same-site frame, and text decoding (D12, D15) ----
+import { contentFrame, htmlToText } from "../src/lib/sources/store.ts";
+
+const framing = (src: string) => SHELL.replace("</body>", `<iframe src="https://www.googletagmanager.com/ns.html" height="0" width="0" style="display:none;visibility:hidden"></iframe><iframe title="Developer documentation" src="${src}" style="width: 100vw; border: 0"></iframe></body>`);
+
+test("documentation inside a same-site frame is read as its own page, with no rendered read (D12)", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    site.set(HOST, "/docs/api", { body: framing("/docs/content/api") });
+    site.set(HOST, "/docs/content/api", { body: page("API", `<h2>Authentication</h2><p>${DOC} Use the Lichessish API to read games.</p>`) });
+    const apiUrl = `${origin}/docs/api`;
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [apiUrl] }));
+    const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps }, reader: readerOpts(site) });
+    const inner = p.sources.find((s) => s.url === `${origin}/docs/content/api`);
+    assert.ok(inner, "the framed page is a source under its own address");
+    assert.equal(inner!.classification.class, "official");
+    assert.equal(inner!.provenance.framedBy, apiUrl);
+    assert.ok(inner!.text.includes("client identifier"));
+    assert.equal(site.log.filter((l) => l.path === "/docs/content/api").length, 1);
+    assert.equal(site.log.filter((l) => l.host === "reader.test" && l.path.endsWith("/docs/api")).length, 0, "no rendered read was needed");
+    assert.ok(!p.sources.some((s) => s.url === apiUrl), "the empty outer page is not evidence");
+  } finally { await site.close(); }
+});
+
+test("only a visible frame of the same site is followed", () => {
+  const base = new URL("https://docs.acme.test/guides/a");
+  const of = (html: string) => contentFrame(html, base);
+  assert.equal(of(`<iframe title="docs" src="/content/a" style="width: 100vw"></iframe>`), "https://docs.acme.test/content/a");
+  assert.equal(of(`<iframe src="https://evil.test/content/a"></iframe>`), null, "another origin");
+  assert.equal(of(`<iframe src="/guides/a#top"></iframe>`), null, "the page itself");
+  assert.equal(of(`<iframe src="/content/a" style="display:none"></iframe>`), null);
+  assert.equal(of(`<iframe src="/content/a" hidden></iframe>`), null);
+  assert.equal(of(`<iframe src="/content/a" width="0" height="0"></iframe>`), null);
+  assert.equal(of(`<noscript><iframe src="/content/a"></iframe></noscript><!-- <iframe src="/content/b"></iframe> -->`), null);
+  assert.equal(of(`<iframe src="javascript:alert(1)"></iframe>`), null);
+});
+
+test("two pages that frame each other are each requested once", async () => {
+  const site = await startSite();
+  try {
+    const { origin } = buildProvider(site);
+    site.set(HOST, "/docs/api", { body: framing("/docs/loop") });
+    site.set(HOST, "/docs/loop", { body: framing("/docs/api") });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [`${origin}/docs/api`] }));
+    await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    assert.equal(site.log.filter((l) => l.path === "/docs/api").length, 1);
+    assert.equal(site.log.filter((l) => l.path === "/docs/loop").length, 1);
+  } finally { await site.close(); }
+});
+
+test("a shell on a documentation host designated after it arrived is fetched once more and recovered", async () => {
+  const docs = "docs.lichessishapi.test";
+  const site = await startSite();
+  try {
+    buildProvider(site);
+    const shell = SHELL.replace("</body>", `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { content: `<p>${DOC} Use the Lichessish API to read games.</p>` } } })}</script></body>`);
+    site.set(HOST, "/docs/reference", { location: site.url(docs, "/api/reference") });
+    site.set(HOST, "/docs/oauth-guide", { location: site.url(docs, "/api/oauth") });
+    site.set(docs, "/api/reference", { body: page("API reference", "<p>Lichessish API reference: apps must register a redirect URL.</p>") });
+    site.set(docs, "/api/oauth", { body: shell });
+    const llm = new FakeLlm(scriptedModel(site, { resultUrls: [site.url(HOST, "/docs/oauth"), site.url(HOST, "/docs/reference"), site.url(HOST, "/docs/oauth-guide")] }));
+    const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps } });
+    const got = p.sources.find((x) => new URL(x.finalUrl).pathname === "/api/oauth");
+    assert.ok(got, "recovered once its host became official");
+    assert.equal(got!.classification.class, "official");
+    assert.equal(got!.provenance.recovery?.method, "embedded_page_data");
+    assert.equal(site.log.filter((l) => l.host === docs && l.path === "/api/oauth").length, 2);
+  } finally { await site.close(); }
+});
+
+test("HTML entities are decoded once and hidden e-mail addresses are read as addresses (D15)", () => {
+  assert.equal(htmlToText("<p>5 &times; 2 &hellip; &amp;lt; &#x26; &#99999999; &#xD800; &unknown;</p>"), "5 × 2 … &lt; & &#99999999; &#xD800; &unknown;");
+  const hidden = (value: string, key = 0x5a) => key.toString(16).padStart(2, "0") + [...Buffer.from(value)].map((b) => (b ^ key).toString(16).padStart(2, "0")).join("");
+  const span = (hex: string) => `<a href="/cdn-cgi/l/email-protection#00"><span class="__cf_email__" data-cfemail="${hex}">[email&#160;protected]</span></a>`;
+  assert.equal(htmlToText(`<p>Write to ${span(hidden("api@acme.test"))} today</p>`), "Write to api@acme.test today");
+  assert.match(htmlToText(`<p>${span(hidden("<script>x</script>"))}</p>`), /\[email protected\]/, "anything that is not an address is left hidden");
+});

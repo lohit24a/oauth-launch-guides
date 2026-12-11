@@ -793,3 +793,27 @@ Owner decision (2026-12-09): reverse Option B and open public, paid live generat
 **Observations.** The page shows "Evaluated 2026-12-10" (IST calendar day, `generate.ts`) and "Researched by an agent on 2026-12-09" (UTC) on the same guide between 00:00 and 05:30 IST; the first retrieval stage reported "0 official pages retained" before the developer documentation was retrieved; a per-host request limit was reached during round 2. None was changed.
 
 **Open.** The provider's own credit and limit (owner); abuse bounds are estimates, not a billing cap; avoidable Unknowns and support-check variability stand as documented. Generation stays enabled.
+
+## 2026-12-11 - Experiment: reading official PDF documentation with unpdf (11:24 IST)
+
+Why: official PDFs (partner requirements, API terms) were skipped; Procore's search returned 9 of them. Offline, scratch folder only, generated PDFs, `unpdf@3.0.0` (MIT, 2.5 MB, no dependencies, optional peers, no install scripts) in a worker thread with a 256 MB heap limit, an 8 s time limit and a parent memory watch.
+
+Observed: 2-line PDF 191 ms (+23 MB); 120 pages 306 ms, first 40 pages read, 89k characters; malformed, truncated and non-PDF input rejected in about 140 ms; a 612 KB decompression bomb (600 MB inflated) was terminated by the memory watch after 1.6 s (+406 MB with a 400 MB limit; the app uses 256 MB), and the next extraction worked. The V8 heap limit alone does not bound it, because inflated buffers live outside the heap: the memory watch is required. Decision: install and use it, in a terminable worker, official hosts only. Packaging in the production build is verified separately.
+
+Packaging proof (same day): `next build` (Turbopack) bundles `pdf-worker.mjs` and the parser into its own worker chunk and traces them for `/api/generate` with no extra configuration. Only the traced files (plus `.next/package.json`) were copied to an empty folder outside the repository, and the compiled worker factory exactly as the route calls it read a generated PDF there.
+
+## 2026-12-11 - Research, evidence-to-verdict, recovery, scheduling and guide improvements, D01-D18 (15:53 IST)
+
+Owner-approved plan (five binding corrections, four safeguards) after the Procore benchmark (25.2/100). No paid call, live generation, database or environment change; Supabase was read only (stored page lists, for the ranking replay).
+
+**Changes.** Evidence: a failed citation is rejected alone and opens an open item only on the route it concerns, closed only by the support check; headings are context and cross-heading quotes are support-checked. Research: two narrow parallel searches, one adaptive page queue in place of per-directory/topic/stage counts, verified official hosts share the run's request total, sitemaps, getting-started and developer-account pages recognised, same-origin frames and official PDFs (unpdf) read, entities and hidden e-mails decoded. Scheduling: one admission function from measured durations; page reading stops in time for the assessment; the probe-selection and native-fetch-lead model calls removed; normalization runs as two parallel calls for large finding sets with the support check's money held first. Guide: quick answers, testing and launch checklists, provider questions, Copy as Markdown, "How authorization works", documented absences, optional "Who will connect?", display bugs D07-D09 and D14, diagnostics.
+
+**Offline results (scripted model, captured public Procore pages; not live measurements).** Deployed code vs new: planted facts reaching validated claims 3/7 vs 7/7; verdicts unknown/unknown vs self-service (testing) and approval required (launch); official pages read 10 vs 29; model calls 11 vs 8. With every page behind a frame the new code still reaches 7/7. Ranking replay: every page cited for registration, testing or approval in six stored runs (Dropbox, Miro, Strava, Twitch, Vimeo, Webflow) is chosen.
+
+**Verification.** Root tests 623/623, Phase 1 125/125, three typechecks clean, production build; reviewed guides byte-identical and their approval hashes unchanged; homepage demo and library hashes unchanged; 16 snapshots written by the deployed code open with identical hashes; visual check on a throwaway copy (desktop and phone) found and fixed an unreadable answer layout and a reviewed-guide contradiction.
+
+**Two independent reviews (correctness/performance; safety/integrity).** Fixed with regression tests before release, the main ones: an own-organisation-only access statement could make public launch Self-service; an unverified approval for one integration type could count as covered by another's; quick answers could quote claims the verdict did not rest on; ranking a large sitemap could block for seconds; PDF parsing and page reading ignored the run deadline; a failed follow-up assessment could un-assess a field; open-requirement comparisons could overflow the support check, were not coverage-checked and quoted page text unescaped.
+
+**Release.** Release 1 (reader only, rollback target) `e37fd63`, deployment `dpl_5ZP4znZFxokRcuvSUb3TVrSDCKsg`, READY; homepage, reviewed guides and old shares answered 200. Release 1 renders the new code's guides identically (verdicts, scenario, approval conditions with owners and triggers, evidence links; 14 views). Release 2 follows this commit.
+
+**Open.** Live accuracy, latency and benchmark score are unmeasured until the owner authorises a live run; the new prompts (requirement stage and kind, absences, integration type) are unproven live.

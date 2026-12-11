@@ -4,10 +4,10 @@ import type { Guide } from "../../../src/lib/guide/types.ts";
 import { initials } from "../../../src/lib/guide/view.ts";
 import { Icon } from "./Icon.tsx";
 import { ShareButton } from "../ShareButton.tsx";
+import { CopyButton } from "./CopyButton.tsx";
 
-export function GuideHeader({ guide, snapshot, curatedSlug, reviewDue }: { guide: Guide; snapshot: Snapshot; curatedSlug?: string; reviewDue?: boolean }) {
+export function GuideHeader({ guide, snapshot, markdown, curatedSlug, reviewDue }: { guide: Guide; snapshot: Snapshot; markdown: string; curatedSlug?: string; reviewDue?: boolean }) {
   const reviewed = snapshot.reviewStatus === "reviewed";
-  const date = snapshot.createdAt.slice(0, 10);
   const hosts = guide.identity.officialHosts;
   const host = hosts.slice(0, 2).join(", ") + (hosts.length > 2 ? ` +${hosts.length - 2} more` : "");
   return (
@@ -26,11 +26,11 @@ export function GuideHeader({ guide, snapshot, curatedSlug, reviewDue }: { guide
           </p>
         </div>
       </div>
-      <div className="g-head-actions"><ShareButton {...(curatedSlug ? { curatedSlug } : {})} /></div>
+      <div className="g-head-actions"><ShareButton {...(curatedSlug ? { curatedSlug } : {})} /><CopyButton text={markdown} label="Copy as Markdown" done="Guide copied as Markdown." /></div>
       <p className="g-status-note">
         {reviewed && snapshot.review
           ? <>Reviewed by {snapshot.review.reviewer} on {snapshot.review.reviewedAt} against listed sources. Next check due {snapshot.review.recheckAt}.{reviewDue ? <strong className="g-due"> Review due.</strong> : null}</>
-          : <>Researched by an agent on {date}. Automatically checked, not yet reviewed by a person. Confirm reported or unknown claims before committing to a launch date.</>}
+          : <>Researched by an agent on {guide.evaluationDate}. Automatically checked, not yet reviewed by a person. Confirm reported or unknown claims before committing to a launch date.</>}
       </p>
     </header>
   );

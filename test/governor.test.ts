@@ -114,15 +114,24 @@ test("a retry that would exceed the request cap is not attempted", async () => {
   } finally { g.dispose(); await f.close(); }
 });
 
-test("optional work is allowed only when its projected end fits the intended target", () => {
+test("the intended target is reported as time remaining", () => {
   let now = 0;
   const g = new RunGovernor(limits({}, 110_000, 85_000), { rules, deps, now: () => now });
   try {
-    assert.equal(g.canStartOptional(30_000), true);
-    now = 50_000;
-    assert.equal(g.canStartOptional(30_000), true); // 80 s projected
     now = 60_000;
-    assert.equal(g.canStartOptional(30_000), false); // 90 s projected > 85 s target
     assert.equal(g.remainingToTargetMs(), 25_000);
   } finally { g.dispose(); }
+});
+
+test("a verified official host shares the run's request total; any other host keeps the per-host limit", async () => {
+  const f = await fixture((_q, r) => { r.statusCode = 200; r.end("ok"); });
+  const g = new RunGovernor(limits({ maxRequests: 6, maxPerHost: 2 }), { rules, deps });
+  try {
+    await g.fetch(url(f.port), { kind: "docs" });
+    await g.fetch(url(f.port), { kind: "docs" });
+    await assert.rejects(g.fetch(url(f.port), { kind: "docs" }), /per_host/);
+    g.trust(() => true);
+    for (let i = 0; i < 4; i++) await g.fetch(url(f.port), { kind: "docs" });
+    await assert.rejects(g.fetch(url(f.port), { kind: "docs" }), /http_requests/, "the run total still binds");
+  } finally { g.dispose(); await f.close(); }
 });

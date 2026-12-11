@@ -2,10 +2,11 @@
 // Pure and deterministic: identical ledger, scenario and evaluation date give identical output. No AI call.
 import { classifyPolicy } from "../evidence/policy.ts";
 import type { Claim, Ledger, Rejected } from "../evidence/ledger.ts";
-import { AUDIENCES, DATA_MODES } from "../evidence/ledger.ts";
+import { INTEGRATION_TYPES, untieIntegration, AUDIENCES, DATA_MODES } from "../evidence/ledger.ts";
 import { capabilityOptions, matchWhen, parseScenario, type Scenario } from "./scenario.ts";
 import { conditionOutranked, evalManaged, evalOwnRoute, managedRouteResult, timelineFor, unresolvedGaps, type RouteEval, type Unresolved } from "./decide.ts";
 import { dependsSentence, humanizeReason, isMissingEvidence, launchLabel, routeLabel, UNCONFIRMED_GAP, verdictSentence } from "./render.ts";
+import { WHO_CHOICES } from "./who.ts";
 import { VERDICT_NAMES, type ByAnswer, type Guide, type GuideResult, type RangeOut, type Ref, type Verdict } from "./types.ts";
 
 export interface GuideOptions { mode?: "live" | "curated"; reviewed?: boolean }
@@ -33,6 +34,12 @@ function buildSteps(ledger: Ledger, claims: Claim[], test: RouteEval, prod: Rout
 
 function evaluate(ledger: Ledger, claims: Claim[], rejected: Rejected[], s: Scenario, mode: "live" | "curated"): Core {
   const rules = { openConditions: mode === "curated" };
+  // until the person says what kind of integration theirs is, a rule for one kind reads as a condition
+  if (!s.integration) claims = claims.map((c) => {
+    // a rule the other answers already exclude stays excluded
+    const { integration: _kind, ...others } = c.conditions?.when ?? {};
+    return matchWhen(Object.keys(others).length ? others : undefined, s) === "no_match" ? c : untieIntegration(c);
+  });
   const test = evalOwnRoute(ledger, claims, rejected, "own_test", s, rules);
   const prod = evalOwnRoute(ledger, claims, rejected, "own_production", s, rules);
   const managed = evalManaged(ledger, claims, s);
@@ -50,6 +57,14 @@ function fingerprint(core: Core, scopes: string[]): string {
   });
 }
 
+/** What the headline may say about a stage: the verdict's facts, plus validated access and the named open item. */
+const stageFacts = (e: RouteEval) => {
+  // for testing, a statement about testing says more than a general one about who may use apps
+  const own = e.result.route === "own_test" ? "test_access" : "eligibility_gates";
+  const access = [...e.access].sort((a, b) => Number(b.component === own) - Number(a.component === own)).slice(0, 1);
+  return { ...e.result, access: access.map((c) => ({ text: c.text, claimIds: [c.id] })), ...(e.openGap ? { openItem: e.openGap.text } : {}) };
+};
+
 /** Every combination of the options of the given questions, added to a base selection. */
 function combinations(base: Scenario, dims: Array<{ id: keyof Scenario; options: string[] }>): Scenario[] {
   return dims.reduce<Scenario[]>((acc, d) => acc.flatMap((s) => d.options.map((o) => ({ ...s, [d.id]: o }) as Scenario)), [base]);
@@ -62,18 +77,22 @@ function questionsFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], s: 
   const out: Guide["questions"] = [];
   const caps = capabilityOptions(ledger);
   const used = (k: "audience" | "data", all: readonly string[]) => all.filter((v) => claims.some((c) => (c.conditions?.when?.[k] as string[] | undefined)?.includes(v)));
+  const ties = claims.filter((c) => c.validation.outcome === "validated" && c.conditions?.when?.integration?.length);
   // "who connects" has three real answers; if it matters at all, offer all of them
   const aud = mode === "curated" && used("audience", AUDIENCES).length ? [...AUDIENCES] : used("audience", AUDIENCES);
   // "no" is a real answer even when only the "yes" branch carries a requirement
   const dat = used("data", DATA_MODES).length ? [...DATA_MODES] : [];
-  const dims = [{ id: "capability" as const, options: caps.map((o) => o.id) }, { id: "audience" as const, options: aud as string[] }, { id: "data" as const, options: dat as string[] }];
+  const dims = [{ id: "capability" as const, options: caps.map((o) => o.id) }, { id: "audience" as const, options: aud as string[] }, { id: "data" as const, options: dat as string[] }, { id: "integration" as const, options: (ties.length ? [...INTEGRATION_TYPES] : []) as string[] }];
   const print = (v: Scenario) => fingerprint(evaluate(ledger, claims, rejected, v, mode), v.capability ? caps.find((o) => o.id === v.capability)?.scopes ?? [] : []);
-  const material = (id: "capability" | "audience" | "data"): boolean => {
+  const material = (id: "capability" | "audience" | "data" | "integration"): boolean => {
     const own = dims.find((d) => d.id === id)!.options;
     // a reviewed question matters if it changes the result under ANY combination of the other, still open, answers
     const others = mode === "curated" ? dims.filter((d) => d.id !== id && s[d.id] === undefined && d.options.length) : [];
     return combinations(s, others).some((base) => new Set(own.map((o) => print({ ...base, [id]: o } as Scenario))).size >= 2);
   };
+  if (ties.length && material("integration")) {
+    out.push({ id: "integration", prompt: "Who will connect?", reason: "Some rules apply only to one kind of integration.", options: INTEGRATION_TYPES.map((t) => ({ id: t, label: WHO_CHOICES.find((w) => w.id === t)!.label, claimIds: ties.filter((c) => c.conditions!.when!.integration!.includes(t)).map((c) => c.id) })) });
+  }
   if (caps.length >= 2 && material("capability")) {
     out.push({ id: "capability", prompt: "What does your agent need to do?", reason: "Different capabilities map to different scopes, prerequisites, approvals, steps or timelines in the validated evidence.", options: caps.map((o) => ({ id: o.id, label: o.label, claimIds: o.claimIds })) });
   }
@@ -81,7 +100,7 @@ function questionsFor(ledger: Ledger, claims: Claim[], rejected: Rejected[], s: 
     if (aud.length >= 2 && material("audience")) out.push({ id: "audience", prompt: "Who will connect?", reason: "Requirements differ by audience in the validated evidence.", options: aud.map((a) => ({ id: a, label: AUDIENCE_LABEL[a] ?? a, claimIds: claims.filter((c) => (c.conditions?.when?.audience as string[] | undefined)?.includes(a)).map((c) => c.id) })) });
     if (dat.length >= 2 && material("data")) out.push({ id: "data", prompt: "Does data pass through your servers?", reason: "Requirements differ by data handling in the validated evidence.", options: dat.map((d) => ({ id: d, label: DATA_LABEL[d] ?? d, claimIds: claims.filter((c) => (c.conditions?.when?.data as string[] | undefined)?.includes(d)).map((c) => c.id) })) });
   }
-  return out.slice(0, mode === "live" ? 1 : 3);
+  return out.slice(0, mode === "live" ? 2 : 3);
 }
 
 type Stage = "test" | "prod";
@@ -173,10 +192,13 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
     const gaps = [core.test, core.prod].flatMap((e) => (e.material ?? e.unresolved).map((u) => ({ route: e.result.route, u }))).sort((a, b) => shownRank(b.u) - shownRank(a.u));
     const firstUnknown = [core.prod, core.test].find((e) => e.result.verdict === "unknown");
     const missing = mode === "live" && gaps[0]?.u.rejected ? [core.prod, core.test].flatMap((e) => (e.result.verdict === "unknown" ? e.result.reasons.filter(isMissingEvidence).slice(0, 1).map((r) => ({ route: e.result.route, r })) : []))[0] : undefined;
-    if (missing) biggest = { text: `Not established (${routeLabel(missing.route)}): ${humanizeReason(missing.r)}`, claimIds: [] };
+    // a named requirement that could not be verified is the most useful open question to lead with
+    const named = mode === "live" && !(gaps[0] && !gaps[0].u.rejected) ? [core.prod, core.test].find((e) => e.result.verdict === "unknown" && e.openGap) : undefined;
+    if (named) biggest = { text: `Open question (${routeLabel(named.result.route)}): ${named.openGap!.text}`, claimIds: [named.openGap!.id] };
+    else if (missing) biggest = { text: `Not established (${routeLabel(missing.route)}): ${humanizeReason(missing.r, undefined, mode === "live")}`, claimIds: [] };
     else if (gaps[0] && mode === "live" && gaps[0].u.rejected) biggest = { text: `Open question (${routeLabel(gaps[0].route)}): ${UNCONFIRMED_GAP}.`, claimIds: gaps[0].u.claimIds };
-    else if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind)}`, claimIds: gaps[0].u.claimIds };
-    else if (firstUnknown) biggest = { text: `Not established (${routeLabel(firstUnknown.result.route)}): ${humanizeReason(firstUnknown.result.reasons[0] ?? "not_established")}`, claimIds: [] };
+    else if (gaps[0]) biggest = { text: `Not established (${routeLabel(gaps[0].route)}): ${humanizeReason(`unresolved:${gaps[0].u.reason}`, gaps[0].u.kind, mode === "live")}`, claimIds: gaps[0].u.claimIds };
+    else if (firstUnknown) biggest = { text: `Not established (${routeLabel(firstUnknown.result.route)}): ${humanizeReason(firstUnknown.result.reasons[0] ?? "not_established", undefined, mode === "live")}`, claimIds: [] };
   }
   // an open condition that needs someone's approval outranks "something could not be checked"
   const condition = [core.prod, core.test].find((e) => e.result.verdict === "conditional" && e.result.conditional.length)
@@ -206,7 +228,7 @@ export function buildGuide(ledger: Ledger, scenarioIn: unknown, evaluationDate: 
     scenario: s, assumptions,
     verdict: depends
       ? { sentence: dependsSentence(id.canonicalName, [{ label: "Testing", verdicts: depends.verdicts("test_ready") ?? [core.test.result.verdict] }, { label: launchLabel(s.audience), verdicts: depends.verdicts("production_ready") ?? [core.prod.result.verdict] }]), biggestBlocker: depends.blocker ?? biggest, nextAction: depends.nextAction }
-      : { sentence: verdictSentence(id.canonicalName, core.test.result, core.prod.result, s.capability, s.audience, mode === "live"), biggestBlocker: biggest, nextAction: lead.result.nextAction },
+      : { sentence: verdictSentence(id.canonicalName, stageFacts(core.test), stageFacts(core.prod), s.capability, s.audience, mode === "live"), biggestBlocker: biggest, nextAction: lead.result.nextAction },
     ...(depends ? { byAnswer: depends.stages } : {}),
     routes, timelines: core.timelines, managed: core.managed.managed,
     capabilities: { ...(s.capability ? { selected: s.capability } : {}), options: caps.map((o) => ({ id: o.id, scopes: o.scopes, claimIds: o.claimIds })) },

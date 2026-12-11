@@ -26,7 +26,7 @@ export function launchLabel(audience?: string): string {
 }
 
 interface Fact { text: string; claimIds: string[] }
-interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }>; blockers?: Fact[] }
+interface StageFacts { verdict: Verdict; approvals: unknown[]; credential?: Fact; exemptions?: Fact[]; noApprovalStated?: Fact; prerequisites?: unknown[]; conditional?: Array<Fact & { trigger?: string }>; blockers?: Fact[]; /** Live: validated statements that this stage is open. */ access?: Fact[]; /** Live: the requirement that could not be verified. */ openItem?: string }
 /** Known facts are stated even when the rest of that stage is not established. */
 const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subject: string, live = false) => {
   if (f.verdict === "conditional" && f.conditional?.length) {
@@ -41,6 +41,9 @@ const stageSentence = (templates: Record<Verdict, string>, f: StageFacts, subjec
   // an established restriction or unavailability is stated even when something higher could not be verified
   const limit = (f.blockers ?? [])[0];
   if (limit) return `${subject} is limited: ${sentence(limit.text)} Its other requirements are not yet established.${known}`;
+  // live guides: validated access is a fact the reader needs even when another requirement is still open
+  if (live && f.access?.length) return `Documented: ${sentence(f.access[0]!.text)} ${f.openItem ? `Still open for ${lower(subject)}: ${sentence(f.openItem)}` : `Whether other requirements apply to ${lower(subject)} is not yet confirmed.`}${known}`;
+  if (live && f.openItem) return `Still open for ${lower(subject)}: ${sentence(f.openItem)}${known}`;
   if (f.credential) return (subject === "Testing" ? "You can register an app, but test access is not yet confirmed." : `Whether review or other limits apply to ${lower(subject)} is not yet confirmed.`) + known;
   return templates.unknown + known;
 };
@@ -49,7 +52,13 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 export function verdictSentence(app: string, test: StageFacts, prodIn: StageFacts, capability?: string, audience?: string, live = false): string {
   // a live condition already stated for an Unknown testing stage is not repeated for the launch
   const stated = new Set(live && test.verdict === "unknown" ? (test.conditional ?? []).slice(0, 2).map((c) => c.claimIds.join()) : []);
-  const prod: StageFacts = stated.size ? { ...prodIn, conditional: (prodIn.conditional ?? []).filter((c) => !stated.has(c.claimIds.join())) } : prodIn;
+  let prod: StageFacts = stated.size ? { ...prodIn, conditional: (prodIn.conditional ?? []).filter((c) => !stated.has(c.claimIds.join())) } : prodIn;
+  // live: when both stages are open, the same documented statement or open item is said once
+  if (live && test.verdict === "unknown" && prod.verdict === "unknown") {
+    const sameAccess = !!test.access?.[0] && prod.access?.[0]?.claimIds.join() === test.access[0].claimIds.join();
+    const sameItem = !!prod.openItem && prod.openItem === test.openItem;
+    prod = { ...prod, ...(sameAccess ? { access: [] } : {}), ...(sameItem ? { openItem: "the same requirement" } : {}) };
+  }
   const lead = capability ? `${app} (${capability.replace(/_/g, " ")}): ` : `${app}: `;
   // exemptions are quoted as documented; "no approval needed" only when a source says so without limitation
   const facts = new Map([...(test.exemptions ?? []), ...(prod.exemptions ?? [])].map((e) => [e.claimIds.join(), e.text]));
@@ -94,6 +103,7 @@ const REASON_TEXT: Record<string, string> = {
   no_public_use_statement: "no official statement about who may use your app publicly or whether review applies",
   prerequisite_without_viability_evidence: "a prerequisite is documented but the route's viability is not established",
   applicability_unresolved: "the answer depends on a scenario choice that has not been made",
+  open_requirement: "a stated requirement could not be verified",
 };
 
 /** Live guides: an item the checks rejected keeps blocking, but is never named by the kind it claimed (that was not established). */
@@ -107,17 +117,20 @@ const KIND_TEXT: Record<string, string> = {
   scope_mapping: "the permissions needed", mandatory_approval: "a required approval", security_assessment: "a security assessment",
   restricted_access: "restricted or partner access", route_unavailable: "whether the route exists", prerequisite: "a prerequisite", paid_tier: "a paid plan",
 };
-const about = (kind?: string) => (kind ? KIND_TEXT[kind] ?? kind.replace(/_/g, " ") : "a requirement");
+/** Plain words for the kinds a live guide would otherwise print as internal names (reviewed wording is approved as is). */
+const LIVE_KIND_TEXT: Record<string, string> = { route_available: "how to get app credentials", no_approval_required: "whether approval is needed", wait_time: "how long approval takes", effort_time: "how long setup takes", managed_property: "the managed integration" };
+const about = (kind: string | undefined, live: boolean) => (kind ? (live ? LIVE_KIND_TEXT[kind] : undefined) ?? KIND_TEXT[kind] ?? kind.replace(/_/g, " ") : "a requirement");
 
-export function humanizeReason(code: string, kind?: string): string {
+export function humanizeReason(code: string, kind?: string, live = false): string {
   if (REASON_TEXT[code]) return REASON_TEXT[code]!;
   if (code.startsWith("coverage_missing:")) return `not yet established: ${code.slice("coverage_missing:".length).replace(".", " / ").replace(/_/g, " ")}`;
-  if (code.startsWith("higher_severity_unresolved:")) return `a possible statement about ${about(code.slice("higher_severity_unresolved:".length))} could not be verified`;
-  if (code.startsWith("unresolved_critical_candidate:")) return `a statement about ${about(code.slice("unresolved_critical_candidate:".length))} could not be verified`;
-  if (code.startsWith("unresolved:rejected_layer_")) return `a statement about ${about(kind)} was found but did not pass the evidence checks`;
-  if (code.startsWith("unresolved:unvalidated")) return `a statement about ${about(kind)} could not be verified`;
-  if (code.startsWith("unresolved:conflicted")) return `official sources disagree about ${about(kind)}`;
-  if (code.startsWith("unresolved:")) return `it is not clear whether a documented condition about ${about(kind)} applies to your case`;
+  if (code.startsWith("higher_severity_unresolved:")) return `a possible statement about ${about(code.slice("higher_severity_unresolved:".length), live)} could not be verified`;
+  if (code.startsWith("unresolved_critical_candidate:")) return `a statement about ${about(code.slice("unresolved_critical_candidate:".length), live)} could not be verified`;
+  if (live && (code.startsWith("unresolved:rejected_access_layer_") || code.startsWith("unresolved:unvalidated_access"))) return "a statement about who may use your app was found but could not be verified";
+  if (code.startsWith("unresolved:rejected_layer_")) return `a statement about ${about(kind, live)} was found but did not pass the evidence checks`;
+  if (code.startsWith("unresolved:unvalidated")) return `a statement about ${about(kind, live)} could not be verified`;
+  if (code.startsWith("unresolved:conflicted")) return `official sources disagree about ${about(kind, live)}`;
+  if (code.startsWith("unresolved:")) return `it is not clear whether a documented condition about ${about(kind, live)} applies to your case`;
   return code.replace(/[:_]/g, " ");
 }
 

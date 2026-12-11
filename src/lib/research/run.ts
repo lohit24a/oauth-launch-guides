@@ -5,19 +5,21 @@ import type { LaneRules } from "../net/policy.ts";
 import type { TransportDeps } from "../net/transport.ts";
 import { replyDiagnostics, type LlmPort, type ReplyDiagnostics } from "../claude/port.ts";
 import { SourceStore } from "../sources/store.ts";
-import { classifySource, isSharedPlatformHost } from "../sources/classify.ts";
+import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import { designatedDocHosts } from "../sources/designation.ts";
 import { lookupComposio, type ComposioLookup, type ComposioOptions } from "../composio/metadata.ts";
 import { advertisedCandidates, documentedCandidates, standardOriginCandidates } from "../probes/derive.ts";
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
 import { istTimestamp, redact } from "../evidence/sanitize.ts";
 import { assessFields, baseFields, mergeField } from "./assess.ts";
-import { coveredTopics, crawlOfficial, discoverAgentReadable, finalizeDiscovery, isShell, makeRecovery, nativeFetchLeads, officialRecords, searchOfficial, topicRequested, type RunState } from "./discovery.ts";
+import { coveredTopics, crawlOfficial, discoverAgentReadable, discoverSitemaps, fetchPages, finalizeDiscovery, isShell, makeRecovery, officialRecords, searchOfficial, topicRequested, unreadCandidates, type RunState } from "./discovery.ts";
+import { admit, NORMALIZATION_BATCH, researchDeadline, TYPICAL_MS, type Operation, type Room } from "./admission.ts";
 import type { ReaderOptions } from "../sources/reader.ts";
 import { reservationUsd } from "../claude/budgetGuard.ts";
 import { MODEL } from "../claude/model.ts";
 import { EventSink, type ActivityEvent } from "./events.ts";
 import { resolveIdentity, scopeOf } from "./identity.ts";
+import { WHO_RESEARCH, type Who } from "../guide/who.ts";
 import { normalizeInput } from "./input.ts";
 import { defaultLimits, type RunLimits } from "./limits.ts";
 import { type Diagnostics, FIELD_IDS, FIELD_SPECS, type FieldAssessment, type FieldId, type Identity, type ProbeCandidate, type ProbeObservation, type ResearchPacket } from "./types.ts";
@@ -28,15 +30,14 @@ export interface ResearchOptions {
   llm: LlmPort | ((gov: RunGovernor) => LlmPort);
   limits?: Section<RunLimits>;
   signal?: AbortSignal;
+  /** Who will connect, if the person said: research looks for that case first and still records the rest. */
+  who?: Who;
   http?: { rules?: LaneRules; deps?: TransportDeps };
   composio?: ComposioOptions;
   /** Rendering reader for official pages that arrive as empty shells (off unless given; production composes it). */
   reader?: ReaderOptions;
-  /**
-   * Research-clock time by which research must end so the evidence stage keeps its worst-case time (normalization and
-   * support-check timeouts) before the request cutoff. Web runs pass it; otherwise the hard limit minus a margin.
-   */
-  protectEndMs?: number;
+  /** Research-clock time of the whole request's cutoff, so optional work leaves the later stages their time. */
+  cutoffMs?: number;
   /** The run's spend guard: money a new search call could still reserve (web runs pass it). */
   remainingUsd?: (o: { search?: boolean }) => number;
   onEvent?: (e: ActivityEvent) => void;
@@ -64,24 +65,26 @@ const QUERY: Partial<Record<FieldId, string>> = {
   human_handover: "developer account sign-in and identity requirements for creating an app",
 };
 const POLICY_TOPIC = "developer changelog and policy changes with effective dates";
-/** The one stage-1 search: how an app reaches other people's accounts is asked as directly as how it is registered. */
-const DISCOVERY_TOPIC = [
-  "OAuth authentication and registering an application",
-  "scopes and permissions",
-  "testing with the developer's own or test accounts, and personal access tokens versus OAuth apps",
-  "requesting additional API access levels or capability permissions (such as write or upload access), any plan or account tier that changes them, and how long that approval takes",
-  "installing and distributing apps to external customers",
-  "direct or unlisted distribution versus marketplace publication",
-  "app review and verification, and customer administrator approval",
-  "rate limits, access and refresh token lifetimes, pricing, policy changes and changelog",
+/** Stage 1 asks two narrow questions in parallel: how to build and test, and how to reach other people's accounts. */
+const SETUP_SEARCH = [
+  "OAuth authentication, authorization flows and registering an application to get client credentials",
+  "redirect addresses, scopes and permissions",
+  "testing with a sandbox, the developer's own or test accounts, and personal access tokens versus OAuth apps",
+  "access and refresh token lifetimes",
 ].join("; ");
-/** Conservative reservations (GPT-6.2 Sol, owner pricing) for what the targeted search needs room for. */
-const SEARCH_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 2_000, maxTokens: 4_600, searchUses: 3, fetchUses: 0, maxContentTokens: 0 });
-const PROBE_SELECTION_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 4_000, maxTokens: 4_800, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+const LAUNCH_SEARCH = [
+  "installing and distributing apps to external customers, direct or unlisted distribution versus marketplace publication",
+  "app review, verification, certification, what must be submitted and how long approval takes",
+  "customer administrator installation or approval",
+  "requesting additional API access levels or capability permissions (such as write or upload access) and any plan or account tier that changes them",
+  "rate limits, pricing, API terms and policy changes with effective dates",
+].join("; ");
+/** Conservative reservations (GPT-6.2 Sol, owner pricing) for what an optional step needs room for. */
+const SEARCH_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 2_000, maxTokens: 5_200, searchUses: 2, fetchUses: 0, maxContentTokens: 0 });
 const ASSESSMENT_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 40_000, maxTokens: 10_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
-/** A targeted search fetches at most 6 pages plus a crawl of 6; probes keep their own headroom. */
-const TARGETED_HTTP = 12;
-const PROBE_HTTP_HEADROOM = 6;
+const FOCUSED_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 16_000, maxTokens: 10_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+/** The fields a model assessment fills; identity and managed OAuth are decided by code. */
+const ASSESSED_FIELDS: readonly FieldId[] = ["production", "testing", "registration", "authentication", "cost", "time", "human_handover", "capabilities"];
 const PROBE_SLOTS = 1; // three crowded out a Todoist approval page in a live run
 /** Documentation hosts outside the verified domain that the provider may designate in one run. */
 const MAX_DESIGNATED_HOSTS = 2;
@@ -102,24 +105,11 @@ export function registrationPathMissing(fields: ReadonlyMap<FieldId, FieldAssess
  * leave it behind launch questions every time. Later rounds keep the usual order, so cost, time and testing are reached.
  */
 export function roundTargets(fields: ReadonlyMap<FieldId, FieldAssessment>, opts: { round?: number } = {}): FieldId[] {
-  const cut = SETUP_FIELDS.filter((f) => fields.get(f)?.gap?.reason.startsWith("assessment_unavailable"));
+  // a field with a requirement that could not be verified, or whose assessment was cut off, is researched first
+  // (an open requirement leads one round; after that it no longer keeps drawing rounds to its field)
+  const cut = SETUP_FIELDS.filter((f) => fields.get(f)?.gap?.reason.startsWith("assessment_unavailable") || ((opts.round ?? 1) <= 1 && fields.get(f)?.openItems?.length));
   const registration: FieldId[] = opts.round === 1 && registrationPathMissing(fields) ? ["registration"] : [];
   return [...new Set([...cut, ...registration, ...PRIORITY.filter((f) => fields.get(f)?.status !== "supported")])].slice(0, 3);
-}
-/** Fields whose first gap round may run past the intended target (never past the evidence reserve or hard limit). */
-const FIRST_ROUND_FIELDS = new Set<FieldId>(["registration", "testing", "production", "capabilities"]);
-const HARD_MARGIN_MS = 5_000;
-/**
- * Whether gap round n may start (owner decision 2026-12-10). A first round that researches a consequential question
- * may start past the intended target if its projected end still leaves the evidence stage its worst-case time
- * (`protectEndMs`) and stays before the hard limit with a margin. Every other round keeps the intended target.
- */
-export function roundStart(a: { n: number; targets: readonly FieldId[]; elapsedMs: number; estMs: number; targetMs: number; hardMs: number; protectEndMs?: number }): { start: true } | { start: false; reason: string } {
-  const end = a.elapsedMs + a.estMs;
-  if (a.n === 1 && a.targets.some((t) => FIRST_ROUND_FIELDS.has(t))) {
-    return end <= Math.min(a.hardMs - HARD_MARGIN_MS, a.protectEndMs ?? Number.POSITIVE_INFINITY) ? { start: true } : { start: false, reason: "projected_past_evidence_reserve" };
-  }
-  return end <= a.targetMs ? { start: true } : { start: false, reason: "projected_past_intended_target" };
 }
 /** Open questions a targeted search may ask for, by crawl topic, when stage 1 retained no readable page on them. */
 const TARGETED_TOPICS: Record<string, string> = {
@@ -155,10 +145,12 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         events.emit("limit_reached", `Limit reached: ${cap}`, { limit: cap });
         return { ok: false, text: "", searchResultUrls: [], citedUrls: [], refused: cap, usage: { inputTokens: 0, outputTokens: 0, searches: 0, fetches: 0 }, usd: 0, elapsedMs: 0 };
       }
+      // reserved before the call starts, so two concurrent calls cannot both take the last search or call
       cc.calls++;
+      cc.searches += wantSearch;
       const r = await baseLlm.call(c);
       if (r.refused) { cc.refused++; cc.calls--; }
-      cc.inputTokens += r.usage.inputTokens; cc.outputTokens += r.usage.outputTokens; cc.searches += r.usage.searches; cc.nativeFetches += r.usage.fetches; cc.estimatedUsd += r.usd;
+      cc.inputTokens += r.usage.inputTokens; cc.outputTokens += r.usage.outputTokens; cc.searches += r.usage.searches - wantSearch; cc.nativeFetches += r.usage.fetches; cc.estimatedUsd += r.usd;
       // the reply's own diagnostics (never text) are kept in the model metrics; bounded, no activity event
       const diag = replyDiagnostics(r);
       if (diag && cc.replies.length < 24) cc.replies.push({ purpose: c.purpose.slice(0, 60), ...diag });
@@ -166,15 +158,20 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       return r;
     },
   };
+  /** Pages are not requested after this research-clock time, so the assessment that reads them still has its time. */
+  let retrieveBy: number | undefined;
+  /** Of the time up to `deadline`, how late page reading may run: all but the assessment's share, at least half. */
+  const readUntil = (deadline: number, assessMs: number) => Math.max(gov.elapsedMs() + (deadline - gov.elapsedMs()) / 2, deadline - assessMs);
   const store = new SourceStore({
     // the per-host limit is unchanged; documentation may not use the last slots, which the setup probes need
-    fetcher: (url, o) => gov.fetch(url, { kind: "docs", reserve: Math.min(PROBE_SLOTS, Math.floor(limits.http.maxPerHost / 4)), timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers }),
-    maxSources: limits.text.maxSources, maxTotalChars: limits.text.maxCharsTotal, maxTextBytes: limits.text.maxCharsPerSource, restrictedHosts: ["composio.dev"],
+    fetcher: (url, o) => gov.fetch(url, { kind: "docs", reserve: Math.min(PROBE_SLOTS, Math.floor(limits.http.maxPerHost / 4)), timeoutMs: o.timeoutMs, maxBytes: o.maxBytes, headers: o.headers, ...(retrieveBy !== undefined ? { startByMs: retrieveBy } : {}) }),
+    pdf: { signal: gov.signal, timeLeftMs: () => (retrieveBy ?? limits.deadlineHardMs) - gov.elapsedMs() },
+    maxTotalChars: limits.text.maxCharsTotal, maxTextBytes: limits.text.maxCharsPerSource, restrictedHosts: ["composio.dev"],
     recover: (d) => recovery(d),
   });
   const emptyIdentity = (status: Identity["status"], reason: string): Identity => ({ status, input: { raw: redact(raw, secrets).slice(0, 200), kind: null }, officialHosts: [], officialApexes: [], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [], reason });
   const diagnostics: Diagnostics = { citationIssues: [], citationIssuesClipped: 0, discovery: [] };
-  const state: RunState = { gov, store, llm, events, secrets, identity: emptyIdentity("unresolved", "not_started"), leads: [], failures: [], skipped: [], agentReadable: [], diagnostics, ...(opts.reader ? { reader: opts.reader } : {}), ...(opts.protectEndMs !== undefined ? { protectEndMs: opts.protectEndMs } : {}) };
+  const state: RunState = { gov, store, llm, events, secrets, identity: emptyIdentity("unresolved", "not_started"), leads: [], failures: [], skipped: [], agentReadable: [], diagnostics, ...(opts.reader ? { reader: opts.reader } : {}), ...(opts.cutoffMs !== undefined ? { protectEndMs: researchDeadline({ hardMs: limits.deadlineHardMs, cutoffMs: opts.cutoffMs }, NORMALIZATION_BATCH) } : {}) };
   const recovery = makeRecovery(state);
   let lastCrawlMs = 5_000;
   const assessedIds = new Set<string>();
@@ -207,7 +204,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
   };
   const ranUrls = () => new Set(observations.map((o) => o.target.replace(/\?.*$/, "")));
   /** Documentation the provider itself redirects to on another host becomes official under that path (designation.ts). */
-  const designate = () => {
+  const designate = async () => {
     const id = state.identity;
     const already = new Set(id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host));
     const room = Math.max(0, MAX_DESIGNATED_HOSTS - already.size);
@@ -217,7 +214,12 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       id.assumptions.push(`Documentation under ${d.prefixes.map((p) => `${d.host}${p === "/" ? "" : p}`).join(", ")} is treated as official: the provider's own documentation addresses ${d.via.slice(0, 2).join(" and ")} redirect there.`);
       events.emit("docs_host_designated", `Documentation on ${d.host} is treated as official: ${d.via.length} of the provider's own documentation addresses redirect there`, { host: d.host, via: d.via.length });
     }
-    if (found.length) store.setScope(scopeOf(id));
+    if (!found.length) return;
+    store.setScope(scopeOf(id));
+    // a page that arrived empty from a host that was not yet official is read once more, now that it can be recovered
+    const hosts = new Set(found.map((d) => d.host));
+    const empty = store.all().filter((r) => r.httpStatus === 200 && isShell(r) && r.provenance.recovery?.skipped === "not_official" && r.classification.class === "official" && hosts.has(normalizeHost(new URL(r.finalUrl).hostname)));
+    await Promise.all(empty.map((r) => store.refetch(r.url, { requestedBy: r.provenance.requestedBy }).catch(() => undefined)));
   };
 
   try {
@@ -235,6 +237,9 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
     }
     if (identityStatus === "ok" && !announceAbort()) {
       store.setScope(scopeOf(state.identity));
+      retrieveBy = readUntil(researchDeadline({ hardMs: limits.deadlineHardMs, ...(opts.cutoffMs !== undefined ? { cutoffMs: opts.cutoffMs } : {}) }, NORMALIZATION_BATCH), TYPICAL_MS.assessment);
+      // a verified official host shares the run's request allowance; any other host keeps the per-host limit
+      gov.trust((host) => classifySource(new URL(`https://${host}/`), scopeOf(state.identity)).class === "official");
       const id = state.identity;
       const origins = [...new Set(id.officialHosts.slice(0, 2).map((h) => new URL(id.homepageUrl!).protocol + "//" + h + (new URL(id.homepageUrl!).port && h === new URL(id.homepageUrl!).hostname ? ":" + new URL(id.homepageUrl!).port : "")))];
       // ---- 3. stage 1: independent branches start together ----
@@ -256,36 +261,58 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         return `${cands.length} standards probes completed`;
       }));
       tasks.push(branch("agent-readable-docs", "llms.txt and auth.md on official hosts (read as untrusted text)", async () => { await discoverAgentReadable(state); return `${state.agentReadable.filter((a) => a.found).length}/${state.agentReadable.length} found`; }));
-      tasks.push(branch("official-sources", "native search restricted to official domains plus depth-1 documentation links", async () => {
-        // stage 1 is often the only retrieval a run gets (a gap round must fit the time target), and nothing has established a
-        // registration path yet: its best page leads the search and the first crawl, within the existing slots
-        const [s, c] = await Promise.all([searchOfficial(state, DISCOVERY_TOPIC, "discovery", { lead: "registration" }), crawlOfficial(state, "crawl", { lead: "registration", minScore: 1 })]);
-        return `${s.retrieved + c.retrieved} official pages retained`;
+      tasks.push(branch("official-sources", "two native searches restricted to official domains, sitemaps and documentation links", async () => {
+        // nothing has established a registration path yet: its best page leads the setup search and the first crawl.
+        // The searches share what is left of the allowance, keeping some for follow-up
+        const uses = Math.max(1, Math.min(2, Math.floor((limits.claude.maxSearches - cc.searches - 2) / 2)));
+        const sitemaps = discoverSitemaps(state);
+        const [a, b, c] = await Promise.all([
+          searchOfficial(state, SETUP_SEARCH, "discovery", { lead: "registration", uses }),
+          searchOfficial(state, opts.who ? `${LAUNCH_SEARCH}; especially for ${WHO_RESEARCH[opts.who]}` : LAUNCH_SEARCH, "discovery-launch", { uses }),
+          crawlOfficial(state, "crawl", { lead: "registration", minScore: 1 }),
+        ]);
+        await sitemaps;
+        return `${a.retrieved + b.retrieved + c.retrieved} official pages retained`;
       }));
       await Promise.allSettled(tasks);
       // pages that search found are only now available: follow their links before probing and assessing
       const crawlStart = gov.elapsedMs();
       if (!gov.abortReason()) await crawlOfficial(state, "crawl-after-search", { minScore: 1, ...(topicRequested(state, "registration") ? {} : { lead: "registration" }) });
       lastCrawlMs = gov.elapsedMs() - crawlStart;
-      designate();
+      await designate();
+      // what the later stages already have to process, and what the run can still spend
+      const findingsNow = () => [...fields.values()].reduce((n, f) => n + f.findings.length, 0);
+      const room = (): Room => ({
+        elapsedMs: gov.elapsedMs(), hardMs: limits.deadlineHardMs, ...(opts.cutoffMs !== undefined ? { cutoffMs: opts.cutoffMs } : {}),
+        findings: findingsNow(), callsLeft: limits.claude.maxCalls - cc.calls, searchesLeft: limits.claude.maxSearches - cc.searches,
+        usdLeft: Math.min(limits.cost.perRunUsd - cc.estimatedUsd, opts.remainingUsd ? opts.remainingUsd({}) : Number.POSITIVE_INFINITY),
+        requestsLeft: limits.http.maxRequests - gov.counters().http.total,
+      });
+      // every optional step is decided by measured time and what is left, and the decision is recorded
+      const admitted = (step: string, op: Operation) => {
+        const have = room();
+        // the spend guard stops searches earlier than other calls
+        if (op.searches > 0 && opts.remainingUsd) have.usdLeft = Math.min(have.usdLeft, opts.remainingUsd({ search: true }));
+        const a = admit(op, have);
+        const list = (diagnostics.admissions ??= []);
+        if (list.length < 12) list.push({ step, ok: a.ok, ...(a.ok ? {} : { reason: a.reason }), estMs: Math.round(op.ms), atMs: Math.round(gov.elapsedMs()) });
+        return a;
+      };
       // ---- 3b. one targeted search for consequential questions stage 1 left without a READABLE page, run alongside
-      // the probe stage so its pages reach the first assessment. Only if time, money, calls, searches and HTTP allow.
+      // the probe stage so its pages reach the first assessment, only if that assessment still fits afterwards
       const targeted = (async () => { try {
         const missing = Object.keys(TARGETED_TOPICS).filter((t) => !coveredTopics(state).has(t));
         const record = (status: "ran" | "skipped", reason?: string) => { diagnostics.targetedSearch = { status, ...(reason ? { reason } : {}), topics: missing }; if (reason) { state.skipped.push({ operation: "targeted search", reason }); events.emit("round_skipped", `Targeted search skipped: ${reason}`, { reason }); } };
         if (missing.length === 0) return record("skipped", "nothing_missing");
-        const searchMs = measured("official_discovery", 15_000), assessMs = measured("field_assessment", 35_000);
-        if (gov.abortReason() || gov.elapsedMs() + searchMs + lastCrawlMs + assessMs > Math.min(limits.deadlineTargetMs, opts.protectEndMs ?? Number.POSITIVE_INFINITY)) return record("skipped", "time");
-        if (cc.calls + 3 > limits.claude.maxCalls || cc.searches + 3 > limits.claude.maxSearches) return record("skipped", "calls_or_searches");
-        const moneyLeft = Math.min(limits.cost.perRunUsd - cc.estimatedUsd, opts.remainingUsd ? opts.remainingUsd({ search: true }) : Number.POSITIVE_INFINITY);
-        if (moneyLeft < SEARCH_RESERVE_USD + PROBE_SELECTION_RESERVE_USD + ASSESSMENT_RESERVE_USD) return record("skipped", "research_budget");
-        const readerLeft = state.reader?.enabled ? Math.max(0, (state.reader.maxReads ?? 4) - (state.readerReads ?? 0)) : 0;
-        if (limits.http.maxRequests - gov.counters().http.total < TARGETED_HTTP + PROBE_HTTP_HEADROOM + readerLeft) return record("skipped", "http_requests");
+        const uses = Math.max(1, Math.min(2, limits.claude.maxSearches - cc.searches));
+        const go = admitted("targeted", { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + measured("field_assessment", TYPICAL_MS.assessment), calls: 2, searches: 1, usd: SEARCH_RESERVE_USD + ASSESSMENT_RESERVE_USD, requests: 8, findings: NORMALIZATION_BATCH });
+        if (gov.abortReason() || !go.ok) return record("skipped", go.ok ? "aborted" : go.reason);
         record("ran");
+        retrieveBy = readUntil(go.deadlineMs, measured("field_assessment", TYPICAL_MS.assessment));
         events.emit("round_started", `Targeted search for questions without a readable official page: ${missing.join(", ")}`, { round: 0, fields: missing.join(",") });
         // an official page that could not be read in full: the same search also asks for its published source
         const unreadNow = store.all().some((x) => x.classification.class === "official" && x.httpStatus === 200 && (isShell(x) || x.truncated));
-        await searchOfficial(state, [...missing.map((t) => TARGETED_TOPICS[t]), ...(unreadNow ? [SPEC_TOPIC] : [])].join("; "), "targeted", missing.includes("registration") ? { lead: "registration" } : {});
+        await searchOfficial(state, [...missing.map((t) => TARGETED_TOPICS[t]), ...(unreadNow ? [SPEC_TOPIC] : [])].join("; "), "targeted", { uses, ...(missing.includes("registration") ? { lead: "registration" } : {}) });
         if (!gov.abortReason()) await crawlOfficial(state, "targeted-crawl", { minScore: 1 });
       } catch (e) {
         // never an unhandled rejection: the first assessment still runs on what stage 1 retained
@@ -294,36 +321,37 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       } })();
       reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
       const ownHost = (u: URL) => classifySource(u, scopeOf(state.identity)).class === "official";
-      // ---- 4. stage 2: dependent probes (the model selects from a code-built catalog) ----
+      // ---- 4. stage 2: dependent probes, chosen by code from the catalog code built (no model call) ----
       if (!announceAbort()) {
         const texts = officialRecords(state).map((r) => ({ id: r.id, text: r.text }));
         const adv = advertisedCandidates(observations);
         for (const s of adv.skipped) { state.skipped.push(s); events.emit("probe_skipped", `${s.operation}: ${s.reason}`, { reason: s.reason }); }
         const already = ranUrls();
         const offered = [...documentedCandidates(texts, { rules: gov.rules, ownHost }), ...adv.candidates].filter((c) => !already.has(c.url.replace(/\?.*$/, "")));
-        const room = Math.max(0, limits.probes.maxProbes - observations.length);
-        if (offered.length > 0 && room > 0) {
-          const sel = await selectProbes(offered, llm, { maxProbes: room, maxPerHost: limits.probes.maxPerHost });
+        const room_ = Math.max(0, limits.probes.maxProbes - observations.length);
+        if (offered.length > 0 && room_ > 0) {
+          const sel = selectProbes(offered, { maxProbes: room_, maxPerHost: limits.probes.maxPerHost });
           const chosen = new Set(sel.selected.map((s) => s.candidate.id));
-          for (const c of offered) if (!chosen.has(c.id)) { state.skipped.push({ operation: `${c.kind} ${safeUrl(c.url)}`, reason: "not_selected_or_capped" }); events.emit("probe_skipped", `${c.kind} ${safeUrl(c.url)} not run (not selected or capped)`, { probe: c.id }); }
-          await Promise.all([...sel.selected.map((s) => runCandidate(s.candidate, s.purpose, sel.source === "model" ? "selected by the model from the offered catalog" : "selected by code (fallback order)")), nativeFetchLeads(state)]);
+          for (const c of offered) if (!chosen.has(c.id)) { state.skipped.push({ operation: `${c.kind} ${safeUrl(c.url)}`, reason: "over_probe_limit" }); events.emit("probe_skipped", `${c.kind} ${safeUrl(c.url)} not run (probe limit)`, { probe: c.id }); }
+          await Promise.all(sel.selected.map((s) => runCandidate(s.candidate, s.purpose, "selected by code")));
         } else if (offered.length === 0) {
           state.skipped.push({ operation: "documented probes", reason: "no_documented_endpoint" });
           events.emit("probe_skipped", "No documented OAuth endpoint, console or discovery URL was found in the retained official text; nothing was guessed", { reason: "no_documented_endpoint" });
-          await nativeFetchLeads(state);
         }
         reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
       }
       await targeted;
-      designate();
+      await designate();
       // ---- 5. assessment: only after probes have settled ----
-      const assess = async (ids: FieldId[], first: boolean, round: number) => {
-        const official = packetSources(store);
+      // `only`: a focused follow-up reads just the new pages, and never clears an earlier incomplete assessment
+      const assess = async (ids: FieldId[], first: boolean, round: number, only?: ResearchPacket["sources"], timeoutMs?: number) => {
+        const official = only ?? packetSources(store);
         const base = first ? baseFields(state.identity, composio, official.filter((s) => s.classification.class === "official")) : [];
-        const a = await assessFields({ identity: state.identity, sources: official, observations, fields: ids }, llm);
+        const lookFor = [...fields.values()].flatMap((f) => f.openItems ?? []).map((o) => o.statement).slice(0, 8);
+        const a = await assessFields({ identity: state.identity, sources: official, observations, fields: ids, ...(round > 0 && !only ? { alreadyRead: assessedIds } : {}), ...(opts.who ? { focus: WHO_RESEARCH[opts.who] } : {}), ...(round > 0 && lookFor.length ? { lookFor } : {}), ...(timeoutMs ? { timeoutMs } : {}) }, llm);
         // what this call was shown (ids and counts only), so a later audit can tell "not shown" from "not extracted"
         if (a.selection && (diagnostics.assessments ??= []).length < 6) {
-          diagnostics.assessments.push({ round, considered: a.selection.considered, chosen: a.selection.chosen.slice(0, 12), excluded: a.selection.excluded.slice(0, 30) });
+          diagnostics.assessments.push({ round, considered: a.selection.considered, chosen: a.selection.chosen.slice(0, 40), excluded: a.selection.excluded.slice(0, 30) });
           for (const c of a.selection.chosen) assessedIds.add(c.id);
         }
         if (!a.llmOk) { state.failures.push({ stage: "assessment", code: "assessment_unavailable", message: "the assessment call did not complete" }); events.emit("failure", "Field assessment did not complete; affected fields stay unresolved", { stage: "assessment" }); }
@@ -335,7 +363,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         }
         for (const f of [...base, ...a.fields]) {
           const prev = fields.get(f.field);
-          fields.set(f.field, prev ? mergeField(prev, f) : f);
+          fields.set(f.field, prev ? mergeField(prev, f, !!only) : f);
           events.emit("field_assessed", `Preliminary assessment of ${f.title}: ${fields.get(f.field)!.status} (${fields.get(f.field)!.components.filter((c) => c.status !== "missing").length}/${f.components.length} components)`, { field: f.field, status: fields.get(f.field)!.status });
         }
         const idf = fields.get("application_identity");
@@ -344,35 +372,58 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       if (!announceAbort()) {
         await assess([...FIELD_IDS], true, 0);
         rounds.push({ round: 0, kind: "initial", fields: [...FIELD_IDS], status: "completed", httpRequests: gov.counters().http.total - t0.http, claudeCalls: cc.calls - t0.calls, durationMs: gov.elapsedMs() });
-        // ---- 6. gap rounds: 1 targeted + at most 2 further, only for consequential gaps ----
+        // ---- 6. follow-up for open questions, smallest useful step first, while each step still fits ----
         const maxRounds = limits.rounds.targeted + limits.rounds.gap;
+        const tried = new Set<string>();
+        let lastWasSmall = false;
         for (let n = 1; n <= maxRounds; n++) {
           if (announceAbort()) break;
           const targets = roundTargets(fields, { round: n });
           if (targets.length === 0) break; // adequate: stop early
           const kind = n === 1 ? "targeted" : "gap";
-          // a round is a search, a crawl and an assessment: estimated from this run's own measured durations
-          const est = measured("official_discovery", 15_000) + lastCrawlMs + measured("field_assessment", 40_000) + 5_000;
           const skip = (reason: string) => { rounds.push({ round: n, kind, fields: targets, status: "skipped", reason, httpRequests: 0, claudeCalls: 0, durationMs: 0 }); events.emit("round_skipped", `Round ${n} skipped: ${reason}`, { round: n, reason }); };
-          const go = roundStart({ n, targets, elapsedMs: gov.elapsedMs(), estMs: est, targetMs: limits.deadlineTargetMs, hardMs: limits.deadlineHardMs, ...(opts.protectEndMs !== undefined ? { protectEndMs: opts.protectEndMs } : {}) });
+          // first: pages already read but never assessed (no request needed), and known pages not yet read that speak
+          // to the open questions; only those are assessed
+          const unassessed = packetSources(store).filter((s) => !assessedIds.has(s.id) && s.classification.class === "official").length;
+          const known = unreadCandidates(state, targets, 3).filter((u) => !tried.has(u));
+          const small = known.length || unassessed ? admitted(`r${n}:known-pages`, { ms: (known.length ? TYPICAL_MS.fetch : 0) + TYPICAL_MS.focusedAssessment + TYPICAL_MS.perFocusedPage * Math.min(10, known.length + unassessed), calls: 1, searches: 0, usd: FOCUSED_RESERVE_USD, requests: unassessed ? 0 : known.length, findings: 6 }) : null;
+          // otherwise: a search, a crawl and an assessment, estimated from this run's own measured durations
+          const full = admitted(`r${n}:search`, { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + measured("field_assessment", TYPICAL_MS.assessment), calls: 2, searches: 1, usd: SEARCH_RESERVE_USD + ASSESSMENT_RESERVE_USD, requests: 6, findings: 12 });
           if (gov.abortReason()) break;
-          if (!go.start) { skip(go.reason); break; }
-          if (cc.calls + 2 > limits.claude.maxCalls || cc.searches + 1 > limits.claude.maxSearches) { skip("limit_reached:claude"); events.emit("limit_reached", "Limit reached: claude calls or searches", { limit: "claude" }); break; }
+          if (!small?.ok && !full.ok) { skip(full.reason); if (full.reason !== "no_time") events.emit("limit_reached", `Limit reached: ${full.reason}`, { limit: full.reason }); break; }
           const r0 = { http: gov.counters().http.total, calls: cc.calls, t: gov.elapsedMs() };
           events.emit("round_started", `Round ${n} (${kind}): researching ${targets.join(", ")}`, { round: n, fields: targets.join(",") });
-          // an official reference that could not be read in full: ask the same search for its published source
-          const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
-          const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
-          await searchOfficial(state, topics, `round-${n}`, targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {});
-          // the round looks first where its missing fields are usually answered; while consequential evidence is missing,
-          // one held-back copy (HTML or Markdown) of a page already read may fill a slot nothing else took
-          await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)), ...(targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {}) });
-          designate();
-          const fresh = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
-          await Promise.all(fresh.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
-          reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
-          if (gov.abortReason()) { announceAbort(); break; }
-          await assess(targets, false, n);
+          // reading known pages comes first, but it never crowds out searching: after it, a search runs if one fits
+          const useSmall: boolean = !!small?.ok && !(lastWasSmall && full.ok);
+          lastWasSmall = useSmall;
+          const deadline = useSmall && small?.ok ? small.deadlineMs : full.ok ? full.deadlineMs : limits.deadlineHardMs;
+          retrieveBy = readUntil(deadline, useSmall ? TYPICAL_MS.focusedAssessment : measured("field_assessment", TYPICAL_MS.assessment));
+          if (useSmall && small?.ok) {
+            for (const u of known) tried.add(u);
+            await fetchPages(state, known, `round-${n}`);
+            await designate();
+            const fresh = packetSources(store).filter((s) => !assessedIds.has(s.id) && s.classification.class === "official");
+            // pages no call has read yet may settle any open field, not only the ones that led here
+            const open = ASSESSED_FIELDS.filter((f) => fields.get(f)?.status !== "supported");
+            // never dispatched with less time than a short assessment takes: it would only be cut off, and still billed
+            const time = small.deadlineMs - gov.elapsedMs();
+            if (fresh.length && time >= TYPICAL_MS.focusedAssessment) await assess([...new Set([...targets, ...open])], false, n, fresh, time);
+          } else {
+            // an official reference that could not be read in full: ask the same search for its published source
+            const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
+            const topics = [...targets.map((t) => QUERY[t]).filter(Boolean), ...(targets.some((t) => ["production", "time", "cost"].includes(t)) ? [POLICY_TOPIC] : []), ...(unread ? [SPEC_TOPIC] : [])].join("; ");
+            const lead = targets.includes("registration") && registrationPathMissing(fields) ? { lead: "registration" } : {};
+            await searchOfficial(state, topics, `round-${n}`, { uses: Math.max(1, Math.min(2, limits.claude.maxSearches - cc.searches)), ...lead });
+            // the round looks first where its missing fields are usually answered; while consequential evidence is missing,
+            // one held-back copy (HTML or Markdown) of a page already read may fill a slot nothing else took
+            await crawlOfficial(state, `round-${n}-crawl`, { focus: targets, recover: targets.some((t) => CONSEQUENTIAL.has(t)), ...lead });
+            await designate();
+            const found = [...documentedCandidates(officialRecords(state).map((r) => ({ id: r.id, text: r.text })), { rules: gov.rules, ownHost }), ...advertisedCandidates(observations).candidates].filter((c) => !ranUrls().has(c.url.replace(/\?.*$/, ""))).slice(0, Math.max(0, limits.probes.maxProbes - observations.length));
+            await Promise.all(found.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
+            reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
+            if (gov.abortReason()) { announceAbort(); break; }
+            await assess(targets, false, n, undefined, Math.max(1_000, (full.ok ? full.deadlineMs : limits.deadlineHardMs) - gov.elapsedMs()));
+          }
           rounds.push({ round: n, kind, fields: targets, status: "completed", httpRequests: gov.counters().http.total - r0.http, claudeCalls: cc.calls - r0.calls, durationMs: gov.elapsedMs() - r0.t });
           events.emit("round_finished", `Round ${n} finished`, { round: n });
         }
@@ -428,7 +479,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
 }
 
 function packetSources(store: SourceStore): ResearchPacket["sources"] {
-  return store.all().filter((r) => r.httpStatus === 200 && r.text.length > 0 && !isShell(r)).map((r) => ({ ...r }));
+  return store.all().filter((r) => r.httpStatus === 200 && r.text.length > 0 && !isShell(r)).map(({ anchors: _anchors, ...r }) => r);
 }
 function safeUrl(u: string): string { try { const x = new URL(u); return `${x.host}${x.pathname}`; } catch { return "invalid-url"; } }
 function unassessed(field: FieldId, reason: string, detail: string): FieldAssessment {

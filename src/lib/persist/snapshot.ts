@@ -66,6 +66,8 @@ export interface SnapshotOptions {
   review?: { reviewer: string; reviewedAt: string; recheckAt: string };
   /** Largest stored size; above it the scenario variants are left out rather than failing the save. */
   maxBytes?: number;
+  /** The scenario the person chose: its variant is always kept, whatever else has to be left out for size. */
+  selected?: Scenario;
 }
 
 export type SnapshotResult = { kind: "snapshot"; snapshot: Snapshot } | { kind: "no_guide"; message: string };
@@ -80,15 +82,17 @@ export function buildSnapshot(ledgerIn: Ledger, o: SnapshotOptions): SnapshotRes
   if (base.kind !== "guide") return { kind: "no_guide", message: base.noGuide.message };
   const id = ledger.identity;
   if (!id.homepageUrl || !id.entityKey || !id.canonicalName) return { kind: "no_guide", message: "No guide was saved: the application identity is incomplete." };
-  // every combination of the offered options, plus "unanswered" per question
-  let combos: Scenario[] = [{}];
+  const chosen = o.selected && serializeScenario(o.selected) !== "" ? o.selected : undefined;
+  // every combination of the offered options, plus "unanswered" per question (each also beside the chosen scenario)
+  // the chosen scenario comes first, so its combinations are the last to be cut when there are too many
+  let combos: Scenario[] = chosen ? [chosen, {}] : [{}];
   for (const q of base.guide.questions) {
     const next: Scenario[] = [];
     for (const c of combos) { next.push(c); for (const opt of q.options) next.push({ ...c, [q.id]: opt.id } as Scenario); }
     combos = next.slice(0, MAX_VARIANTS);
   }
   const variants: Snapshot["variants"] = {};
-  for (const s of combos) {
+  for (const s of chosen ? [chosen, ...combos] : combos) {
     const g = serializeScenario(s) === "" ? base : build(s);
     if (g.kind !== "guide") continue;
     const { evidence: _evidence, ...rest } = g.guide;
@@ -104,7 +108,11 @@ export function buildSnapshot(ledgerIn: Ledger, o: SnapshotOptions): SnapshotRes
   if (storedBytes(snapshot) > limit) {
     const packed = pack(snapshot);
     if (storedBytes(packed) <= limit) snapshot = packed;
-    else snapshot.variants = { "": { ...(snapshot.variants[""] as Variant), questions: [] } };
+    else {
+      const key = chosen ? serializeScenario(chosen) : "";
+      const own = key ? (snapshot.variants[key] as Variant | undefined) : undefined;
+      snapshot.variants = { "": { ...(snapshot.variants[""] as Variant), questions: [] }, ...(own ? { [key]: { ...own, questions: [] } } : {}) };
+    }
   }
   return { kind: "snapshot", snapshot: SnapshotSchema.parse(snapshot) };
 }

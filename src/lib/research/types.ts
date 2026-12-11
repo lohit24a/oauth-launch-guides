@@ -62,7 +62,7 @@ export const SourceSchema = z.object({
   links: z.array(z.string()),
   pageMeta: z.object({ title: z.string().optional(), siteName: z.string().optional(), h1: z.string().optional(), canonical: z.string().optional() }),
   retention: z.object({ purpose: z.literal("verification"), republish: z.literal("review-required"), restricted: z.boolean() }),
-  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()), recovery: z.object({ method: z.enum(["embedded_page_data", "rendered_reader"]).optional(), via: z.string().optional(), shellBodyBytes: z.number().optional(), shellTextBytes: z.number().optional(), failed: z.string().optional(), skipped: z.string().optional() }).optional() }),
+  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()), framedBy: z.string().optional(), pdf: z.object({ pagesRead: z.number().optional(), totalPages: z.number().optional(), failed: z.string().optional() }).optional(), recovery: z.object({ method: z.enum(["embedded_page_data", "rendered_reader"]).optional(), via: z.string().optional(), shellBodyBytes: z.number().optional(), shellTextBytes: z.number().optional(), failed: z.string().optional(), skipped: z.string().optional() }).optional() }),
 });
 export type PacketSource = z.infer<typeof SourceSchema>;
 
@@ -104,6 +104,19 @@ export const FindingSchema = z.object({
   publishedAt: z.string().optional(), effectiveAt: z.string().optional(), appliesTo: z.string().optional(),
 });
 export type Finding = z.infer<typeof FindingSchema>;
+/** Which routes a rejected statement concerns, and what kind of restriction it could hide. */
+export const REQUIREMENT_STAGES = ["registration", "testing", "production"] as const;
+export const OPEN_KINDS = ["approval", "security_review", "prerequisite", "paid", "restriction", "cap"] as const;
+export const OwnRouteSchema = z.enum(["own_test", "own_production"]);
+/**
+ * A statement code had to reject (its citation could not be matched) that could restrict a route. It is never shown and
+ * never counts as evidence; the route stays open until separately validated evidence establishes the same requirement.
+ */
+export const OpenItemSchema = z.object({
+  id: z.string(), routes: z.array(OwnRouteSchema).min(1), kind: z.enum(OPEN_KINDS),
+  statement: z.string().max(300), sourceId: z.string().optional(), appliesTo: z.string().max(160).optional(),
+}).strict();
+export type OpenItem = z.infer<typeof OpenItemSchema>;
 export const FieldSchema = z.object({
   field: z.enum(FIELD_IDS), title: z.string(), completionCondition: z.string(),
   status: z.enum(["supported", "partial", "unresolved"]),
@@ -112,6 +125,7 @@ export const FieldSchema = z.object({
   components: z.array(z.object({ id: z.string(), label: z.string(), status: z.enum(["satisfied", "not_applicable", "missing"]), findingIds: z.array(z.string()) })),
   findings: z.array(FindingSchema),
   gap: z.object({ reason: z.string(), detail: z.string() }).optional(),
+  openItems: z.array(OpenItemSchema).optional(),
 });
 export type FieldAssessment = z.infer<typeof FieldSchema>;
 
@@ -138,9 +152,11 @@ export const DiagnosticsSchema = z.object({
   /** What each assessment call was shown: sources considered, chosen (passages shown of total) and excluded. */
   assessments: z.array(z.object({
     round: z.number(), considered: z.number(),
-    chosen: z.array(z.object({ id: z.string().max(40), chars: z.number(), shown: z.number(), total: z.number(), cut: z.boolean() })).max(12),
+    chosen: z.array(z.object({ id: z.string().max(40), chars: z.number(), shown: z.number(), total: z.number(), cut: z.boolean(), ids: z.string().max(400).optional() })).max(40),
     excluded: z.array(z.object({ id: z.string().max(40), reason: z.string().max(30) })).max(30),
   })).max(6).optional(),
+  /** Each optional step considered: its estimated duration, when it was considered, and why it was refused if it was. */
+  admissions: z.array(z.object({ step: z.string().max(20), ok: z.boolean(), reason: z.string().max(30).optional(), estMs: z.number(), atMs: z.number() })).max(12).optional(),
 });
 export type Diagnostics = z.infer<typeof DiagnosticsSchema>;
 export type DiscoveryStage = z.infer<typeof DiscoveryStageSchema>;

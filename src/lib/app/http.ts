@@ -32,7 +32,7 @@ async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<{ ok
 }
 
 export async function handleGenerate(request: Request, compose: () => { deps: GenerateDeps; visitor: string }): Promise<Response> {
-  const body = await readBody(request, z.object({ query: z.string().min(1).max(200) }).strict());
+  const body = await readBody(request, z.object({ query: z.string().min(1).max(200), who: z.enum(["own", "client", "product"]).optional() }).strict());
   if (!body.ok) return body.response;
   const { deps, visitor } = compose();
   const ac = new AbortController();
@@ -47,7 +47,7 @@ export async function handleGenerate(request: Request, compose: () => { deps: Ge
       try {
         // a run that stops at identity reports its decision here (server-only; never streamed, never stored)
         let identity: Record<string, unknown> | undefined;
-        const t = await generate({ query: body.value.query, visitor }, { ...deps, onDiagnostics: (r) => { identity = r; } }, send, ac.signal);
+        const t = await generate({ query: body.value.query, visitor, ...(body.value.who ? { who: body.value.who } : {}) }, { ...deps, onDiagnostics: (r) => { identity = r; } }, send, ac.signal);
         // factual operational log: outcome and measurements only (no input text, no ids of the visitor)
         console.log(JSON.stringify({ generation: t.type, ms: Math.round(performance.now() - t0), ...(t.type === "complete" ? { metrics: t.metrics } : {}), ...(t.type === "error" ? { code: t.code } : {}), ...(identity ?? {}) }));
       } finally {

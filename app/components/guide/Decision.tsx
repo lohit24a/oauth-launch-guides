@@ -7,6 +7,7 @@ import { WHO_CHOICES } from "../../../src/lib/guide/who.ts";
 import type { GuideCtx } from "./ctx.ts";
 import { Evidence } from "./Evidence.tsx";
 import { Owners } from "./Owners.tsx";
+import { QuickAnswers } from "./QuickAnswers.tsx";
 import { Icon } from "./Icon.tsx";
 import { Track } from "./Track.tsx";
 
@@ -22,7 +23,7 @@ export function Decision({ ctx }: { ctx: GuideCtx }) {
   const { questions } = scenarioSummary(g);
   const answered = questions.filter((q) => q.selectedId !== null);
   const at = glance(g);
-  // a saved choice of who will connect is named even when no question in this guide depends on it
+  // the choice made on the search form is named even when nothing in the evidence turned out to depend on it
   const chosen = g.scenario.integration && !answered.some((q) => q.id === "integration") ? WHO_CHOICES.find((w) => w.id === g.scenario.integration)?.label : undefined;
   const selection = [...(chosen ? [`For: ${chosen}`] : []), ...answered.map((q) => `${SHORT_PROMPT[q.id] ?? q.id}: ${q.selectedLabel}`)];
   return (
@@ -31,6 +32,7 @@ export function Decision({ ctx }: { ctx: GuideCtx }) {
       <p className={`g-verdict g-verdict--${parts.size}`}>{parts.lead ? <span className={parts.plainLead ? "sr-only" : "g-verdict-lead"}>{parts.lead}</span> : null}{parts.headline}</p>
       {parts.more.length ? <div className="g-verdict-more">{parts.more.map((s, i) => <p key={i}>{s}</p>)}</div> : null}
       {questions.length && answered.length === 0 ? <a className="g-jump" href="#scenario">Personalize this guide<Icon name="arrow" size={14} /></a> : null}
+      <QuickAnswers ctx={ctx} />
 
       <div className="g-facts">
         <div className="g-fact g-fact--blocker">

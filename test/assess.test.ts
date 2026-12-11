@@ -188,35 +188,51 @@ test("passage citations: the model cites consecutive ids and code fills the exac
   const f = r.fields.find((x) => x.field === "production")!.findings[0]!;
   assert.equal(f.evidence.kind, "source");
   assert.equal((f.evidence as { quote: string }).quote, "We invite anyone to use our services so long as the licenses and our rules are followed. Our services include API access and data exports. You can use our services in your own applications, projects or research.");
-  assert.match(llm.calls[0]!.user, /^\[P1\.1\] ## Using the API$/m, "sources are shown as numbered passages");
+  assert.match(llm.calls[0]!.user, /^## Using the API$/m, "headings are shown as context without an id");
   assert.match(JSON.stringify(llm.calls[0]!.jsonSchema), /"passages"/);
   assert.doesNotMatch(JSON.stringify(llm.calls[0]!.jsonSchema), /"quote"/, "the model never types a quotation");
 });
 
-test("passage citations: an unresolvable citation in a decision field marks the field incompletely assessed, never a silent drop", async () => {
-  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ requirements: [], fields: [
-    { field: "production", components: [{ id: "mandatory_approval", status: "satisfied", findingIds: ["p1"] }], findings: [{ id: "p1", text: "A review is required.", evidence: { kind: "source", passages: ["P1.99"] } }] },
+test("passage citations: an unresolvable citation drops only that statement; the field's other facts stay (D02)", async () => {
+  const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ requirements: [], fields: [
+    { field: "production", components: [{ id: "mandatory_approval", status: "satisfied", findingIds: ["p1"] }, { id: "eligibility_gates", status: "not_applicable", findingIds: ["p2"] }],
+      findings: [{ id: "p1", text: "A review is required.", evidence: { kind: "source", passages: ["P1.99"] } }, { id: "p2", text: "Anyone may use the API.", evidence: { kind: "source", passages: cite(c.user, "src_terms", "We invite anyone to use our services so long as the licenses and our rules are followed.") } }] },
     { field: "authentication", components: [{ id: "supported_methods", status: "satisfied", findingIds: ["a1"] }], findings: [{ id: "a1", text: "Uses OAuth.", evidence: { kind: "source", passages: ["P7.1"] } }] },
   ] }) }));
   const r = await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["production", "authentication"] }, llm);
   const prod = r.fields.find((x) => x.field === "production")!;
-  assert.equal(prod.gap?.reason, "assessment_unavailable:invalid_citation");
-  assert.notEqual(prod.status, "supported");
+  assert.deepEqual(prod.findings.map((x) => x.id), ["p2"], "the supported statement stays");
+  assert.doesNotMatch(prod.gap?.reason ?? "", /assessment_unavailable/, "the field is not voided");
+  assert.deepEqual(prod.openItems?.map((o) => [o.routes, o.kind]), [[["own_production"], "approval"]], "the lost approval statement is one open item for launch");
   const auth = r.fields.find((x) => x.field === "authentication")!;
-  assert.equal(auth.findings.length, 0, "outside the decision fields only the finding is dropped");
-  assert.doesNotMatch(auth.gap?.reason ?? "", /assessment_unavailable/);
+  assert.equal(auth.findings.length, 0);
+  assert.equal(auth.openItems, undefined, "a lost sign-in statement can restrict nothing");
   assert.deepEqual(r.citationIssues?.map((i) => [i.field, i.id, i.reason.split(":")[0]]), [["production", "p1", "unseen_passage"], ["authentication", "a1", "unseen_passage"]]);
 });
 
-test("passage citations: a requirement that cannot be resolved marks its host field; a cost finding also marks production", async () => {
-  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ requirements: [{ text: "A redirect URL must be configured.", passages: ["P1.2", "P1.4"] }], fields: [
-    { field: "cost", components: [{ id: "mandatory_fees", status: "satisfied", findingIds: ["k1"] }], findings: [{ id: "k1", text: "A fee applies.", evidence: { kind: "source", passages: ["P2.1"] } }] },
-  ] }) }));
-  const r = await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["testing", "registration", "production", "cost"] }, llm);
-  assert.equal(r.fields.find((x) => x.field === "testing")!.gap?.reason, "assessment_unavailable:invalid_citation", "the requirement's host field");
-  assert.equal(r.fields.find((x) => x.field === "cost")!.gap?.reason, "assessment_unavailable:invalid_citation");
-  assert.equal(r.fields.find((x) => x.field === "production")!.gap?.reason, "assessment_unavailable:invalid_citation", "a possible fee concerns production eligibility");
-  assert.equal(r.fields.find((x) => x.field === "registration")!.gap?.reason.startsWith("assessment_unavailable"), false);
+test("a lost requirement opens a gap only on the route it concerns: sandbox ones never block launch (D01, D02)", async () => {
+  const req = (text: string, stage: string, kind = "prerequisite") => ({ text, stage, kind, passages: ["P9.9"] });
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ requirements: [
+    req("The sandbox needs a test company.", "testing"),
+    req("Marketplace apps must pass certification.", "production", "security_review"),
+    req("You must register the app in the console.", "registration"),
+    req("Test apps must be verified before publishing to customers.", "testing"),
+  ], fields: [{ field: "testing", components: [{ id: "test_access", status: "satisfied", findingIds: ["t1"] }], findings: [{ id: "t1", text: "Not shown.", evidence: { kind: "source", passages: ["P9.9"] } }] }] }) }));
+  const r = await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["testing", "registration", "production"] }, llm);
+  const all = r.fields.flatMap((x) => (x.openItems ?? []).map((o) => ({ field: x.field, ...o })));
+  assert.deepEqual(all.map((o) => [o.statement.slice(0, 12), o.routes.join("+")]).sort(), [
+    ["Marketplace ", "own_production"],
+    ["Test apps mu", "own_test+own_production"],
+    ["The sandbox ", "own_test"],
+    ["You must reg", "own_test+own_production"],
+  ].sort());
+  assert.ok(r.fields.every((x) => !x.gap?.reason.startsWith("assessment_unavailable")), "no field is voided; a lost positive test-access statement opens nothing");
+});
+
+test("a requirement that resolves is filed under its own stage, not always under testing (D01)", async () => {
+  const llm = new FakeLlm((c) => reply({ text: JSON.stringify({ requirements: [{ text: "Anyone may use the API if the rules are followed.", stage: "production", kind: "prerequisite", passages: cite(c.user, "src_terms", "We invite anyone to use our services so long as the licenses and our rules are followed.") }], fields: [] }) }));
+  const r = await assessFields({ identity: pid, sources: [page("src_terms", TERMS)], observations: [], fields: ["testing", "registration", "production"] }, llm);
+  assert.deepEqual(r.fields.filter((x) => x.findings.length).map((x) => x.field), ["production"]);
 });
 
 test("passage citations: a passage the call did not show cannot be cited, even though the page holds it (a rule at the end of a long page is shown)", async () => {
@@ -230,7 +246,7 @@ test("passage citations: a passage the call did not show cannot be cited, even t
   assert.match(shown, /\[P1\.171\] Apps must register a redirect address\./, "the rule at the end of the page reaches the assessment");
   assert.doesNotMatch(shown, /\[P1\.150\]/);
   assert.match(shown, /^\[…\]$/m, "the omitted middle is marked");
-  assert.equal(r.fields.find((x) => x.field === "registration")!.gap?.reason, "assessment_unavailable:invalid_citation");
+  assert.deepEqual(r.fields.find((x) => x.field === "registration")!.openItems?.map((o) => o.statement), ["A filler sentence."], "recorded as an open item, never silently dropped");
 });
 
 test("the identity excerpt is cut at word boundaries", () => {
@@ -304,12 +320,22 @@ test("source choice scores the passages that would be shown, so a short decisive
   // what the assessor saw is recorded: considered, chosen (with passages shown of total, and whether content was cut) and excluded
   const sel = r.selection!;
   assert.equal(sel.considered, 11);
-  assert.equal(sel.chosen.length, 10);
   const up = sel.chosen.find((c) => c.id === "src_upload")!;
   assert.equal(up.cut, false);
   assert.ok(sel.chosen.some((c) => c.cut && c.shown < c.total), "a long page shows only part of itself");
-  assert.equal(sel.excluded.length, 1);
-  assert.equal(sel.excluded[0]!.reason, "source_limit");
+  assert.ok(sel.chosen.reduce((n, c) => n + c.chars, 0) <= 100_000, "the character budget is the limit");
+  assert.ok(sel.excluded.every((e) => e.reason === "context_budget"), "pages are left out only for the budget, never for a page count");
+  assert.match(up.ids ?? "", /^1-/, "the passages shown are recorded");
+});
+
+test("the character budget decides how many pages are read: many short documentation pages all get in (D05)", async () => {
+  const docs = Array.from({ length: 25 }, (_, i) => page(`src_doc${i}`, `Page ${i}. You must register an app in the developer console. Review is required before production for apps used by customers. Token ${i} expires after one hour.`));
+  const marketing = { ...page("src_home", "Welcome to the product. Our customers love it. ".repeat(400)), finalUrl: "https://x.test/" };
+  const llm = new FakeLlm(() => reply({ text: JSON.stringify({ fields: [] }) }));
+  const r = await assessFields({ identity: pid, sources: [marketing, ...docs], observations: [], fields: ["registration", "production"] }, llm);
+  assert.equal(r.selection!.chosen.length, 26, "no ten-page cap");
+  assert.equal(r.selection!.chosen.at(-1)!.id, "src_home", "background pages come last");
+  assert.ok(r.selection!.chosen.at(-1)!.chars <= 3_500, "and get a short slice");
 });
 
 test("one malformed finding in a complete reply keeps the valid findings, never credits the unresolved component, never says truncated (W7)", async () => {

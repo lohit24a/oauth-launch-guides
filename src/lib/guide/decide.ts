@@ -4,8 +4,9 @@
 import { isAccessCredit, type Claim, type GateFact, type GateKind, type Ledger, type Rejected, type Route } from "../evidence/ledger.ts";
 import { FIELD_SPECS } from "../research/types.ts";
 import { normalizeQuoteText } from "../evidence/text.ts";
-import { capabilityOptions, matchWhen, type Scenario } from "./scenario.ts";
+import { capabilityOptions, matchWhen, SCENARIO_KEYS, type Scenario } from "./scenario.ts";
 import { humanizeReason, UNCONFIRMED_ACTION } from "./render.ts";
+import { gapRoutes } from "../evidence/openItems.ts";
 import { PROPERTY_NAMES, VERDICT_NAMES, type Managed, type RangeOut, type Ref, type RouteResult, type Timeline, type Verdict } from "./types.ts";
 
 const BLOCKER_RANK: Partial<Record<GateKind, number>> = { route_unavailable: 5, restricted_access: 4, mandatory_approval: 3, security_assessment: 3, prerequisite: 2, paid_tier: 2 };
@@ -14,7 +15,7 @@ const rank = (k: GateKind | undefined) => (k ? BLOCKER_RANK[k] ?? 0 : 0);
 
 export interface Unresolved { reason: string; kind?: GateKind; rank: number; claimIds: string[]; rejected?: Rejected; claim?: Claim; access?: boolean }
 interface Blocker extends Ref { rank: number; route: Route }
-export interface RouteEval { result: RouteResult; active: Claim[]; blockers: Blocker[]; unresolved: Unresolved[]; /** What can change the result (reviewed guides: all unresolved). */ material?: Unresolved[] }
+export interface RouteEval { result: RouteResult; active: Claim[]; blockers: Blocker[]; unresolved: Unresolved[]; /** What can change the result (reviewed guides: all unresolved). */ material?: Unresolved[]; /** Validated statements that this route is open. */ access: Claim[]; /** A requirement on this route that could not be verified. */ openGap?: Claim }
 
 const ref = (c: Claim): Ref => ({ text: c.text, claimIds: [c.id], ...(c.gate?.approver ? { approver: c.gate.approver } : {}), ...(c.gate?.trigger ? { trigger: c.gate.trigger } : {}) });
 /** Gate kinds that state a requirement or restriction (as opposed to viability, timing, scope or managed facts). */
@@ -87,7 +88,7 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** A URL the agent actually requested (query removed), from the logged probe of that kind. */
 const probed = (ledger: Ledger, kind: "console" | "authorize-dummy") => ledger.observationRefs.find((o) => o.recordedBy === "code" && o.kind === kind && typeof o.status === "number" && o.target)?.target?.replace(/\?.*$/, "");
 
-interface ActionParts { reviewed: boolean; credential?: Claim; prereqs: Claim[]; open: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[]; material?: Unresolved[]; hasAccess?: boolean }
+interface ActionParts { reviewed: boolean; credential?: Claim; prereqs: Claim[]; open: Claim[]; approvals: Claim[]; restricted: Claim[]; unavailable: Claim[]; reasons: string[]; unresolved: Unresolved[]; material?: Unresolved[]; hasAccess?: boolean; openGap?: Claim }
 
 /** What the developer can do now, built only from validated claims and logged probes. */
 function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", verdict: Verdict, parts: ActionParts): Ref {
@@ -164,6 +165,7 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   } else if (top?.rejected) { open = UNCONFIRMED_ACTION; where = pageOf(top.rejected.sourceIds); } // never the rejected model statement
   // a validated statement whose condition is unanswered is established; only whether it applies is open
   else if (top?.claim) { open = top.claim.validation.outcome === "validated" ? `Established, but whether it applies depends on your case: "${sentence(clip(top.claim.text))}"` : `Not verified: "${sentence(clip(top.claim.text))}"`; where = pageOf(top.claim.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : []))); }
+  else if (parts.openGap) open = parts.openGap.text;
   else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";
   else if (parts.reasons.some((r) => r.startsWith("coverage_missing:"))) open = "The permissions this capability needs were not established.";
   else if (!parts.hasAccess) { open = route === "own_test" ? "No page read says whether you can test your own app before any review." : "No page read says whether you may offer your app to other people."; where = terms; }
@@ -291,7 +293,7 @@ function coveredLive(u: Unresolved, claims: Claim[], route: Route): boolean {
   return onThis.some((c) => c.gate!.kind === f.kind && SAME_KEYS.every((k) => (c.gate![k] ?? "") === (f[k] ?? "")) && !!c.gate!.optional === !!f.optional && applicability(c.conditions) === applicability(conditions));
 }
 
-const applicability = (c: Claim["conditions"]) => JSON.stringify([c?.appliesTo ?? "", ...(["capability", "audience", "data"] as const).map((k) => [...(c?.when?.[k] ?? [])].sort())]);
+const applicability = (c: Claim["conditions"]) => JSON.stringify([c?.appliesTo ?? "", ...SCENARIO_KEYS.map((k) => [...(c?.when?.[k] ?? [])].sort())]);
 
 /** The same availability or exemption fact: kind, process, mechanism, trigger, capability and applicability all equal. */
 function sameFact(r: Rejected, c: Claim): boolean {
@@ -326,6 +328,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   // a field that carries requirements and was never assessed may hide one: no positive verdict then
   const requirementFields = new Set(["registration", route === "own_test" ? "testing" : "production"]);
   const unassessed = claims.some((c) => c.label === "Unknown" && requirementFields.has(c.field) && c.gap?.startsWith("assessment_unavailable"));
+  // a requirement whose statement could not be verified keeps exactly its own route open
+  const openGap = claims.find((c) => c.label === "Unknown" && gapRoutes(c.gap).includes(route));
   const reasons: string[] = [];
   let verdict: Verdict = "unknown";
   if (unavailable.length) verdict = "not_supported";
@@ -347,6 +351,8 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
   // Live guides: an item stops blocking only when validated evidence establishes the equivalent fact (coveredLive).
   const material = live ? unresolved.filter((u) => !coveredLive(u, claims, route)) : unresolved.filter((u) => !(u.rejected && [...credential, ...exemptions].some((c) => sameFact(u.rejected!, c))));
   if ((verdict === "self_service" || verdict === "conditional") && material.length) { reasons.push(`unresolved_critical_candidate:${material[0]!.kind ?? material[0]!.reason}`); verdict = "unknown"; }
+  if ((verdict === "self_service" || verdict === "conditional") && openGap) verdict = "unknown";
+  if (verdict === "unknown" && openGap) reasons.push("open_requirement");
   // a route established on its own evidence, with a requirement for one capability only: Conditional on that capability
   if (verdict === "self_service" && capability.length) { verdict = "conditional"; reasons.push("capability_condition"); }
   else if (verdict !== "unknown" && verdict !== "self_service" && verdict !== "conditional") {
@@ -367,10 +373,10 @@ export function evalOwnRoute(ledger: Ledger, claims: Claim[], rejected: Rejected
     prerequisites: prereqs.map(ref), approvals: approvals.map(ref), optionalGates: optionalGates.map(ref), blockers: blockers.map(({ rank: _rank, route: _route, ...r }) => r),
     conditional: [...conditional.map(ref), ...capability.map(capRef)], userConsent: userConsent.map(ref),
     unresolved: unresolved.map((u) => ({ reason: u.reason, claimIds: u.claimIds })),
-    nextAction: nextActionFor(ledger, route, verdict, { reviewed: !!rules.openConditions, ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved, material, hasAccess: access.length > 0 }),
+    nextAction: nextActionFor(ledger, route, verdict, { reviewed: !!rules.openConditions, ...(credential[0] ? { credential: credential[0] } : {}), prereqs, open: [...openRequired, ...asideRequired], approvals, restricted, unavailable, reasons, unresolved, material, hasAccess: access.length > 0, ...(openGap ? { openGap } : {}) }),
     claimIds: [...new Set([...active, ...openRequired, ...asideRequired, ...access, ...capability].map((c) => c.id))],
   };
-  return { result, active, blockers, unresolved, material: shown };
+  return { result, active, blockers, unresolved, material: shown, access, ...(openGap ? { openGap } : {}) };
 }
 
 /** True when a material unresolved gap on this route ranks above every conditional requirement it states (an unverified restriction must not be displaced by a known conditional approval). */
