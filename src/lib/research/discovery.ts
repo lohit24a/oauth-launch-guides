@@ -6,7 +6,8 @@ import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
 import { isShell, normalizeUrl, type RecoverDraft, type RecoverResult, type SourceStore, type SourceRecord, contentFrame } from "../sources/store.ts";
 import { embeddedPageText, Limiter, renderedRead, type ReaderOptions } from "../sources/reader.ts";
-import { developerContext, isBackgroundPage, isDocumentation, mentionsDeveloperTerms } from "./assess.ts";
+import { isBackgroundPage, isDocumentation, mentionsDeveloperTerms } from "./assess.ts";
+import { developerHostsOf, isDeveloperHostName } from "../sources/devHost.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import { scopeOf } from "./identity.ts";
@@ -30,6 +31,8 @@ export interface RunState {
   pool?: Set<string>;
   /** Search results that are only general documentation: read after the consequential pages, while requests remain. */
   waiting?: Set<string>;
+  /** Developer pages identity verified: requested before the ranked picks (still within the allowance). */
+  early?: Set<string>;
   /** Pages the search model named as answering a question (code still checks they are official results). */
   nominated?: Set<string>;
   /** Bounded diagnostics kept for the stored record (discovery decisions per stage, rejected citations). */
@@ -307,11 +310,20 @@ export function pagesAllowed(s: RunState): number {
   return Math.max(0, left - PROBE_RESERVE - reader - Math.min(12, unanswered * 2));
 }
 
+/** A developer page identity verified, or the front page of a verified developer host: read before the ranked picks. */
+function isEarly(s: RunState, url: string, devHosts: readonly string[] = developerHostsOf(s.identity)): boolean {
+  if (s.early?.has(url)) return true;
+  const u = parse(url);
+  return !!u && u.pathname === "/" && devHosts.includes(u.hostname.toLowerCase());
+}
+
 /** One native-search call restricted to official domains; retains official results, records the rest as leads. */
-export async function searchOfficial(s: RunState, topics: string, requestedBy: string, opts: { lead?: string; uses?: number } = {}): Promise<{ retrieved: number }> {
+export async function searchOfficial(s: RunState, topics: string, requestedBy: string, opts: { lead?: string; uses?: number; hosts?: readonly string[] } = {}): Promise<{ retrieved: number }> {
   const id = s.identity;
-  // a documentation host the provider designated is an official domain too (only its designated path classifies official)
-  const domains = [...new Set([...id.officialApexes, ...id.officialHosts, ...id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host)])];
+  // a documentation host the provider designated is an official domain too (only its designated path classifies official);
+  // `hosts`: a verified developer host this search is aimed at, instead of the whole domain
+  const designated = id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host);
+  const domains = opts.hosts?.length ? [...new Set([...opts.hosts, ...designated])] : [...new Set([...id.officialApexes, ...id.officialHosts, ...id.officialPathPrefixes.filter((p) => !isSharedPlatformHost(p.host)).map((p) => p.host)])];
   const name = id.canonicalName ?? id.input.raw;
   const r = await s.llm.call({
     purpose: "official_discovery",
@@ -349,7 +361,8 @@ export async function searchOfficial(s: RunState, topics: string, requestedBy: s
   const isNamed = (l: string) => { const u = parse(l); return !!u && named.has(pageKey(u)); };
   // a page already requested costs nothing and takes no slot; asking the store again records that search offered it
   const repeats = fresh.pages.filter((u) => s.store.has(u));
-  const ordered = fresh.pages.filter((u) => !s.store.has(u)).sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)));
+  const devHosts = developerHostsOf(id);
+  const ordered = fresh.pages.filter((u) => !s.store.has(u)).sort((a, b) => Number(isEarly(s, b, devHosts)) - Number(isEarly(s, a, devHosts)) || Number(isNamed(b)) - Number(isNamed(a)));
   for (const u of ordered.filter(isNamed)) (s.nominated ??= new Set()).add(u);
   // Two searches report at different times, so whatever arrives first could use up the requests. A result that is only
   // general documentation therefore waits: the crawl that follows reads it after the pages that decide a launch.
@@ -402,11 +415,13 @@ const TOPICS: ReadonlyArray<{ id: string; weight: number; word: RegExp }> = [
   { id: "registration", weight: 6, word: /^(?:regist\w*|credentials?)$/ },
   { id: "auth", weight: 6, word: /^(?:oauth2?|auth|authori[sz]\w*|authenticat\w*|consent)$/ },
   { id: "spec", weight: 6, word: /^(?:openapi|swagger)$/ },
+  // partner programmes and partner intake: where access that needs the provider's say-so is often arranged
+  { id: "partnership", weight: 4, word: /^(?:partners?|partnerships?)$/ },
   { id: "legal", weight: 2, word: /^(?:terms|tos|legal|privacy|agreements?|eula|licen[cs]es?)$/ },
   { id: "docs", weight: 1, word: DOC_WORD },
 ];
 /** Creating an app or its credentials, as path words: "create-an-app", "apps-create-new", "client-id", "developer-console". */
-const REGISTRATION_PHRASE = /(?:^|-)(?:(?:create|creating|new)-(?:an?-)?(?:new-)?(?:[a-z0-9]+-)?(?:apps?|applications?|integrations?)|(?:apps?|applications?|integrations?)-(?:create|creating|creation)|client-(?:ids?|secrets?)|app-credentials?|developer-(?:console|accounts?))(?:-|$)/;
+const REGISTRATION_PHRASE = /(?:^|-)(?:(?:(?:create|creating)-(?:an?-)?(?:new-)?(?:[a-z0-9]+-)?|new-(?:an?-)?)(?:apps?|applications?|integrations?)|(?:apps?|applications?|integrations?)-(?:create|creating|creation)|client-(?:ids?|secrets?)|app-credentials?|developer-(?:console|accounts?))(?:-|$)/;
 /** "Getting started", quickstart and FAQ pages usually hold the registration, testing and approval steps. */
 const START_PHRASE = /(?:^|-)(?:getting-started|get-started|quick-?start|onboarding|faqs?|checklist|developer-portal|partner-program)(?:-|$)/;
 const START_WEIGHT = 3;
@@ -435,12 +450,23 @@ const DOCS_PATH = /\/(?:docs?|documentation|developers?|reference)\//i;
 /** "registration" alone can be an event or an account sign-up: it means app registration only in a developer context. */
 const DEVELOPER_CONTEXT = /^(?:apps?|apis?|developers?|oauth2?|client|console|integrations?|credentials?)$/;
 
+/**
+ * Developer context for scoring an address. Documentation hosts and sections count, and so do words that name what a
+ * developer works with. The bare word "app" does not (consumer apps are everywhere); beside review, approval,
+ * registration, listing or distribution it does. The assessment keeps its own, wider test (assess.ts).
+ */
+const TOPIC_NAME = /^(?:apis?|apidocs|developers?|oauth2?|client|console|integrations?|credentials?|sdks?|webhooks?|sandbox|scopes?|tokens?|marketplace|partners?)$/;
+const APP_BESIDE = /(?:^|-)(?:apps?|applications?)-(?:review|approvals?|submissions?|verification|certification|registration|listings?|distribution|publishing)(?:-|$)|(?:^|-)(?:review|approvals?|submissions?|verification|certification|registration|listings?|distribution|publishing)-(?:of-)?(?:apps?|applications?)(?:-|$)|(?:^|-)(?:publish\w*|distribut\w*|submit\w*)-(?:(?:your|an?|the|my)-)?(?:apps?|applications?)(?:-|$)/;
+function topicContext(u: URL, words: readonly string[], joined: string): boolean {
+  return isDocumentation(u) || words.some((w) => TOPIC_NAME.test(w)) || APP_BESIDE.test(joined);
+}
+
 /** The page's best topic and its score (0: no topic, not crawled). `text` is the link text, when the page gave one. */
 export function linkTopic(u: URL, text = ""): { topic: string; score: number } {
   const words = `${u.pathname} ${text}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const joined = words.join("-");
   const developer = /^(?:developers?|docs?|api)\./i.test(u.hostname) || DOCS_PATH.test(u.pathname) || words.some((w) => DEVELOPER_CONTEXT.test(w));
-  const technical = developerContext(u, text);
+  const technical = topicContext(u, words, joined);
   let best: { topic: string; score: number } = { topic: "", score: 0 };
   for (const t of TOPICS) {
     let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) || (t.id === "registration" && REGISTRATION_PHRASE.test(joined)) || (t.id === "distribution" && PRIVATE_APP_PHRASE.test(joined))
@@ -457,7 +483,11 @@ export function linkTopic(u: URL, text = ""): { topic: string; score: number } {
   const legal = TOPICS.find((t) => t.id === "legal")!;
   if (best.topic === "docs" && words.some((w) => legal.word.test(w)) && !words.some((w) => DEVELOPER_WORD.test(w))) best = { topic: "legal", score: words.some((w) => COMMUNITY_WORD.test(w)) ? 0.5 : 0.75 };
   if (best.score < START_WEIGHT && technical && START_PHRASE.test(joined)) best = { topic: "docs", score: START_WEIGHT };
-  if (best.score <= 0) return GENERIC_DOC_PATH.test(u.pathname) && !isBackgroundPage(u.toString()) ? { topic: "docs", score: GENERIC_DOC_SCORE } : best;
+  if (best.score <= 0) {
+    // the front page of a developer host is where its documentation starts (for ranking only; assessment slices differ)
+    if (u.pathname === "/" && isDeveloperHostName(u.hostname)) return { topic: "docs", score: START_WEIGHT };
+    return GENERIC_DOC_PATH.test(u.pathname) && !isBackgroundPage(u.toString()) ? { topic: "docs", score: GENERIC_DOC_SCORE } : best;
+  }
   // the homepage and marketing pages come after documentation, whatever words their address holds
   if (isBackgroundPage(u.toString())) return { topic: best.topic, score: Math.min(best.score, 1) };
   return { topic: best.topic, score: best.score + (DOCS_PATH.test(u.pathname) ? 1 : 0) };
@@ -555,7 +585,7 @@ export function freshPages(urls: readonly string[], requested: readonly string[]
   // a leading question (e.g. a registration path nothing has established yet): its best fresh page moves to the front,
   // inside the slots the caller fetches; never a skipped twin or an exact repeat, and nothing is added or dropped
   if (opts.lead) {
-    const i = pages.findIndex((u) => { const p = parse(u); return p !== null && !exact.has(exactOf(u)) && linkTopic(p).topic === opts.lead; });
+    const i = pages.findIndex((u) => { const p = parse(u); return p !== null && !exact.has(exactOf(u)) && linkTopic(p).topic === opts.lead && linkTopic(p).score >= START_WEIGHT; });
     if (i > 0) pages.unshift(...pages.splice(i, 1));
   }
   if (opts.note) for (const u of [...pages, ...skipped]) { const c = cands.find((x) => x.url === u); opts.note(u, decision.get(u) ?? "selected", c ? linkTopic(new URL(u)).topic || undefined : undefined, c?.score); }
@@ -581,7 +611,7 @@ export function pageTopic(r: { finalUrl: string; text: string; pageMeta?: { titl
 
 /** True when a page of this topic has already been requested in the run (or is being requested). */
 export function topicRequested(s: RunState, topic: string): boolean {
-  return requestedUrls(s).some((l) => { const u = parse(l); return u !== null && linkTopic(u).topic === topic; });
+  return requestedUrls(s).some((l) => { const u = parse(l); const t = u ? linkTopic(u) : null; return !!t && t.topic === topic && t.score >= START_WEIGHT; });
 }
 
 export interface RankOptions {
@@ -646,7 +676,7 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
     decision.set(c.url, "selected");
   };
   const held: typeof ranked = [];
-  const lead = opts.lead ? ranked.find((c) => c.topic === opts.lead && !seen.has(c.key) && !taken.has(c.variant) && !pending.has(c.variant) && !read.has(c.variant)) : undefined;
+  const lead = opts.lead ? ranked.find((c) => c.topic === opts.lead && c.score >= START_WEIGHT && !seen.has(c.key) && !taken.has(c.variant) && !pending.has(c.variant) && !read.has(c.variant)) : undefined;
   if (lead && cap > 0) take(lead);
   // topic coverage: in score order, the best qualified page of each consequential question not yet answered readably
   if (opts.covered) {
@@ -693,7 +723,7 @@ const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf
 
 /** Topics that answer each field, so a gap round looks first where its missing evidence usually is. */
 const FIELD_TOPICS: Partial<Record<FieldId, readonly string[]>> = {
-  production: ["distribution", "review", "admin"], capabilities: ["scopes"], testing: ["distribution", "auth"], registration: ["registration", "auth"], time: ["review"],
+  production: ["distribution", "review", "admin", "partnership"], capabilities: ["scopes"], testing: ["distribution", "auth"], registration: ["registration", "auth"], time: ["review"],
 };
 
 /** Depth-1 crawl: follow official, keyword-relevant links from already retained official pages (bounded per round). */
@@ -723,14 +753,24 @@ export async function crawlOfficial(s: RunState, requestedBy: string, round: { f
   diag.offered(seenLink.size);
   const cap = pagesAllowed(s);
   const focus = new Set((round.focus ?? []).flatMap((f) => FIELD_TOPICS[f] ?? []));
-  const pick = rankLinks([...candidates], requestedUrls(s), cap, { readable: readableUrls(s), pending: [...claimed], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}), ...(round.minScore !== undefined ? { minScore: round.minScore } : {}), covered: coveredTopics(s), note: diag.note, drop: diag.drop, textOf: (u) => texts.get(u) });
+  // developer pages identity verified come first. They passed the filters above and the same ones the ranking applies to a
+  // page (sign-in, protocol endpoint, client_id, another application's listing); twin spellings count once
+  const devHosts = developerHostsOf(s.identity);
+  const early = freshPages([...candidates].filter((u) => isEarly(s, u, devHosts) && rankable(u)), requestedUrls(s), readableUrls(s), [...claimed]).pages.slice(0, cap);
+  for (const u of early) { candidates.delete(u); diag.note(u, "selected_early"); }
+  const pick = rankLinks([...candidates], requestedUrls(s), cap - early.length, { readable: readableUrls(s), pending: [...claimed, ...early], focus, recover: round.recover ? 1 : 0, ...(round.lead ? { lead: round.lead } : {}), ...(round.minScore !== undefined ? { minScore: round.minScore } : {}), covered: coveredTopics(s), note: diag.note, drop: diag.drop, textOf: (u) => texts.get(u) });
   // every waiting search result there is still a request for is read too, whether or not the ranking would pick it
   // (through the same de-duplication as any request: the two searches may name one page in two spellings)
-  const queued = freshPages([...(s.waiting ?? [])], [...requestedUrls(s), ...pick], readableUrls(s), [...claimed, ...pick]).pages;
-  const spare = queued.filter((u) => !pick.includes(u) && !s.store.has(u) && !claimed.has(u)).slice(0, Math.max(0, cap - pick.length));
+  const queued = freshPages([...(s.waiting ?? [])], [...requestedUrls(s), ...pick, ...early], readableUrls(s), [...claimed, ...pick, ...early]).pages;
+  const spare = queued.filter((u) => !pick.includes(u) && !early.includes(u) && !s.store.has(u) && !claimed.has(u)).slice(0, Math.max(0, cap - early.length - pick.length));
   for (const u of spare) { s.waiting!.delete(u); diag.note(u, "selected_after_waiting"); }
-  const got = await Promise.all([...pick, ...spare].map((u) => retrieveClaimed(s, u, requestedBy)));
+  const got = await Promise.all([...early, ...pick, ...spare].map((u) => retrieveClaimed(s, u, requestedBy)));
   return { retrieved: got.filter(Boolean).length };
+}
+
+/** The addresses a ranked page may never be: sign-in, protocol endpoints, a client_id query, another application's listing. */
+function rankable(l: string): boolean {
+  try { const u = new URL(l); return !SIGN_IN_PAGE.test(u.pathname) && !PROTOCOL_ENDPOINT.test(u.pathname) && !u.searchParams.has("client_id") && !otherListing(u); } catch { return false; }
 }
 
 /** Pages already found (not yet requested) that speak to these fields, best first. */

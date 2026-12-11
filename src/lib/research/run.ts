@@ -7,6 +7,7 @@ import { replyDiagnostics, type LlmPort, type ReplyDiagnostics } from "../claude
 import { SourceStore } from "../sources/store.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import { designatedDocHosts } from "../sources/designation.ts";
+import { developerHostsOf } from "../sources/devHost.ts";
 import { lookupComposio, type ComposioLookup, type ComposioOptions } from "../composio/metadata.ts";
 import { advertisedCandidates, documentedCandidates, standardOriginCandidates } from "../probes/derive.ts";
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
@@ -276,9 +277,11 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         const uses = Math.max(1, Math.min(2, Math.floor((limits.claude.maxSearches - cc.searches - 2) / 2)));
         const sitemaps = discoverSitemaps(state);
         const [a, b, c] = await Promise.all([
-          searchOfficial(state, SETUP_SEARCH, "discovery", { lead: "registration", uses }),
+          // a verified developer host: the setup search looks there; the launch search keeps the whole domain
+          searchOfficial(state, SETUP_SEARCH, "discovery", { lead: "registration", uses, ...(developerHostsOf(state.identity).length ? { hosts: developerHostsOf(state.identity) } : {}) }),
           searchOfficial(state, opts.who ? `${LAUNCH_SEARCH}; especially for ${WHO_RESEARCH[opts.who]}` : LAUNCH_SEARCH, "discovery-launch", { uses }),
-          crawlOfficial(state, "crawl", { lead: "registration", minScore: 1 }),
+          // pages below 2 are deferred to the crawl after the searches, not excluded
+          crawlOfficial(state, "crawl", { lead: "registration", minScore: 2 }),
         ]);
         await sitemaps;
         return `${a.retrieved + b.retrieved + c.retrieved} official pages retained`;

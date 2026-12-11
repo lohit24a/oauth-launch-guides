@@ -17,7 +17,11 @@ import type { Identity, IdentityCandidate } from "./types.ts";
 /** A same-site host whose first label says it holds developer documentation. */
 const DOCS_HOST_LABEL = /^(?:developers?|docs?|api|apidocs|devdocs|dev)\./;
 
-export interface IdentityCtx { gov: RunGovernor; store: SourceStore; llm: LlmPort; events: EventSink; secrets: string[] }
+export interface IdentityCtx {
+  gov: RunGovernor; store: SourceStore; llm: LlmPort; events: EventSink; secrets: string[];
+  /** The run's candidate pool and the developer pages it reads first (the run state's own sets). */
+  pool?: Set<string>; early?: Set<string>;
+}
 
 /** An optional field the model may also send as null: null means absent. Required fields are never relaxed or defaulted. */
 const opt = <T extends z.ZodTypeAny>(schema: T) => schema.nullish().transform((v) => v ?? undefined);
@@ -347,6 +351,16 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
   // documentation hosts the homepage itself links to, and the bare domain behind a www address
   for (const h of linkedHosts) if (sameSite(h) && DOCS_HOST_LABEL.test(h)) addHost(h);
   if (host.startsWith("www.") && officialApexes.includes(host.slice(4))) addHost(host.slice(4));
+  // A documentation address the model proposed is a page to read, not only a host: kept when that exact address is
+  // official for this identity. It only joins the run's candidate pool (the crawl applies every filter and the governor).
+  const scope: IdentityScope = { officialHosts, officialApexes, officialPathPrefixes };
+  for (const d of chosen.raw?.docsUrls ?? []) {
+    const dv = validateUrl(d, gov.rules);
+    if (!dv.ok || classifySource(dv.url, scope).class !== "official") continue;
+    dv.url.hash = "";
+    (ctx.pool ??= new Set()).add(dv.url.toString());
+    (ctx.early ??= new Set()).add(dv.url.toString());
+  }
   const canonicalName = input.kind === "name" ? chosen.cand.name
     : ek.shared && ek.pathPrefix ? ek.pathPrefix.slice(1)
     : addressName ? addressName.slice(0, 80)

@@ -7,6 +7,7 @@ import { normalizeQuoteText } from "../evidence/text.ts";
 import { capabilityOptions, matchWhen, SCENARIO_KEYS, type Scenario } from "./scenario.ts";
 import { humanizeReason, UNCONFIRMED_ACTION } from "./render.ts";
 import { gapRoutes } from "../evidence/openItems.ts";
+import { ownDeveloperHost } from "../sources/devHost.ts";
 import { PROPERTY_NAMES, VERDICT_NAMES, type Managed, type RangeOut, type Ref, type RouteResult, type Timeline, type Verdict } from "./types.ts";
 
 const BLOCKER_RANK: Partial<Record<GateKind, number>> = { route_unavailable: 5, restricted_access: 4, mandatory_approval: 3, security_assessment: 3, prerequisite: 2, paid_tier: 2 };
@@ -73,13 +74,26 @@ function bestOfficialPage(ledger: Ledger): string {
  * else an official page about registering an app or its credentials, else the homepage. A generic authentication,
  * token-introspection, legal or marketing page is never offered as the place to start (owner correction 2026-12-10).
  */
-function liveStartPage(ledger: Ledger, credentialKnown = false): string {
+function liveStart(ledger: Ledger, credentialKnown = false): { url: string; docs: boolean } {
+  const home = ledger.identity.homepageUrl ?? "see the identity section";
   // with a credential route established, an open access question may point to official authorization docs
-  if (credentialKnown) return officialPage(ledger, [], true) ?? ledger.identity.homepageUrl ?? "see the identity section";
+  if (credentialKnown) return { url: officialPage(ledger, [], true) ?? home, docs: false };
   const reg = registrationClaim(ledger)?.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : [])).map((id) => ledger.sourceRefs.find((r) => r.id === id)?.url).find((u) => !!u && u.startsWith("https://"));
-  if (reg) return reg;
+  if (reg) return { url: reg, docs: false };
   const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://")).map((r) => r.url);
-  return official.find(isRegistrationPage) ?? official.find(isDeveloperPortal) ?? ledger.identity.homepageUrl ?? "see the identity section";
+  const registration = official.find(isRegistrationPage);
+  if (registration) return { url: registration, docs: false };
+  // otherwise the provider's own developer documentation, never a page nobody read and never a registration claim
+  const docs = developerDocsPage(official, ledger.identity.homepageUrl) ?? official.find(isDeveloperPortal);
+  return docs ? { url: docs, docs: true } : { url: home, docs: false };
+}
+const startText = (s: { url: string; docs: boolean }) => (s.docs ? `the developer documentation at ${s.url}` : s.url);
+/** A page already read from the provider's own developer host: its front page, else the page closest to it. */
+function developerDocsPage(official: string[], homepageUrl: string | undefined): string | undefined {
+  if (!homepageUrl) return undefined;
+  // never a legal, token, or generic authorization page as the place to start (owner correction 2026-12-10)
+  const own = official.filter((u) => { const p = parts(u); return !!p && ownDeveloperHost(p.host, homepageUrl) && !/\.(?:txt|xml|md|json)$|sitemap|llms|robots|introspect|\/legal\/|privacy|cookie|terms|\/token\/|authorized-by|oauth|authori[sz]|authenticat/i.test(u); });
+  return own.find((u) => parts(u)!.path === "/") ?? [...own].sort((a, b) => parts(a)!.path.length - parts(b)!.path.length)[0];
 }
 
 // A word such as "register" in an address proves nothing: a marketplace listing for another company's product can
@@ -100,7 +114,7 @@ function isRegistrationPage(url: string): boolean {
 /** The front page of the provider's developer site or section. */
 function isDeveloperPortal(url: string): boolean {
   const u = parts(url);
-  return !!u && ((/^developers?\./i.test(u.host) && u.path === "/") || /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:developers?\/?|(?:developers?\/)?developer-portal\/?)$/i.test(u.path));
+  return !!u && /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:developers?\/?|(?:developers?\/)?developer-portal\/?)$/i.test(u.path);
 }
 
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
@@ -126,7 +140,7 @@ function nextActionFor(ledger: Ledger, route: "own_test" | "own_production", ver
     const consoleUrl = probed(ledger, "console");
     steps.push(credential.gate?.mechanism === "public_client" ? `No app registration is needed: ${sentence(credential.text)}` : `Register your app: ${sentence(credential.text)}${consoleUrl ? ` Console: ${consoleUrl}.` : ""}`);
     ids.push(credential.id);
-  } else steps.push(`No way to create credentials was established; ask ${provider} how to register an OAuth app, starting from ${parts.reviewed ? bestOfficialPage(ledger) : liveStartPage(ledger)}.`);
+  } else steps.push(`No way to create credentials was established; ask ${provider} how to register an OAuth app, starting from ${parts.reviewed ? bestOfficialPage(ledger) : startText(liveStart(ledger))}.`);
   if (parts.prereqs.length) {
     steps.push(`Meet the documented requirement${parts.prereqs.length > 1 ? "s" : ""}: ${parts.prereqs.map((p) => sentence(p.text)).join(" ")}`);
     ids.push(...parts.prereqs.map((p) => p.id));
@@ -189,7 +203,7 @@ function liveUnknownAction(ledger: Ledger, route: "own_test" | "own_production",
   else if (parts.reasons.includes("setup_requirements_not_assessed")) open = "Setup requirements were not fully assessed in this run, so one may be missing.";
   else if (parts.reasons.some((r) => r.startsWith("coverage_missing:"))) open = "The permissions this capability needs were not established.";
   else if (!parts.hasAccess) { open = route === "own_test" ? "No page read says whether you can test your own app before any review." : "No page read says whether you may offer your app to other people."; where = terms; }
-  if (open) steps.push(notApplicable ? (where ? `${open} Check ${where} or ask ${provider}.` : `${open} Ask ${provider}.`) : `${open} Check ${where ?? liveStartPage(ledger, !!parts.credential)} or ask ${provider}.`);
+  if (open) steps.push(notApplicable ? (where ? `${open} Check ${where} or ask ${provider}.` : `${open} Ask ${provider}.`) : `${open} Check ${where ?? startText(liveStart(ledger, !!parts.credential))} or ask ${provider}.`);
   return { text: steps.join(" "), claimIds: [...new Set(ids)] };
 }
 

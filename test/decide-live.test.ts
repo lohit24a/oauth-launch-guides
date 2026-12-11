@@ -368,7 +368,7 @@ test("a third party's listing is never offered as the place to register; the dev
   const refs = (urls: string[]) => urls.map((url, i) => ({ id: `src_x${i}`, url, class: "official", sha256: String(i), retrievedAt: "2026-12-08T10:00:00.000Z" })) as never;
   const listings = ["https://acme.test/integrationer/integration/7-out-media-ab/lei-register", "https://acme.test/marketplace/some-vendor-app-registration", "https://acme.test/integrations/vendor/getting-started"];
   const portal = live([unassessed], [], { sourceRefs: refs([...listings, "https://acme.test/developer/developer-portal"]) });
-  assert.match(portal.verdict.nextAction.text, /Check https:\/\/acme\.test\/developer\/developer-portal /, portal.verdict.nextAction.text);
+  assert.match(portal.verdict.nextAction.text, /Check the developer documentation at https:\/\/acme\.test\/developer\/developer-portal or ask/, portal.verdict.nextAction.text);
   const none = live([unassessed], [], { sourceRefs: refs(listings) });
   assert.ok(!/lei-register|vendor/.test(none.verdict.nextAction.text), none.verdict.nextAction.text);
   const docs = live([unassessed], [], { sourceRefs: refs([...listings, "https://developers.acme.test/docs/register-your-application", "https://acme.test/developer"]) });
@@ -427,4 +427,29 @@ test("an approval among several conditions is named in the headline, ahead of or
   assert.equal(v(g)[0], "conditional");
   assert.match(g.routes[0]!.conditional[0]!.text, /reviewed by the provider/);
   assert.match(g.verdict.sentence, /Upload access is reviewed by the provider\./);
+});
+
+// ---- 2026-12-11: the fallback link prefers the provider's own developer documentation to the consumer homepage ----
+test("with no registration page, a page already read from the provider's developer host is offered as documentation, not as a registration page", () => {
+  const unassessed = mkClaim({ field: "registration", topic: "unknown_gap", label: "Unknown", gap: "assessment_unavailable:invalid_citation", evidence: [], critical: false, text: "Registration was not fully assessed." });
+  const refs = (urls: string[]) => urls.map((url, i) => ({ id: `src_x${i}`, url, class: "official", sha256: String(i), retrievedAt: "2026-12-08T10:00:00.000Z" })) as never;
+  const text = (g: Guide) => g.verdict.nextAction.text;
+  const home = ["https://acme.test/en-us/faqs/how-do-i-share-data"];
+  const portal = live([unassessed], [], { sourceRefs: refs([...home, "https://developers.acme.test/docs/rate-limits", "https://developers.acme.test/"]) });
+  assert.match(text(portal), /Check the developer documentation at https:\/\/developers\.acme\.test\/ or ask/, text(portal));
+  assert.doesNotMatch(text(portal), /register/i);
+  const deep = live([unassessed], [], { sourceRefs: refs([...home, "https://developers.acme.test/docs/rate-limits/overview", "https://developers.acme.test/docs/rate-limits"]) });
+  assert.match(text(deep), /developer documentation at https:\/\/developers\.acme\.test\/docs\/rate-limits or ask/, "the page closest to the front");
+  const register = live([unassessed], [], { sourceRefs: refs([...home, "https://developers.acme.test/", "https://developers.acme.test/docs/register-an-app"]) });
+  assert.match(text(register), /Check https:\/\/developers\.acme\.test\/docs\/register-an-app or ask/, "a registration page keeps first place, worded as before");
+  for (const other of ["https://developers.other.test/", "https://developers.acme.github.io/"]) assert.doesNotMatch(text(live([unassessed], [], { sourceRefs: refs([...home, other]) })), /developer documentation at/, `${other} is not the provider's own developer host`);
+  const unread = live([unassessed], [], { identity: { ...mkLedger([]).identity, officialHosts: ["acme.test", "developers.acme.test"], homepageUrl: "https://acme.test/" }, sourceRefs: refs(home) });
+  assert.doesNotMatch(text(unread), /developer documentation at/, "a host nobody read is never offered");
+});
+
+test("the developer-documentation link is never a machine-readable file or a sitemap", () => {
+  const unassessed = mkClaim({ field: "registration", topic: "unknown_gap", label: "Unknown", gap: "assessment_unavailable:invalid_citation", evidence: [], critical: false, text: "Registration was not fully assessed." });
+  const refs = (urls: string[]) => urls.map((url, i) => ({ id: `src_f${i}`, url, class: "official", sha256: String(i), retrievedAt: "2026-12-08T10:00:00.000Z" })) as never;
+  const g = live([unassessed], [], { sourceRefs: refs(["https://acme.test/en-us/faqs/x", "https://developers.acme.test/llms.txt", "https://developers.acme.test/auth.md", "https://developers.acme.test/sitemap.xml", "https://developers.acme.test/docs/overview"]) });
+  assert.match(g.verdict.nextAction.text, /developer documentation at https:\/\/developers\.acme\.test\/docs\/overview or ask/, g.verdict.nextAction.text);
 });

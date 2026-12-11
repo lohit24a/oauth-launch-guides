@@ -68,7 +68,7 @@ test("a verified official shell is recovered through the reader: same id and cla
     assert.equal(src!.provenance.recovery?.method, "rendered_reader");
     assert.ok(src!.text.includes("client identifier"));
     assert.equal(site.log.filter((l) => l.host === "reader.test").length, 1, "one rendered read");
-    const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api"));
+    const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api") && e.outcome !== "dedup");
     assert.equal(entry?.outcome, "recovered_rendered");
     assert.equal(entry?.state, "retained+assessed", "the recovered page was retained and shown to the assessor");
     const shown = p.metrics.diagnostics?.assessments?.[0];
@@ -83,7 +83,7 @@ test("a reader error, an unexpected destination or a disabled reader never becom
       const llm = new FakeLlm(scriptedModel(site, { resultUrls: [apiUrl] }));
       const p = await runResearch("Lichessish", { llm, http: { rules: site.rules, deps: site.deps }, reader: readerOpts(site) });
       assert.ok(!p.sources.some((s) => s.url === apiUrl), "not retained");
-      const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api"));
+      const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api") && e.outcome !== "dedup");
       assert.match(entry?.outcome ?? "", /^recovery_failed:(reader_warning|unexpected_source_url)$/);
       assert.equal(entry?.state, "excluded:shell", "fetched with HTTP 200 but not retained, and that is recorded");
     } finally { await site.close(); }
@@ -93,7 +93,7 @@ test("a reader error, an unexpected destination or a disabled reader never becom
     const p = await runResearch("Lichessish", { llm: new FakeLlm(scriptedModel(site, { resultUrls: [apiUrl] })), http: { rules: site.rules, deps: site.deps } });
     assert.ok(!p.sources.some((s) => s.url === apiUrl));
     assert.equal(site.log.filter((l) => l.host === "reader.test").length, 0, "no reader unless composed");
-    const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api"));
+    const entry = p.metrics.diagnostics?.discovery.flatMap((s) => s.entries).find((e) => e.url.endsWith("/docs/api") && e.outcome !== "dedup");
     assert.match(entry?.outcome ?? "", /^recovery_skipped:reader_off|^retrieved_shell:/);
   } finally { await site.close(); }
 });
