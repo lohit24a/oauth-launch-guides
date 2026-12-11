@@ -361,3 +361,15 @@ test("a registration requirement that could not be verified keeps both routes op
   assert.match(g.verdict.sentence, /Documented: You can test with your own account before review\./, "validated access reaches the summary");
   assert.doesNotMatch(g.verdict.sentence, /test access is not yet confirmed/);
 });
+
+test("a third party's listing is never offered as the place to register; the developer portal is, else the homepage", () => {
+  const unassessed = mkClaim({ field: "registration", topic: "unknown_gap", label: "Unknown", gap: "assessment_unavailable:invalid_citation", evidence: [], critical: false, text: "Registration was not fully assessed." });
+  const refs = (urls: string[]) => urls.map((url, i) => ({ id: `src_x${i}`, url, class: "official", sha256: String(i), retrievedAt: "2026-12-08T10:00:00.000Z" })) as never;
+  const listings = ["https://acme.test/integrationer/integration/7-out-media-ab/lei-register", "https://acme.test/marketplace/some-vendor-app-registration", "https://acme.test/integrations/vendor/getting-started"];
+  const portal = live([unassessed], [], { sourceRefs: refs([...listings, "https://acme.test/developer/developer-portal"]) });
+  assert.match(portal.verdict.nextAction.text, /Check https:\/\/acme\.test\/developer\/developer-portal /, portal.verdict.nextAction.text);
+  const none = live([unassessed], [], { sourceRefs: refs(listings) });
+  assert.ok(!/lei-register|vendor/.test(none.verdict.nextAction.text), none.verdict.nextAction.text);
+  const docs = live([unassessed], [], { sourceRefs: refs([...listings, "https://developers.acme.test/docs/register-your-application", "https://acme.test/developer"]) });
+  assert.match(docs.verdict.nextAction.text, /Check https:\/\/developers\.acme\.test\/docs\/register-your-application /, docs.verdict.nextAction.text);
+});

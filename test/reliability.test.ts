@@ -96,8 +96,8 @@ test("assessment asks for no empty date fields and has room for its reply", asyn
   const props = (call.jsonSchema as { properties: { fields: { items: { properties: { findings: { items: { properties: Record<string, { type: unknown }> } } } } } } }).properties.fields.items.properties.findings.items.properties;
   for (const k of ["publishedAt", "effectiveAt", "appliesTo"]) assert.deepEqual(props[k]!.type, ["string", "null"], k);
   assert.doesNotMatch(call.user, /empty string/);
-  assert.equal(call.maxTokens, 6000);
-  assert.equal(defaultLimits().claude.maxTokens, 10_000, "the reply ceiling, reasoning included (6,000 + 4,000)");
+  assert.equal(call.maxTokens, 4500);
+  assert.equal(defaultLimits().claude.maxTokens, 10_000, "the reply ceiling, reasoning included: above what any assessment asks plus 4,000");
 });
 
 test("a cut-off setup field is the first target of the next round", () => {

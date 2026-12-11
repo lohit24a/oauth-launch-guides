@@ -11,7 +11,7 @@ import { lookupComposio, type ComposioLookup, type ComposioOptions } from "../co
 import { advertisedCandidates, documentedCandidates, standardOriginCandidates } from "../probes/derive.ts";
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
 import { istTimestamp, redact } from "../evidence/sanitize.ts";
-import { assessFields, baseFields, mergeField } from "./assess.ts";
+import { assessFields, baseFields, LAUNCH_GROUP, mergeField, SETUP_GROUP } from "./assess.ts";
 import { coveredTopics, crawlOfficial, discoverAgentReadable, discoverSitemaps, fetchPages, finalizeDiscovery, isShell, makeRecovery, officialRecords, searchOfficial, topicRequested, unreadCandidates, type RunState } from "./discovery.ts";
 import { admit, NORMALIZATION_BATCH, researchDeadline, TYPICAL_MS, type Operation, type Room } from "./admission.ts";
 import type { ReaderOptions } from "../sources/reader.ts";
@@ -85,6 +85,12 @@ const ASSESSMENT_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 40_0
 const FOCUSED_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 16_000, maxTokens: 10_000, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
 /** The fields a model assessment fills; identity and managed OAuth are decided by code. */
 const ASSESSED_FIELDS: readonly FieldId[] = ["production", "testing", "registration", "authentication", "cost", "time", "human_handover", "capabilities"];
+/** One of the two first-round assessment calls, and the smaller retry of what they did not reach. */
+const GROUP_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 30_000, maxTokens: 8_500, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+const RETRY_RESERVE_USD = reservationUsd({ model: MODEL, promptTokens: 18_000, maxTokens: 7_500, searchUses: 0, fetchUses: 0, maxContentTokens: 0 });
+const RETRY_SIZE = { sourceBudget: 30_000, maxTokens: 3_500, maxFindings: 12 } as const;
+/** The fields worth asking for again when their call failed. */
+const RETRIED: readonly FieldId[] = ["registration", "testing", "production", "capabilities", "cost", "time"];
 const PROBE_SLOTS = 1; // three crowded out a Todoist approval page in a live run
 /** Documentation hosts outside the verified domain that the provider may designate in one run. */
 const MAX_DESIGNATED_HOSTS = 2;
@@ -131,6 +137,9 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
   const callMs: number[] = [];
   const msBy = new Map<string, number[]>();
   const measured = (purpose: string, fallback: number) => { const xs = msBy.get(purpose); return xs?.length ? median(xs) : fallback; };
+  /** A call that was cut off is no duration sample, but after one a full assessment is not assumed to be quick. */
+  let slowAssessment = false;
+  const assessmentMs = () => Math.max(measured("field_assessment", TYPICAL_MS.assessment), slowAssessment ? TYPICAL_MS.assessment : 0);
   // Per-run model limits are enforced HERE for any port (defense in depth with the governed client and spend guard);
   // the packet's Claude metrics come from the replies themselves, never from the port's own bookkeeping.
   const cc = { calls: 0, searches: 0, nativeFetches: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, refused: 0, replies: [] as Array<ReplyDiagnostics & { purpose: string }> };
@@ -289,8 +298,8 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         requestsLeft: limits.http.maxRequests - gov.counters().http.total,
       });
       // every optional step is decided by measured time and what is left, and the decision is recorded
-      const admitted = (step: string, op: Operation) => {
-        const have = room();
+      const admitted = (step: string, op: Operation, hardMs?: number) => {
+        const have = { ...room(), ...(hardMs !== undefined ? { hardMs } : {}) };
         // the spend guard stops searches earlier than other calls
         if (op.searches > 0 && opts.remainingUsd) have.usdLeft = Math.min(have.usdLeft, opts.remainingUsd({ search: true }));
         const a = admit(op, have);
@@ -305,10 +314,11 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
         const record = (status: "ran" | "skipped", reason?: string) => { diagnostics.targetedSearch = { status, ...(reason ? { reason } : {}), topics: missing }; if (reason) { state.skipped.push({ operation: "targeted search", reason }); events.emit("round_skipped", `Targeted search skipped: ${reason}`, { reason }); } };
         if (missing.length === 0) return record("skipped", "nothing_missing");
         const uses = Math.max(1, Math.min(2, limits.claude.maxSearches - cc.searches));
-        const go = admitted("targeted", { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + measured("field_assessment", TYPICAL_MS.assessment), calls: 2, searches: 1, usd: SEARCH_RESERVE_USD + ASSESSMENT_RESERVE_USD, requests: 8, findings: NORMALIZATION_BATCH });
+        // the search, then both first-round assessment calls
+        const go = admitted("targeted", { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + assessmentMs(), calls: 3, searches: 1, usd: SEARCH_RESERVE_USD + 2 * GROUP_RESERVE_USD, requests: 8, findings: NORMALIZATION_BATCH });
         if (gov.abortReason() || !go.ok) return record("skipped", go.ok ? "aborted" : go.reason);
         record("ran");
-        retrieveBy = readUntil(go.deadlineMs, measured("field_assessment", TYPICAL_MS.assessment));
+        retrieveBy = readUntil(go.deadlineMs, assessmentMs());
         events.emit("round_started", `Targeted search for questions without a readable official page: ${missing.join(", ")}`, { round: 0, fields: missing.join(",") });
         // an official page that could not be read in full: the same search also asks for its published source
         const unreadNow = store.all().some((x) => x.classification.class === "official" && x.httpStatus === 200 && (isShell(x) || x.truncated));
@@ -344,34 +354,75 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       await designate();
       // ---- 5. assessment: only after probes have settled ----
       // `only`: a focused follow-up reads just the new pages, and never clears an earlier incomplete assessment
-      const assess = async (ids: FieldId[], first: boolean, round: number, only?: ResearchPacket["sources"], timeoutMs?: number) => {
-        const official = only ?? packetSources(store);
-        const base = first ? baseFields(state.identity, composio, official.filter((s) => s.classification.class === "official")) : [];
+      type Ask = { ids: readonly FieldId[]; only?: ResearchPacket["sources"]; timeoutMs?: number; idPrefix?: string; sourceBudget?: number; maxTokens?: number; maxFindings?: number };
+      type Answer = { q: Ask; a: Awaited<ReturnType<typeof assessFields>> };
+      const ask = async (q: Ask, round: number): Promise<Answer> => {
+        const { ids, only, ...size } = q;
         const lookFor = [...fields.values()].flatMap((f) => f.openItems ?? []).map((o) => o.statement).slice(0, 8);
-        const a = await assessFields({ identity: state.identity, sources: official, observations, fields: ids, ...(round > 0 && !only ? { alreadyRead: assessedIds } : {}), ...(opts.who ? { focus: WHO_RESEARCH[opts.who] } : {}), ...(round > 0 && lookFor.length ? { lookFor } : {}), ...(timeoutMs ? { timeoutMs } : {}) }, llm);
-        // what this call was shown (ids and counts only), so a later audit can tell "not shown" from "not extracted"
-        if (a.selection && (diagnostics.assessments ??= []).length < 6) {
-          diagnostics.assessments.push({ round, considered: a.selection.considered, chosen: a.selection.chosen.slice(0, 40), excluded: a.selection.excluded.slice(0, 30) });
-          for (const c of a.selection.chosen) assessedIds.add(c.id);
+        try {
+          return { q, a: await assessFields({ identity: state.identity, sources: only ?? packetSources(store), observations, fields: [...ids], ...size, ...(round > 0 && !only ? { alreadyRead: assessedIds } : {}), ...(opts.who ? { focus: WHO_RESEARCH[opts.who] } : {}), ...(round > 0 && lookFor.length ? { lookFor } : {}) }, llm) };
+        } catch (e) {
+          // one call's unexpected error never discards what another call found
+          fail("assessment", e);
+          return { q, a: { fields: ids.map((f) => unassessed(f, "assessment_unavailable:error", "The assessment of this field did not complete.")), llmOk: false, failed: "error" } };
         }
-        if (!a.llmOk) { state.failures.push({ stage: "assessment", code: "assessment_unavailable", message: "the assessment call did not complete" }); events.emit("failure", "Field assessment did not complete; affected fields stay unresolved", { stage: "assessment" }); }
-        for (const i of a.citationIssues ?? []) {
-          events.emit("citation_rejected", `${FIELD_SPECS[i.field].title}: a cited passage could not be matched to the text shown (${i.reason})`, { field: i.field, reason: i.reason });
-          // kept for the stored diagnostics with the round it happened in (bounded; the clipped count is kept too)
-          if (diagnostics.citationIssues.length < 24) diagnostics.citationIssues.push({ round, ...i, id: i.id.slice(0, 60) });
-          else diagnostics.citationIssuesClipped++;
+      };
+      const reportField = (f: FieldId) => { const x = fields.get(f)!; events.emit("field_assessed", `Preliminary assessment of ${x.title}: ${x.status} (${x.components.filter((c) => c.status !== "missing").length}/${x.components.length} components)`, { field: f, status: x.status }); };
+      const notAssessed = (f: FieldId) => !!fields.get(f)?.gap?.reason.startsWith("assessment_unavailable");
+      /** Merges what one call, or two run together, found. */
+      const absorb = (answers: Answer[], round: number) => {
+        for (const { a } of answers) {
+          // what this call was shown (ids and counts only), so a later audit can tell "not shown" from "not extracted"
+          if (a.selection && (diagnostics.assessments ??= []).length < 6) diagnostics.assessments.push({ round, considered: a.selection.considered, chosen: a.selection.chosen.slice(0, 40), excluded: a.selection.excluded.slice(0, 30) });
+          // only a call that answered has read its pages
+          if (!a.failed) for (const c of a.selection?.chosen ?? []) if (!c.unread) assessedIds.add(c.id);
+          if (a.failed && /abort|timed? ?out/i.test(a.failed)) slowAssessment = true;
+          if (!a.llmOk) { state.failures.push({ stage: "assessment", code: "assessment_unavailable", message: `the assessment call did not complete${a.failed ? `: ${redact(a.failed, secrets).slice(0, 100)}` : ""}` }); events.emit("failure", "Field assessment did not complete; affected fields stay unresolved", { stage: "assessment" }); }
+          for (const i of a.citationIssues ?? []) {
+            events.emit("citation_rejected", `${FIELD_SPECS[i.field].title}: a cited passage could not be matched to the text shown (${i.reason})`, { field: i.field, reason: i.reason });
+            // kept for the stored diagnostics with the round it happened in (bounded; the clipped count is kept too)
+            if (diagnostics.citationIssues.length < 24) diagnostics.citationIssues.push({ round, ...i, id: i.id.slice(0, 60) });
+            else diagnostics.citationIssuesClipped++;
+          }
         }
-        for (const f of [...base, ...a.fields]) {
+        // each call's own fields go in first; what a call reports about another field (a requirement) is added without
+        // ever making that field look assessed
+        const touched = new Set<FieldId>();
+        for (const own of [true, false]) for (const { q, a } of answers) for (const f of a.fields) {
+          if (q.ids.includes(f.field) !== own) continue;
           const prev = fields.get(f.field);
-          fields.set(f.field, prev ? mergeField(prev, f, !!only) : f);
-          events.emit("field_assessed", `Preliminary assessment of ${f.title}: ${fields.get(f.field)!.status} (${fields.get(f.field)!.components.filter((c) => c.status !== "missing").length}/${f.components.length} components)`, { field: f.field, status: fields.get(f.field)!.status });
+          // a call that returned nothing leaves an earlier assessment as it was
+          if (a.failed && prev) continue;
+          fields.set(f.field, prev ? mergeField(prev, f, !!q.only || !own) : f);
+          touched.add(f.field);
         }
+        for (const f of touched) reportField(f);
         const idf = fields.get("application_identity");
         if (idf && state.identity.apiProduct) state.identity.apiProduct.verified = idf.components.find((c) => c.id === "api_product")?.status === "satisfied";
       };
       if (!announceAbort()) {
-        await assess([...FIELD_IDS], true, 0);
-        rounds.push({ round: 0, kind: "initial", fields: [...FIELD_IDS], status: "completed", httpRequests: gov.counters().http.total - t0.http, claudeCalls: cc.calls - t0.calls, durationMs: gov.elapsedMs() });
+        for (const f of baseFields(state.identity, composio, packetSources(store).filter((s) => s.classification.class === "official"))) { fields.set(f.field, f); reportField(f.field); }
+        // the assessment may run past the research limit, as far as validating and saving the guide still fit
+        const latest = opts.cutoffMs === undefined ? limits.deadlineHardMs : researchDeadline({ hardMs: Number.POSITIVE_INFINITY, cutoffMs: opts.cutoffMs }, 2 * NORMALIZATION_BATCH);
+        gov.extendDeadline(latest);
+        const timeLeft = (until: number) => Math.max(1_000, until - gov.elapsedMs() - 500);
+        // two smaller calls side by side, when both can be paid for; they get all the time there is
+        const split = room().callsLeft >= 2 && room().usdLeft >= 2 * GROUP_RESERVE_USD;
+        const first: Ask[] = split ? [{ ids: SETUP_GROUP }, { ids: LAUNCH_GROUP, idPrefix: "launch" }] : [{ ids: ASSESSED_FIELDS }];
+        const answers = await Promise.all(first.map((q) => ask({ ...q, timeoutMs: timeLeft(latest) }, 0)));
+        absorb(answers, 0);
+        // one smaller retry of the fields a failed call did not reach, only if it can still finish
+        const lost = RETRIED.filter(notAssessed);
+        if (lost.length && answers.some((x) => !x.a.llmOk) && !announceAbort()) {
+          const go = admitted("r0:recovery", { ms: TYPICAL_MS.focusedAssessment, calls: 1, searches: 0, usd: RETRY_RESERVE_USD, requests: 0, findings: 6 }, opts.cutoffMs === undefined ? limits.deadlineHardMs : Number.POSITIVE_INFINITY);
+          if (go.ok) {
+            gov.extendDeadline(go.deadlineMs);
+            events.emit("round_started", `Asking again, with fewer pages, about: ${lost.join(", ")}`, { round: 0, fields: lost.join(",") });
+            absorb([await ask({ ids: lost, idPrefix: "retry", ...RETRY_SIZE, timeoutMs: timeLeft(go.deadlineMs) }, 0)], 0);
+          }
+        }
+        const missed = ASSESSED_FIELDS.filter(notAssessed);
+        rounds.push({ round: 0, kind: "initial", fields: [...FIELD_IDS], status: !missed.length ? "completed" : missed.length === ASSESSED_FIELDS.length ? "failed" : "partial", ...(missed.length ? { reason: `assessment_unavailable:${missed.join(",")}` } : {}), httpRequests: gov.counters().http.total - t0.http, claudeCalls: cc.calls - t0.calls, durationMs: gov.elapsedMs() });
         // ---- 6. follow-up for open questions, smallest useful step first, while each step still fits ----
         const maxRounds = limits.rounds.targeted + limits.rounds.gap;
         const tried = new Set<string>();
@@ -388,7 +439,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           const known = unreadCandidates(state, targets, 3).filter((u) => !tried.has(u));
           const small = known.length || unassessed ? admitted(`r${n}:known-pages`, { ms: (known.length ? TYPICAL_MS.fetch : 0) + TYPICAL_MS.focusedAssessment + TYPICAL_MS.perFocusedPage * Math.min(10, known.length + unassessed), calls: 1, searches: 0, usd: FOCUSED_RESERVE_USD, requests: unassessed ? 0 : known.length, findings: 6 }) : null;
           // otherwise: a search, a crawl and an assessment, estimated from this run's own measured durations
-          const full = admitted(`r${n}:search`, { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + measured("field_assessment", TYPICAL_MS.assessment), calls: 2, searches: 1, usd: SEARCH_RESERVE_USD + ASSESSMENT_RESERVE_USD, requests: 6, findings: 12 });
+          const full = admitted(`r${n}:search`, { ms: measured("official_discovery", TYPICAL_MS.search) + lastCrawlMs + assessmentMs(), calls: 2, searches: 1, usd: SEARCH_RESERVE_USD + ASSESSMENT_RESERVE_USD, requests: 6, findings: 12 });
           if (gov.abortReason()) break;
           if (!small?.ok && !full.ok) { skip(full.reason); if (full.reason !== "no_time") events.emit("limit_reached", `Limit reached: ${full.reason}`, { limit: full.reason }); break; }
           const r0 = { http: gov.counters().http.total, calls: cc.calls, t: gov.elapsedMs() };
@@ -397,7 +448,8 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
           const useSmall: boolean = !!small?.ok && !(lastWasSmall && full.ok);
           lastWasSmall = useSmall;
           const deadline = useSmall && small?.ok ? small.deadlineMs : full.ok ? full.deadlineMs : limits.deadlineHardMs;
-          retrieveBy = readUntil(deadline, useSmall ? TYPICAL_MS.focusedAssessment : measured("field_assessment", TYPICAL_MS.assessment));
+          retrieveBy = readUntil(deadline, useSmall ? TYPICAL_MS.focusedAssessment : assessmentMs());
+          let answer: Answer | undefined;
           if (useSmall && small?.ok) {
             for (const u of known) tried.add(u);
             await fetchPages(state, known, `round-${n}`);
@@ -407,7 +459,7 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
             const open = ASSESSED_FIELDS.filter((f) => fields.get(f)?.status !== "supported");
             // never dispatched with less time than a short assessment takes: it would only be cut off, and still billed
             const time = small.deadlineMs - gov.elapsedMs();
-            if (fresh.length && time >= TYPICAL_MS.focusedAssessment) await assess([...new Set([...targets, ...open])], false, n, fresh, time);
+            if (fresh.length && time >= TYPICAL_MS.focusedAssessment) answer = await ask({ ids: [...new Set([...targets, ...open])], only: fresh, timeoutMs: time }, n);
           } else {
             // an official reference that could not be read in full: ask the same search for its published source
             const unread = store.all().some((r) => r.classification.class === "official" && r.httpStatus === 200 && (isShell(r) || r.truncated));
@@ -422,9 +474,10 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
             await Promise.all(found.slice(0, 3).map((c) => runCandidate(c, c.purpose, "selected by code (new documented endpoint)")));
             reconfirmObservations(observations, officialRecords(state).map((r) => r.text));
             if (gov.abortReason()) { announceAbort(); break; }
-            await assess(targets, false, n, undefined, Math.max(1_000, (full.ok ? full.deadlineMs : limits.deadlineHardMs) - gov.elapsedMs()));
+            answer = await ask({ ids: targets, timeoutMs: Math.max(1_000, (full.ok ? full.deadlineMs : limits.deadlineHardMs) - gov.elapsedMs()) }, n);
           }
-          rounds.push({ round: n, kind, fields: targets, status: "completed", httpRequests: gov.counters().http.total - r0.http, claudeCalls: cc.calls - r0.calls, durationMs: gov.elapsedMs() - r0.t });
+          if (answer) absorb([answer], n);
+          rounds.push({ round: n, kind, fields: targets, status: answer?.a.failed ? "failed" : answer && !answer.a.llmOk ? "partial" : "completed", httpRequests: gov.counters().http.total - r0.http, claudeCalls: cc.calls - r0.calls, durationMs: gov.elapsedMs() - r0.t });
           events.emit("round_finished", `Round ${n} finished`, { round: n });
         }
       }

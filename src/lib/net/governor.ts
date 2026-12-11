@@ -48,7 +48,8 @@ export class RunGovernor {
   private readonly deps: TransportDeps;
   private readonly now: () => number;
   private readonly startedAt: number;
-  private readonly timer: ReturnType<typeof setTimeout>;
+  private timer: ReturnType<typeof setTimeout>;
+  private hardMs: number;
   private readonly external?: AbortSignal;
   private readonly onExternal = () => this.abort("cancelled");
   private active = 0;
@@ -66,7 +67,8 @@ export class RunGovernor {
     this.now = opts.now ?? (() => performance.now());
     this.startedAt = this.now();
     this.signal = this.ac.signal;
-    this.timer = setTimeout(() => this.abort("deadline"), limits.deadlineHardMs);
+    this.hardMs = limits.deadlineHardMs;
+    this.timer = setTimeout(() => this.abort("deadline"), this.hardMs);
     this.timer.unref?.();
     this.external = opts.signal;
     if (this.external) {
@@ -85,7 +87,18 @@ export class RunGovernor {
   abortReason(): "cancelled" | "deadline" | null { return this.reason; }
   elapsedMs(): number { return Math.round(this.now() - this.startedAt); }
   remainingToTargetMs(): number { return Math.max(0, this.limits.deadlineTargetMs - this.elapsedMs()); }
-  remainingToHardMs(): number { return Math.max(0, this.limits.deadlineHardMs - this.elapsedMs()); }
+  remainingToHardMs(): number { return Math.max(0, this.hardMs - this.elapsedMs()); }
+  /**
+   * Moves the hard deadline later (never earlier), for work that may use time the later stages do not need. What a run
+   * may start is still decided against its own research limit.
+   */
+  extendDeadline(toMs: number) {
+    if (this.reason !== null || toMs <= this.hardMs) return;
+    this.hardMs = toMs;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.abort("deadline"), Math.max(0, toMs - this.elapsedMs()));
+    this.timer.unref?.();
+  }
   private trusted: ((host: string) => boolean) | null = null;
   /** Hosts this says yes to (verified official ones) are bounded by the run's request total, not the per-host limit. */
   trust(isOfficial: (host: string) => boolean) { this.trusted = isOfficial; }

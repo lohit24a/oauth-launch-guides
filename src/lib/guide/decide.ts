@@ -78,9 +78,29 @@ function liveStartPage(ledger: Ledger, credentialKnown = false): string {
   if (credentialKnown) return officialPage(ledger, [], true) ?? ledger.identity.homepageUrl ?? "see the identity section";
   const reg = registrationClaim(ledger)?.evidence.flatMap((e) => (e.kind === "source" ? [e.sourceId] : [])).map((id) => ledger.sourceRefs.find((r) => r.id === id)?.url).find((u) => !!u && u.startsWith("https://"));
   if (reg) return reg;
-  const registration = /regist|create[-_]?(?:an?[-_])?(?:new[-_])?app|app[-_]credentials|client[-_]id|developer[-_]console|getting[-_]started/i;
-  const page = ledger.sourceRefs.find((r) => r.class === "official" && r.url.startsWith("https://") && registration.test(r.url) && !/introspect|\/legal\/|privacy|cookie/i.test(r.url))?.url;
-  return page ?? ledger.identity.homepageUrl ?? "see the identity section";
+  const official = ledger.sourceRefs.filter((r) => r.class === "official" && r.url.startsWith("https://")).map((r) => r.url);
+  return official.find(isRegistrationPage) ?? official.find(isDeveloperPortal) ?? ledger.identity.homepageUrl ?? "see the identity section";
+}
+
+// A word such as "register" in an address proves nothing: a marketplace listing for another company's product can
+// carry it (Fortnox, 2026-12-11). Without a validated claim, only the provider's own developer documentation is offered.
+const DOCS_HOST = /^(?:developers?|docs?|apidocs)\./i;
+const DOCS_SECTION = /\/(?:docs?|documentation|developers?|reference|apidocs|api-docs)(?:\/|$)/i;
+const LISTING = /\/(?:marketplace|directory|integration[a-z]*)\/[^/]+/i;
+const REGISTRATION_PAGE = /regist(?:er|ering|ration)[-_](?:an?[-_])?(?:your[-_])?(?:new[-_])?(?:app|application|integration|client)|(?:app|application|client)[-_]regist|\/regist(?:er|ration)\/?$|creat(?:e|ing)[-_](?:an?[-_])?(?:your[-_])?(?:new[-_])?app|app[-_]credentials|client[-_]id|developer[-_]console|getting[-_]started/i;
+function parts(url: string): { host: string; path: string } | null {
+  try { const u = new URL(url); return { host: u.hostname, path: u.pathname }; } catch { return null; }
+}
+function isRegistrationPage(url: string): boolean {
+  const u = parts(url);
+  if (!u || /introspect|\/legal\/|privacy|cookie/i.test(url)) return false;
+  const inDocs = DOCS_SECTION.test(u.path);
+  return (inDocs || (DOCS_HOST.test(u.host) && !LISTING.test(u.path))) && REGISTRATION_PAGE.test(u.path);
+}
+/** The front page of the provider's developer site or section. */
+function isDeveloperPortal(url: string): boolean {
+  const u = parts(url);
+  return !!u && ((/^developers?\./i.test(u.host) && u.path === "/") || /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:developers?\/?|(?:developers?\/)?developer-portal\/?)$/i.test(u.path));
 }
 
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);

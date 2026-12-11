@@ -271,7 +271,7 @@ test("assessment spends its reply on launch decisions first; scope lists are lef
   assert.match(call.user, /redirect URL/);
   assert.match(call.user, /limits/);
   assert.match(call.user, /scope lists are read separately/);
-  assert.equal(call.maxTokens, 6000);
+  assert.equal(call.maxTokens, 4500);
 });
 
 test("an unparseable assessment says why: cut off at the output limit, invalid JSON or the wrong shape (G7)", async () => {

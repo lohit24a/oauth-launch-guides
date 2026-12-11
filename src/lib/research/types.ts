@@ -132,7 +132,7 @@ export type FieldAssessment = z.infer<typeof FieldSchema>;
 export const GapSchema = z.object({ field: z.enum(FIELD_IDS), reason: z.string(), consequential: z.boolean(), attempted: z.boolean() });
 /** Text-free diagnostics of one model reply, as the provider reported them (never reply or refusal text). */
 export const ReplyDiagnosticsSchema = z.object({ status: z.string().max(80).optional(), incompleteReason: z.string().max(80).optional(), servedModel: z.string().max(80).optional(), reasoningTokens: z.number().optional(), refusedByModel: z.boolean().optional() }).strict();
-export const RoundSchema = z.object({ round: z.number(), kind: z.enum(["initial", "targeted", "gap"]), fields: z.array(z.string()), status: z.enum(["completed", "skipped"]), reason: z.string().optional(), httpRequests: z.number(), claudeCalls: z.number(), durationMs: z.number() });
+export const RoundSchema = z.object({ round: z.number(), kind: z.enum(["initial", "targeted", "gap"]), fields: z.array(z.string()), status: z.enum(["completed", "partial", "failed", "skipped"]), reason: z.string().optional(), httpRequests: z.number(), claudeCalls: z.number(), durationMs: z.number() });
 export const PolicyItemSchema = z.object({ topic: z.string(), publishedAt: z.string().optional(), effectiveAt: z.string().optional(), appliesTo: z.string().optional(), sourceId: z.string(), quote: z.string() });
 
 /** Bounded research diagnostics (no page text, no reply text): rejected citations and discovery decisions per stage. */

@@ -111,8 +111,8 @@ test("app creation and developer account pages count as registration, whatever t
 test("getting started, quickstart and FAQ pages are followed, though their address names no topic", () => {
   const d = "https://developers.acme.test/docs";
   const picked = rankLinks([`${d}/getting-started/`, `${d}/quickstart`, "https://help.acme.test/knowledge/api-faq-12906", `${d}/team`], [], 10);
-  assert.equal(picked.length, 3, picked.join(" "));
-  assert.ok(!picked.includes(`${d}/team`));
+  assert.equal(picked.length, 4, picked.join(" "));
+  assert.equal(picked[3], `${d}/team`, "a documentation page whose address names no topic is followed, after those that do");
 });
 
 test("a tiny script-only page is a shell, a small page with real text is not", () => {
@@ -313,7 +313,7 @@ test("discovery decisions: a page never offered is absent; an offered page says 
   const d = "https://developers.acme.test/docs";
   const notes: Array<[string, string]> = [];
   const drops: string[] = [];
-  const links = [`${d}/scopes`, `${d}/api/permissions`, `${d}/v2/scopes`, `${d}/guides/scope-list`, `${d}/oauth-overview`, `${d}/login`, `${d}/team`, `${d}/install-links`];
+  const links = [`${d}/scopes`, `${d}/api/permissions`, `${d}/v2/scopes`, `${d}/guides/scope-list`, `${d}/oauth-overview`, `${d}/login`, "https://developers.acme.test/team", `${d}/install-links`];
   const picked = rankLinks(links, [`${d}/install-links`], 6, { note: (u, decision) => notes.push([u, decision]), drop: (r) => drops.push(r) });
   const of = (u: string) => notes.find(([x]) => x === u)?.[1];
   for (const u of picked) assert.equal(of(u), "selected");

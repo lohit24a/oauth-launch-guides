@@ -6,7 +6,7 @@ import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
 import { isShell, normalizeUrl, type RecoverDraft, type RecoverResult, type SourceStore, type SourceRecord, contentFrame } from "../sources/store.ts";
 import { embeddedPageText, Limiter, renderedRead, type ReaderOptions } from "../sources/reader.ts";
-import { isBackgroundPage } from "./assess.ts";
+import { developerContext, isBackgroundPage, isDocumentation, mentionsDeveloperTerms } from "./assess.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import { scopeOf } from "./identity.ts";
@@ -401,8 +401,13 @@ const TOPICS: ReadonlyArray<{ id: string; weight: number; word: RegExp }> = [
 /** Creating an app or its credentials, as path words: "create-an-app", "apps-create-new", "client-id", "developer-console". */
 const REGISTRATION_PHRASE = /(?:^|-)(?:(?:create|creating|new)-(?:an?-)?(?:new-)?(?:[a-z0-9]+-)?(?:apps?|applications?|integrations?)|(?:apps?|applications?|integrations?)-(?:create|creating|creation)|client-(?:ids?|secrets?)|app-credentials?|developer-(?:console|accounts?))(?:-|$)/;
 /** "Getting started", quickstart and FAQ pages usually hold the registration, testing and approval steps. */
-const START_PHRASE = /(?:^|-)(?:getting-started|get-started|quick-?start|onboarding|faqs?)(?:-|$)/;
+const START_PHRASE = /(?:^|-)(?:getting-started|get-started|quick-?start|onboarding|faqs?|checklist|developer-portal|partner-program)(?:-|$)/;
 const START_WEIGHT = 3;
+/** Topics whose words also fit product and business pages: they count in full only in developer context. */
+const NEEDS_CONTEXT = new Set(["distribution", "scopes", "review", "admin"]);
+/** A documentation page whose address names no topic: still worth reading, after pages that name one. */
+const GENERIC_DOC_SCORE = 1.5;
+const GENERIC_DOC_PATH = /\/(?:docs?|documentation|developers?|reference)\/|\/(?:apidocs|api-docs)(?:\/|$)/i;
 /** Private (unlisted) apps are a direct-distribution question; the bare word "private" (keys, channels) is not. */
 const PRIVATE_APP_PHRASE = /(?:^|-)private-(?:apps?|applications?|integrations?|extensions?)(?:-|$)/;
 /** Asking the provider for more API access (a higher level, write or upload access): a developer access request.
@@ -428,11 +433,13 @@ export function linkTopic(u: URL, text = ""): { topic: string; score: number } {
   const words = `${u.pathname} ${text}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const joined = words.join("-");
   const developer = /^(?:developers?|docs?|api)\./i.test(u.hostname) || DOCS_PATH.test(u.pathname) || words.some((w) => DEVELOPER_CONTEXT.test(w));
+  const technical = developerContext(u, text);
   let best: { topic: string; score: number } = { topic: "", score: 0 };
   for (const t of TOPICS) {
     let weight = words.some((w) => t.word.test(w)) || (t.id === "admin" && words.some((w, i) => w === "rate" && /^limit/.test(words[i + 1] ?? ""))) || (t.id === "registration" && REGISTRATION_PHRASE.test(joined)) || (t.id === "distribution" && PRIVATE_APP_PHRASE.test(joined))
       || (t.id === "review" && accessRequest(joined, u)) || (t.id === "auth" && TOKEN_OR_TEST_PHRASE.test(joined)) ? t.weight : 0;
     if (t.id === "registration" && !developer && !REGISTRATION_PHRASE.test(joined)) weight = 0;
+    if (weight && !technical && NEEDS_CONTEXT.has(t.id)) weight = 1;
     // generic legal pages (privacy, cookies, general terms) come after developer documentation; a developer or API
     // agreement keeps a high place; community terms come last. None is excluded.
     if (weight && t.id === "legal") weight = words.some((w) => COMMUNITY_WORD.test(w)) ? 0.5 : words.some((w) => DEVELOPER_WORD.test(w)) ? 5 : 0.75;
@@ -442,8 +449,8 @@ export function linkTopic(u: URL, text = ""): { topic: string; score: number } {
   // matches the docs topic: it never outranks documentation through that word
   const legal = TOPICS.find((t) => t.id === "legal")!;
   if (best.topic === "docs" && words.some((w) => legal.word.test(w)) && !words.some((w) => DEVELOPER_WORD.test(w))) best = { topic: "legal", score: words.some((w) => COMMUNITY_WORD.test(w)) ? 0.5 : 0.75 };
-  if (best.score < START_WEIGHT && START_PHRASE.test(joined)) best = { topic: "docs", score: START_WEIGHT };
-  if (best.score <= 0) return best;
+  if (best.score < START_WEIGHT && technical && START_PHRASE.test(joined)) best = { topic: "docs", score: START_WEIGHT };
+  if (best.score <= 0) return GENERIC_DOC_PATH.test(u.pathname) && !isBackgroundPage(u.toString()) ? { topic: "docs", score: GENERIC_DOC_SCORE } : best;
   // the homepage and marketing pages come after documentation, whatever words their address holds
   if (isBackgroundPage(u.toString())) return { topic: best.topic, score: Math.min(best.score, 1) };
   return { topic: best.topic, score: best.score + (DOCS_PATH.test(u.pathname) ? 1 : 0) };
@@ -554,8 +561,15 @@ export function freshPages(urls: readonly string[], requested: readonly string[]
  */
 export function coveredTopics(s: RunState): Set<string> {
   const out = new Set<string>();
-  for (const r of officialRecords(s)) { const u = parse(r.finalUrl); if (u) out.add(linkTopic(u).topic); }
+  for (const r of officialRecords(s)) { const t = pageTopic(r); if (t) out.add(t); }
   return out;
+}
+
+/** The topic a read page answers, from its address, title and heading; outside documentation its text must bear it out. */
+export function pageTopic(r: { finalUrl: string; text: string; pageMeta?: { title?: string; h1?: string } }): string | null {
+  const u = parse(r.finalUrl);
+  if (!u || (!isDocumentation(u) && !mentionsDeveloperTerms(r.text))) return null;
+  return linkTopic(u, `${r.pageMeta?.title ?? ""} ${r.pageMeta?.h1 ?? ""}`).topic || null;
 }
 
 /** True when a page of this topic has already been requested in the run (or is being requested). */
@@ -599,7 +613,7 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
   const read = variantsOf(opts.readable), pending = variantsOf(opts.pending);
   const ranked = links.flatMap((url, order) => {
     const u = parse(url);
-    if (!u || SIGN_IN_PAGE.test(u.pathname) || PROTOCOL_ENDPOINT.test(u.pathname) || u.searchParams.has("client_id") || otherListing(u)) { opts.drop?.("filtered"); return []; }
+    if (!u || NOT_DOCUMENTATION.test(u.pathname) || SIGN_IN_PAGE.test(u.pathname) || PROTOCOL_ENDPOINT.test(u.pathname) || u.searchParams.has("client_id") || otherListing(u)) { opts.drop?.("filtered"); return []; }
     const t = linkTopic(u, opts.textOf?.(url));
     if (t.score <= 0) { opts.drop?.("no_topic"); return []; }
     if (opts.minScore !== undefined && t.score < opts.minScore) { opts.drop?.("below_min_score"); return []; }
@@ -668,7 +682,7 @@ export function rankLinks(links: readonly string[], retrieved: readonly string[]
   if (opts.note) for (const c of ranked) opts.note(c.url, decision.get(c.url) ?? "ranking_cutoff", c.topic, c.score);
   return out;
 }
-const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf|map|zip|gz|mp4|mp3|dmg|exe|msi|pkg|deb|rpm|appimage)$|\/(?:assets|static|images|img|fonts)\//i;
+const NOT_DOCUMENTATION = /\.(?:svg|png|jpe?g|gif|webp|ico|css|js|mjs|woff2?|ttf|map|zip|gz|mp4|mp3|dmg|exe|msi|pkg|deb|rpm|appimage|webmanifest)$|\/(?:assets|static|images|img|fonts|favicons?)\/|\/manifest\.json$/i;
 
 /** Topics that answer each field, so a gap round looks first where its missing evidence usually is. */
 const FIELD_TOPICS: Partial<Record<FieldId, readonly string[]>> = {
