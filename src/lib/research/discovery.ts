@@ -5,7 +5,7 @@ import { validateUrl } from "../net/policy.ts";
 import { LimitError, type RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
 import { isShell, normalizeUrl, type RecoverDraft, type RecoverResult, type SourceStore, type SourceRecord, contentFrame } from "../sources/store.ts";
-import { embeddedPageText, Limiter, renderedRead, type ReaderOptions } from "../sources/reader.ts";
+import { claimedRender, embeddedPageText, IDENTITY_RECOVERY, NOT_READ, type Limiter, type ReaderOptions } from "../sources/reader.ts";
 import { isBackgroundPage, isDocumentation, mentionsDeveloperTerms } from "./assess.ts";
 import { developerHostsOf, isDeveloperHostName } from "../sources/devHost.ts";
 import { classifySource, isSharedPlatformHost, normalizeHost } from "../sources/classify.ts";
@@ -113,7 +113,23 @@ export function finalizeDiscovery(d: Diagnostics | undefined, retained: Readonly
 /** Pages requested by discovery, crawl, targeted search or a gap round may be recovered; identity, probes, agent-readable
  *  files and a recovery's own requests never are. */
 const RECOVERABLE_BY = /^(?:discovery|discovery-launch|crawl|crawl-after-search|targeted|targeted-crawl|round-\d+(?:-crawl)?)$/;
-const MIN_RENDER_TIME_MS = 20_000;
+/** Never sent to a reader: an address with a query, or a sign-in or protocol address. */
+function readableElsewhere(u: URL): boolean {
+  return !u.search && !SIGN_IN_PAGE.test(u.pathname) && !PROTOCOL_ENDPOINT.test(u.pathname);
+}
+/** A refused homepage may end at another address of the same site; documentation must be the very page asked for. */
+function rendersOf(finalUrl: string, sameSiteIsEnough: boolean): (final: URL) => boolean {
+  const sent = new URL(finalUrl);
+  const site = normalizeHost(sent.hostname).replace(/^www\./, "");
+  const bare = (u: URL) => `${u.host}${u.pathname.replace(/\/+$/, "")}${u.search}`;
+  return (final) => {
+    if (bare(final) === bare(sent)) return true;
+    const h = normalizeHost(final.hostname);
+    // the same site, and never its forum or user pages
+    return sameSiteIsEnough && final.protocol === sent.protocol && (h === site || h.endsWith(`.${site}`)) && readableElsewhere(final)
+      && classifySource(final, { officialHosts: [normalizeHost(sent.hostname)], officialApexes: [site], officialPathPrefixes: [] }).class === "official";
+  };
+}
 /**
  * The run's recovery step, asked by the store for an official page that arrived as an empty shell or as a wrapper
  * around a frame. In order: the page's own embedded documentation (no request); the same-site frame that holds its
@@ -123,35 +139,33 @@ const MIN_RENDER_TIME_MS = 20_000;
  */
 export function makeRecovery(s: RunState): (d: RecoverDraft) => Promise<RecoverResult> {
   return async (d) => {
-    if (d.classification.class !== "official") return { kind: "skipped", reason: "not_official" };
-    if (!RECOVERABLE_BY.test(d.requestedBy)) return { kind: "skipped", reason: `requested_by_${d.requestedBy.replace(/\W/g, "_").slice(0, 20)}` };
-    if (!validateUrl(d.finalUrl, s.gov.rules).ok) return { kind: "skipped", reason: "unsafe_url" };
+    const identity = d.requestedBy === IDENTITY_RECOVERY;
+    // identity reads before any host is verified, so it has no classification to require; it checks the page itself
+    if (!identity && d.classification.class !== "official") return { kind: "skipped", reason: "not_official" };
+    if (!identity && !RECOVERABLE_BY.test(d.requestedBy)) return { kind: "skipped", reason: `requested_by_${d.requestedBy.replace(/\W/g, "_").slice(0, 20)}` };
+    const target = validateUrl(d.finalUrl, s.gov.rules);
+    if (!target.ok) return { kind: "skipped", reason: "unsafe_url" };
+    if (d.refused && (!readableElsewhere(target.url) || (!identity && !isDocumentation(target.url)))) return { kind: "skipped", reason: "not_documentation" };
     const embedded = d.shell ? embeddedPageText(d.raw) : null;
     if (embedded) return { kind: "recovered", text: embedded, method: "embedded_page_data", via: "page_data", links: [] };
-    if (await readFrame(s, d)) return { kind: "skipped", reason: "frame_retrieved" };
-    if (!d.shell) return { kind: "skipped", reason: "not_a_shell" };
-    const alternative = markdownAlternative(s, d.finalUrl);
+    if (!d.refused) {
+      if (!identity && await readFrame(s, d)) return { kind: "skipped", reason: "frame_retrieved" };
+      if (!d.shell) return { kind: "skipped", reason: "not_a_shell" };
+    }
+    if (identity && !readableElsewhere(target.url)) return { kind: "skipped", reason: "unsuitable_url" };
+    const alternative = identity ? null : markdownAlternative(s, d.finalUrl);
     if (alternative) {
       try {
         const alt = await s.store.fetch(alternative, { requestedBy: "alternative", recover: false });
         if (alt.httpStatus === 200 && alt.text.trim() && !isShell(alt)) return { kind: "skipped", reason: "official_alternative_retrieved" };
       } catch { /* the rendered read below may still help */ }
     }
-    const stored = storedAlternative(s, d.finalUrl);
+    const stored = identity ? false : storedAlternative(s, d.finalUrl);
     if (stored) return { kind: "skipped", reason: "official_alternative_retrieved" };
-    const reader = s.reader;
-    if (!reader?.enabled) return { kind: "skipped", reason: "reader_off" };
-    // a rendered read must fit before the hard limit AND before the time reserved for the evidence stage
-    const timeLeft = () => Math.min(s.gov.remainingToHardMs(), (s.protectEndMs ?? Number.POSITIVE_INFINITY) - s.gov.elapsedMs());
-    if (timeLeft() < MIN_RENDER_TIME_MS) return { kind: "skipped", reason: "too_little_time" };
-    // the per-run cap is claimed before any await, so concurrent shells cannot overshoot it
-    s.readerReads = s.readerReads ?? 0;
-    if (s.readerReads >= (reader.maxReads ?? 4)) return { kind: "skipped", reason: "reader_cap" };
-    s.readerReads++;
-    s.readerLimiter ??= new Limiter(reader.maxConcurrent ?? 2);
-    const r = await s.readerLimiter.run(async () => (timeLeft() < MIN_RENDER_TIME_MS ? { ok: false as const, reason: "too_little_time" } : renderedRead(d.finalUrl, s.gov, reader)));
-    if (!r.ok) return { kind: "failed", method: "rendered_reader", reason: r.reason };
-    return { kind: "recovered", text: r.text, method: "rendered_reader", via: new URL(reader.baseUrl ?? "https://r.jina.ai").host, ...(r.title ? { title: r.title } : {}), links: r.links };
+    const judged = d.refused || identity;
+    const r = await claimedRender(s, d.finalUrl, judged ? { refused: true, accept: rendersOf(d.finalUrl, identity), navigationAllowed: identity } : {});
+    if (!r.ok) return NOT_READ.has(r.reason) ? { kind: "skipped", reason: r.reason } : { kind: "failed", method: "rendered_reader", reason: r.reason };
+    return { kind: "recovered", text: r.text, method: "rendered_reader", via: new URL(s.reader!.baseUrl ?? "https://r.jina.ai").host, ...(r.title ? { title: r.title } : {}), links: r.links };
   };
 }
 /**

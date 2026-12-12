@@ -7,7 +7,10 @@ import { z } from "zod";
 import { validateUrl } from "../net/policy.ts";
 import type { RunGovernor } from "../net/governor.ts";
 import type { LlmPort } from "../claude/port.ts";
-import type { SourceStore, SourceRecord } from "../sources/store.ts";
+import { isDocumentation, mentionsDeveloperTerms } from "./assess.ts";
+import { isDeveloperHostName } from "../sources/devHost.ts";
+import { IDENTITY_RECOVERY, looksGated, type ReaderOptions } from "../sources/reader.ts";
+import { isShell, type SourceStore, type SourceRecord } from "../sources/store.ts";
 import { apexOf, classifySource, entityKeyFor, isSharedPlatformHost, normalizeHost, type IdentityScope } from "../sources/classify.ts";
 import type { EventSink } from "./events.ts";
 import type { NormalizedInput } from "./input.ts";
@@ -21,6 +24,8 @@ export interface IdentityCtx {
   gov: RunGovernor; store: SourceStore; llm: LlmPort; events: EventSink; secrets: string[];
   /** The run's candidate pool and the developer pages it reads first (the run state's own sets). */
   pool?: Set<string>; early?: Set<string>;
+  /** The run's reader (the same allowance research uses) and how many rendered reads identity has asked for. */
+  reader?: ReaderOptions; identityReads?: number;
 }
 
 /** An optional field the model may also send as null: null means absent. Required fields are never relaxed or defaulted. */
@@ -115,7 +120,29 @@ function emptyIdentity(raw: string, kind: "name" | "url" | null, status: Identit
   return { status, input: { raw, kind }, officialHosts: [], officialApexes: [], officialPathPrefixes: [], oauthEvidence: "unknown", assumptions: [], candidates: [], discarded: [], evidence: [], ...(reason ? { reason } : {}) };
 }
 
-interface Verified { cand: IdentityCandidate; rec: SourceRecord; raw?: RawCandidate; order: number }
+interface Verified {
+  cand: IdentityCandidate; rec: SourceRecord; raw?: RawCandidate; order: number;
+  /** Set when the homepage refused us: the homepage (`rec` is then the page that verified) and how it was verified. */
+  blocked?: { home: string; status: number; via: "docs" | "reader" };
+}
+/** The address that defines the product: the homepage, even when another page had to verify it. */
+const homeOf = (v: Verified): string => v.blocked?.home ?? v.rec.finalUrl;
+
+// ---- a homepage that refuses automated requests (Tesla and WHOOP, 2026-12-12) ----
+const BLOCKED = new Set([401, 403, 429]);
+const IDENTITY_READS = 2;
+const SIGN_IN_PATH = /\/(?:log[-_]?in|sign[-_]?(?:in|up)|log[-_]?out|account)(?:\/|$)/i;
+/** A home page: the root, or only a language in front of it. */
+const ROOT_PATH = /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/?)?$/i;
+
+/** The domain another page must belong to: the homepage's own host, without "www". Never a guessed parent domain. */
+const siteOf = (host: string): string => normalizeHost(host).replace(/^www\./, "");
+const onSite = (u: URL, site: string): boolean => { const h = normalizeHost(u.hostname); return (h === site || h.endsWith(`.${site}`)) && !isSharedPlatformHost(h); };
+/** The brand as the page writes it, else the capitalised domain label. */
+function brandWord(rec: SourceRecord, label: string): string {
+  const words = `${rec.pageMeta.siteName ?? ""} ${rec.pageMeta.title ?? ""}`.split(/[^\p{L}\p{N}]+/u);
+  return words.find((w) => brand(w) === brand(label)) ?? label.charAt(0).toUpperCase() + label.slice(1);
+}
 const likelihood = (v: Verified) => v.raw?.likelihood ?? "plausible";
 const RANK = { primary: 0, plausible: 1, unlikely: 2 } as const;
 
@@ -139,7 +166,7 @@ function choose(products: Verified[], enteredName: string | null, enteredUrl: UR
   if (enteredUrl) {
     const path = enteredUrl.pathname.replace(/\/+$/, "");
     const inside = products.filter((v) => {
-      const h = new URL(v.rec.finalUrl);
+      const h = new URL(homeOf(v));
       const p = h.pathname.replace(/\/+$/, "");
       return p !== "" && normalizeHost(h.hostname) === normalizeHost(enteredUrl.hostname) && (path === p || path.startsWith(`${p}/`));
     });
@@ -185,13 +212,73 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
     if (corroborate && !corroborate(v.url)) return note(mk(false, "not_in_search_results"));
     let rec: SourceRecord;
     try { rec = await store.fetch(v.url.toString(), { requestedBy: "identity" }); } catch (e) { return note(mk(false, `fetch_failed:${(e as { reason?: string; code?: string }).reason ?? (e as { code?: string }).code ?? "error"}`)); }
-    if (rec.httpStatus !== 200 || (rec.text.length < 20 && !rec.pageMeta.title)) return note(mk(false, `not_retrievable:http_${rec.httpStatus}`));
+    if (rec.httpStatus !== 200 || (rec.text.length < 20 && !rec.pageMeta.title)) {
+      const alt = BLOCKED.has(rec.httpStatus) ? await verifyElsewhere(v.url, rec, nameForBrand, rawCand) : null;
+      if (!alt) return note(mk(false, `not_retrievable:http_${rec.httpStatus}`));
+      const c = mk(true, `homepage_blocked_verified_via_${alt.via}`, entityKeyFor(new URL(rec.finalUrl)).key, rec.finalUrl);
+      note(c);
+      verified.push({ cand: c, rec: alt.rec, ...(rawCand ? { raw: rawCand } : {}), order, blocked: { home: rec.finalUrl, status: rec.httpStatus, via: alt.via } });
+      return;
+    }
     if (nameForBrand && !brandMatches(nameForBrand, rec)) return note(mk(false, "brand_mismatch"));
     const key = entityKeyFor(new URL(rec.finalUrl)).key;
-    const c = mk(true, "homepage_retrieved_and_brand_matched", key, rec.finalUrl);
+    // a rendered copy already in the run (the address lookup asks again) is still a homepage that refused us
+    const refusedWith = rec.provenance.recovery?.originalStatus;
+    const c = mk(true, refusedWith ? "homepage_blocked_verified_via_reader" : "homepage_retrieved_and_brand_matched", key, rec.finalUrl);
     note(c);
-    verified.push({ cand: c, rec, ...(rawCand ? { raw: rawCand } : {}), order });
+    verified.push({ cand: c, rec, ...(rawCand ? { raw: rawCand } : {}), order, ...(refusedWith ? { blocked: { home: rec.finalUrl, status: refusedWith, via: "reader" as const } } : {}) });
   };
+
+  /** Search results seen for a name (empty for an address). */
+  const found: URL[] = [];
+  /**
+   * The homepage refused us. Another official page of the SAME domain may prove the product: developer pages read
+   * directly (the model's docs addresses, developer pages in the search results, the usual developer hosts), else at
+   * most two rendered reads in the run. A refusal page itself proves nothing.
+   */
+  async function verifyElsewhere(home: URL, refusal: SourceRecord, name: string | null, rawCand: RawCandidate | undefined): Promise<{ rec: SourceRecord; via: "docs" | "reader" } | null> {
+    const final = new URL(refusal.finalUrl);
+    const site = siteOf(home.hostname);
+    // a refusal reached through a redirect elsewhere says nothing about this address
+    if (isSharedPlatformHost(site) || siteOf(final.hostname) !== site) return null;
+    const rootPage = ROOT_PATH.test(home.pathname);
+    // an entered address names no product: only a bare or "www" home page stands for the company
+    if (name === null && !(rootPage && site === apexOf(site))) return null;
+    const wanted = name ?? site.split(".")[0]!;
+    const scope: IdentityScope = { officialHosts: [normalizeHost(home.hostname)], officialApexes: [site], officialPathPrefixes: [] };
+    const official = (u: URL) => onSite(u, site) && classifySource(u, scope).class === "official" && !SIGN_IN_PATH.test(u.pathname);
+    const developerPage = (rec: SourceRecord) => {
+      const u = new URL(rec.finalUrl);
+      return rec.httpStatus === 200 && !isShell(rec) && (rec.text.length >= 20 || !!rec.pageMeta.title) && official(u)
+        && brandMatches(wanted, rec) && mentionsDeveloperTerms(rec.text) && !looksGated(rec.pageMeta.title ?? rec.pageMeta.h1 ?? "", rec.text);
+    };
+    const named = [...(rawCand?.docsUrls ?? []), ...found.filter((u) => isDeveloperHostName(u.hostname) || isDocumentation(u)).map(String)].slice(0, 4);
+    const guessed = ["developer", "developers"].map((label) => `${home.protocol}//${label}.${site}${home.port ? `:${home.port}` : ""}/`);
+    const seen = new Set<string>([home.toString()]);
+    const unreachable = new Set<string>();
+    const restricted = (rec: SourceRecord) => rec.provenance.recovery?.skipped === "access_restricted";
+    let fallback: URL | null = null;
+    for (const address of [...named, ...guessed]) {
+      const v = validateUrl(address, gov.rules);
+      if (!v.ok || !official(v.url) || seen.has(v.url.toString()) || unreachable.has(v.url.host)) continue;
+      seen.add(v.url.toString());
+      let rec: SourceRecord;
+      try { rec = await store.fetch(v.url.toString(), { requestedBy: "identity" }); } catch { unreachable.add(v.url.host); continue; }
+      if (developerPage(rec)) return { rec, via: "docs" };
+      if (!fallback && !restricted(rec) && official(new URL(rec.finalUrl)) && (rec.httpStatus === 403 || (rec.httpStatus === 200 && isShell(rec)))) fallback = v.url;
+    }
+    const targets: Array<{ url: URL; accept: (rec: SourceRecord) => boolean }> = [];
+    if (refusal.httpStatus === 403 && !restricted(refusal)) targets.push({ url: home, accept: (rec) => brandMatches(wanted, rec) });
+    if (fallback) targets.push({ url: fallback, accept: developerPage });
+    for (const t of targets) {
+      if (!ctx.reader?.enabled || (ctx.identityReads ?? 0) >= IDENTITY_READS) break;
+      ctx.identityReads = (ctx.identityReads ?? 0) + 1;
+      let rec: SourceRecord;
+      try { rec = await store.refetch(t.url.toString(), { requestedBy: IDENTITY_RECOVERY }); } catch { continue; }
+      if (rec.httpStatus === 200 && rec.provenance.recovery?.method && !rec.provenance.recovery.failed && t.accept(rec)) return { rec, via: "reader" };
+    }
+    return null;
+  }
 
   let products: Verified[] = [];
   let addressName: string | null = null;
@@ -201,8 +288,9 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
     await verify(enteredUrl.hostname, input.url, "exact", null, null, undefined, 0);
     const page = verified[0];
     if (page) {
-      const site = entityKeyFor(new URL(page.rec.finalUrl));
-      addressName = site.shared ? null : pageProduct(page.rec);
+      const site = entityKeyFor(new URL(homeOf(page)));
+      // a developer page proves the company, not a product title: the name is the brand as that page writes it
+      addressName = site.shared ? null : page.blocked?.via === "docs" ? brandWord(page.rec, siteOf(new URL(homeOf(page)).hostname).split(".")[0]!) : pageProduct(page.rec);
       if (site.shared || addressName) products = [page];
       else {
         // the page does not name its product: one search-free lookup; each answer must be on this site and verify
@@ -248,6 +336,7 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
     noteRejected(parsed);
     credible = parsed.credible;
     const results = [...r.searchResultUrls, ...r.citedUrls].flatMap((s) => { try { return [new URL(s)]; } catch { return []; } });
+    found.push(...results);
     const corroborated = (u: URL) => {
       const key = entityKeyFor(u);
       return results.some((x) => {
@@ -327,15 +416,19 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
       : `This address belongs to "${chosen.cand.name}"; the site also offers ${list}.`);
   }
 
-  const fin = new URL(chosen.rec.finalUrl);
+  const fin = new URL(homeOf(chosen));
   const ek = entityKeyFor(fin);
   const host = normalizeHost(fin.hostname);
   const officialHosts = [host];
-  const officialApexes = ek.shared ? [] : [apexOf(host)];
+  // without a readable homepage the domain is the homepage's own, never a parent guessed from it
+  const officialApexes = ek.shared ? [] : [chosen.blocked ? siteOf(host) : apexOf(host)];
   const officialPathPrefixes = ek.shared && ek.pathPrefix ? [{ host, prefix: ek.pathPrefix }] : [];
-  if (chosen.rec.url !== chosen.rec.finalUrl && normalizeHost(new URL(chosen.rec.url).hostname) !== host) assumptions.push(`The submitted address redirects to ${host}; the final host defines the application identity (redirect observed).`);
+  if (chosen.blocked) assumptions.push(`${host} refused our request (HTTP ${chosen.blocked.status}); the identity was confirmed on ${chosen.blocked.via === "docs" ? `the official developer page ${chosen.rec.finalUrl}` : `a rendered copy of ${chosen.rec.finalUrl}`}.`);
+  if (!chosen.blocked && chosen.rec.url !== chosen.rec.finalUrl && normalizeHost(new URL(chosen.rec.url).hostname) !== host) assumptions.push(`The submitted address redirects to ${host}; the final host defines the application identity (redirect observed).`);
   // docs hosts claimed by the model count only if they share the verified apex, sit under the verified path, or are linked from the verified homepage
   const linkedHosts = new Set(chosen.rec.links.map((l) => { try { return normalizeHost(new URL(l).hostname); } catch { return ""; } }));
+  // a page other than the homepage vouches for no host outside the domain
+  if (chosen.blocked) for (const h of linkedHosts) if (!officialApexes.some((a) => h === a || h.endsWith("." + a))) linkedHosts.delete(h);
   const sameSite = (h: string) => officialApexes.some((a) => h === a || h.endsWith("." + a));
   const addHost = (h: string) => { if (!officialHosts.includes(h)) officialHosts.push(h); };
   for (const d of chosen.raw?.docsUrls ?? []) {
@@ -351,6 +444,7 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
   // documentation hosts the homepage itself links to, and the bare domain behind a www address
   for (const h of linkedHosts) if (sameSite(h) && DOCS_HOST_LABEL.test(h)) addHost(h);
   if (host.startsWith("www.") && officialApexes.includes(host.slice(4))) addHost(host.slice(4));
+  if (chosen.blocked) addHost(normalizeHost(new URL(chosen.rec.finalUrl).hostname));
   // A documentation address the model proposed is a page to read, not only a host: kept when that exact address is
   // official for this identity. It only joins the run's candidate pool (the crawl applies every filter and the governor).
   const scope: IdentityScope = { officialHosts, officialApexes, officialPathPrefixes };
@@ -372,7 +466,7 @@ export async function resolveIdentity(input: Extract<NormalizedInput, { ok: true
     canonicalName,
     provider: chosen.raw?.provider ?? canonicalName,
     ...(chosen.raw?.apiProduct ? { apiProduct: { value: chosen.raw.apiProduct, verified: false } } : {}),
-    homepageUrl: chosen.rec.finalUrl,
+    homepageUrl: homeOf(chosen),
     entityKey: ek.key,
     officialHosts, officialApexes, officialPathPrefixes,
     oauthEvidence: "unknown",

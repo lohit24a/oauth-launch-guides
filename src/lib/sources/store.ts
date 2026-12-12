@@ -57,10 +57,12 @@ export interface SourceRecovery {
   shellBodyBytes?: number;
   shellTextBytes?: number;
   failed?: string;
+  /** The status the direct request got, when a rendered copy replaced a refusal. */
+  originalStatus?: number;
   skipped?: string;
 }
 /** What the store knows about a page when it asks whether the page can be recovered. */
-export interface RecoverDraft { requested: string; finalUrl: string; requestedBy: string; classification: Classification; raw: string; text: string; bodyBytes: number; /** False for a page with some text of its own around a frame: only the frame is worth reading. */ shell: boolean }
+export interface RecoverDraft { requested: string; finalUrl: string; requestedBy: string; classification: Classification; raw: string; text: string; bodyBytes: number; /** False for a page with some text of its own around a frame: only the frame is worth reading. */ shell: boolean; /** The server answered 403 without asking for credentials or for a pause. */ refused?: boolean }
 export type RecoverResult =
   | { kind: "recovered"; text: string; method: NonNullable<SourceRecovery["method"]>; via: string; title?: string; links: string[] }
   | { kind: "failed"; method?: SourceRecovery["method"]; reason: string }
@@ -230,6 +232,12 @@ export function contentFrame(raw: string, base: URL): string | null {
   }
   return null;
 }
+/** A refusal that asks for credentials or a pause is a real restriction, never read another way. */
+const ASKS_TO_SIGN_IN_OR_WAIT = /\b(?:too many requests|rate limit(?:ed| exceeded)|(?:sign|log) ?in to (?:continue|view|access)|please (?:sign|log) ?in|authentication (?:is )?required)\b/i;
+function restricted(headers: Record<string, unknown>, text: string): boolean {
+  return !!headers["www-authenticate"] || !!headers["retry-after"] || headers["x-ratelimit-remaining"] === "0" || headers["ratelimit-remaining"] === "0" || ASKS_TO_SIGN_IN_OR_WAIT.test(text);
+}
+
 /** A page with this little text of its own and a content frame is a wrapper around that frame. */
 const FRAME_WRAPPER_TEXT_BYTES = 2048;
 
@@ -356,11 +364,17 @@ export class SourceStore {
     let recovery: SourceRecovery | undefined;
     let extraLinks: string[] = [];
     let renderedTitle: string | undefined;
+    let status = res.status;
     const textBytes0 = Buffer.byteLength(text);
     const shell = res.status === 200 && sourceType === "html" && (isShell({ sourceType, textBytes: textBytes0, bodyBytes: res.body.length, textToBodyRatio: res.body.length ? textBytes0 / res.body.length : 0 }) || text.trim() === "");
     const wrapper = !shell && res.status === 200 && sourceType === "html" && textBytes0 < FRAME_WRAPPER_TEXT_BYTES && contentFrame(raw, finalUrl) !== null;
-    if ((shell || wrapper) && this.recover && opts.recover !== false) {
-      const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length, shell };
+    const refused = res.status === 403 && sourceType === "html" && !restricted(res.headers, text);
+    /** A rendered copy of a refused page: nothing of the refusal page is kept. */
+    let replaced = false;
+    // a refusal that asks for credentials or a pause is recorded, so nothing asks for that page again
+    if (res.status === 403 && sourceType === "html" && !refused) recovery = { skipped: "access_restricted" };
+    if ((shell || wrapper || refused) && this.recover && opts.recover !== false) {
+      const draft: RecoverDraft = { requested, finalUrl: normalizeUrl(res.finalUrl), requestedBy: opts.requestedBy ?? "unspecified", classification: this.classifyFn ? this.classifyFn(new URL(res.finalUrl), new URL(requested)) : classifySource(new URL(res.finalUrl), this.scope), raw, text, bodyBytes: res.body.length, shell, ...(refused ? { refused } : {}) };
       // another address of the same page (a redirect) shares that page's recovery, even while it is still running,
       // so one document is never rendered twice; it then becomes an alias of the recovered record below
       const pageKey = normalizeUrl(res.finalUrl);
@@ -385,14 +399,16 @@ export class SourceStore {
       if (r.kind === "recovered") {
         text = r.text; sourceType = "markdown"; extraLinks = r.links; renderedTitle = r.title;
         if (r.method === "rendered_reader") truncated = false; // the reader returned the whole page (a cut reply fails)
-        recovery = { method: r.method, via: r.via, ...base };
+        replaced = refused;
+        if (replaced) status = 200; // the rendered copy passed its checks
+        recovery = { method: r.method, via: r.via, ...base, ...(replaced ? { originalStatus: res.status } : {}) };
       } else recovery = r.kind === "failed" ? { ...(r.method ? { method: r.method } : {}), failed: r.reason, ...base } : { skipped: r.reason, ...base };
     }
     // Another address that redirected to a page already retained, readable and byte-for-byte identical, with the same
     // classification: recorded as an alias of that record (its own redirect hops kept) instead of a second copy. The
     // request itself was needed to learn the redirect, so it stays counted. Anything else is retained as before.
     const finalKey = normalizeUrl(res.finalUrl);
-    if (finalKey !== requested && res.status === 200 && !truncated) {
+    if (finalKey !== requested && status === 200 && !truncated) {
       const sha = createHash("sha256").update(text).digest("hex");
       const cls = this.classifyFn ? this.classifyFn(finalUrl, new URL(requested)) : classifySource(finalUrl, this.scope);
       const same = [...this.records.values()].find((e) => normalizeUrl(e.finalUrl) === finalKey && e.httpStatus === 200 && !e.truncated && !isShell(e)
@@ -419,19 +435,19 @@ export class SourceStore {
       aliases: final !== requested ? [final] : [],
       classification: this.classifyFn ? this.classifyFn(finalUrl, new URL(requested)) : classifySource(finalUrl, this.scope),
       sourceType,
-      httpStatus: res.status,
+      httpStatus: status,
       contentType,
       retrievedAt: now.toISOString(),
       retrievedAtIst: istTimestamp(now),
-      publishedAt: res.headers["last-modified"],
+      publishedAt: replaced ? undefined : res.headers["last-modified"],
       text,
       textSha256: createHash("sha256").update(text).digest("hex"),
       textBytes: Buffer.byteLength(text),
       bodyBytes: res.body.length,
       textToBodyRatio: res.body.length === 0 ? 0 : Math.round((Buffer.byteLength(text) / res.body.length) * 1000) / 1000,
       truncated,
-      links: recovery?.method && !recovery.failed ? [...new Set([...extractLinks(raw, finalUrl, "html"), ...extraLinks])] : extractLinks(isPdf ? text : raw, finalUrl, sourceType),
-      pageMeta: recovery?.method && !recovery.failed ? { ...extractPageMeta(raw, "html"), ...(renderedTitle ? { title: renderedTitle } : {}) } : extractPageMeta(raw, sourceType),
+      links: replaced ? [...new Set(extraLinks)] : recovery?.method && !recovery.failed ? [...new Set([...extractLinks(raw, finalUrl, "html"), ...extraLinks])] : extractLinks(isPdf ? text : raw, finalUrl, sourceType),
+      pageMeta: replaced ? (renderedTitle ? { title: renderedTitle } : {}) : recovery?.method && !recovery.failed ? { ...extractPageMeta(raw, "html"), ...(renderedTitle ? { title: renderedTitle } : {}) } : extractPageMeta(raw, sourceType),
       ...(sourceType === "html" ? { anchors: anchorTexts(raw, finalUrl) } : {}),
       retention: { purpose: "verification", republish: "review-required", restricted: this.restricted.some((r) => host === r || host.endsWith("." + r)) },
       provenance: { method: "direct-fetch", requestedBy: opts.requestedBy ?? "unspecified", elapsedMs: res.elapsedMs, redirectChain: res.redirectChain, ...(recovery ? { recovery } : {}), ...(opts.framedBy ? { framedBy: opts.framedBy } : {}), ...(pdf ? { pdf } : {}) },

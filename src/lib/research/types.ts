@@ -62,7 +62,7 @@ export const SourceSchema = z.object({
   links: z.array(z.string()),
   pageMeta: z.object({ title: z.string().optional(), siteName: z.string().optional(), h1: z.string().optional(), canonical: z.string().optional() }),
   retention: z.object({ purpose: z.literal("verification"), republish: z.literal("review-required"), restricted: z.boolean() }),
-  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()), framedBy: z.string().optional(), pdf: z.object({ pagesRead: z.number().optional(), totalPages: z.number().optional(), failed: z.string().optional() }).optional(), recovery: z.object({ method: z.enum(["embedded_page_data", "rendered_reader"]).optional(), via: z.string().optional(), shellBodyBytes: z.number().optional(), shellTextBytes: z.number().optional(), failed: z.string().optional(), skipped: z.string().optional() }).optional() }),
+  provenance: z.object({ method: z.literal("direct-fetch"), requestedBy: z.string(), elapsedMs: z.number(), redirectChain: z.array(z.string()), framedBy: z.string().optional(), pdf: z.object({ pagesRead: z.number().optional(), totalPages: z.number().optional(), failed: z.string().optional() }).optional(), recovery: z.object({ method: z.enum(["embedded_page_data", "rendered_reader"]).optional(), via: z.string().optional(), shellBodyBytes: z.number().optional(), shellTextBytes: z.number().optional(), failed: z.string().optional(), skipped: z.string().optional(), originalStatus: z.number().optional() }).optional() }),
 });
 export type PacketSource = z.infer<typeof SourceSchema>;
 

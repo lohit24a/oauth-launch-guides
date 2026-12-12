@@ -117,7 +117,9 @@ export function baseFields(identity: Identity, composio: ComposioLookup, officia
   let provOk = false;
   if (home && identity.provider) {
     const t = home.pageMeta.title && home.pageMeta.title.length >= MIN_QUOTE && home.text.includes(home.pageMeta.title) ? home.pageMeta.title : home.text.slice(0, 80);
-    if (t.length >= MIN_QUOTE) { findings.push({ id: "id1", text: `Provider and domain verified by retrieving the official homepage ${home.finalUrl}.`, evidence: { kind: "source", sourceId: home.id, quote: t } }); provOk = true; }
+    if (t.length >= MIN_QUOTE) { findings.push({ id: "id1", text: home.provenance?.recovery?.originalStatus ? `Provider and domain verified from a rendered copy of ${home.finalUrl}; the direct request was refused.`
+      : identity.homepageUrl && identity.homepageUrl !== home.finalUrl ? `Provider and domain verified by retrieving an official page of the provider, ${home.finalUrl}; the homepage refused our request.`
+      : `Provider and domain verified by retrieving the official homepage ${home.finalUrl}.`, evidence: { kind: "source", sourceId: home.id, quote: t } }); provOk = true; }
   }
   let apiOk = false;
   const claim = identity.apiProduct?.value;

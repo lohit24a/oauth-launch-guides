@@ -12,7 +12,7 @@ import { lookupComposio, type ComposioLookup, type ComposioOptions } from "../co
 import { advertisedCandidates, documentedCandidates, standardOriginCandidates } from "../probes/derive.ts";
 import { reconfirmObservations, runProbe, selectProbes } from "../probes/run.ts";
 import { istTimestamp, redact } from "../evidence/sanitize.ts";
-import { assessFields, baseFields, LAUNCH_GROUP, mergeField, SETUP_GROUP } from "./assess.ts";
+import { assessFields, baseFields, isDocumentation, LAUNCH_GROUP, mergeField, SETUP_GROUP } from "./assess.ts";
 import { coveredTopics, crawlOfficial, discoverAgentReadable, discoverSitemaps, fetchPages, finalizeDiscovery, isShell, makeRecovery, officialRecords, searchOfficial, topicRequested, unreadCandidates, type RunState } from "./discovery.ts";
 import { admit, NORMALIZATION_BATCH, researchDeadline, TYPICAL_MS, type Operation, type Room } from "./admission.ts";
 import type { ReaderOptions } from "../sources/reader.ts";
@@ -250,6 +250,10 @@ export async function runResearch(raw: string, opts: ResearchOptions): Promise<R
       retrieveBy = readUntil(researchDeadline({ hardMs: limits.deadlineHardMs, ...(opts.cutoffMs !== undefined ? { cutoffMs: opts.cutoffMs } : {}) }, NORMALIZATION_BATCH), TYPICAL_MS.assessment);
       // a verified official host shares the run's request allowance; any other host keeps the per-host limit
       gov.trust((host) => classifySource(new URL(`https://${host}/`), scopeOf(state.identity)).class === "official");
+      // documentation identity could not read (refused, or an empty shell) gets research's recovery: the request cache
+      // must not hide it. A refusal that asked for credentials or a pause is left alone
+      const turnedAway = store.all().filter((r) => (r.httpStatus === 403 || (r.httpStatus === 200 && isShell(r))) && r.provenance.requestedBy === "identity" && r.provenance.recovery?.skipped !== "access_restricted" && r.classification.class === "official" && isDocumentation(new URL(r.finalUrl)));
+      await Promise.all(turnedAway.map((r) => store.refetch(r.url, { requestedBy: "discovery" }).catch(() => undefined)));
       const id = state.identity;
       const origins = [...new Set(id.officialHosts.slice(0, 2).map((h) => new URL(id.homepageUrl!).protocol + "//" + h + (new URL(id.homepageUrl!).port && h === new URL(id.homepageUrl!).hostname ? ":" + new URL(id.homepageUrl!).port : "")))];
       // ---- 3. stage 1: independent branches start together ----
