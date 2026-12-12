@@ -870,3 +870,19 @@ Owner-approved plan. No paid call, live generation, database or environment chan
 **Open.** Live Dexcom behaviour is unmeasured until the owner authorises the rerun. Pages named only with "app" and a topic word that no context rule lists can still be deferred to the crawl after the searches, which a small allowance may starve. A provider whose developer host is on another apex than its homepage gets no narrowing or link. Consumer partnership pages also score 4.
 
 **Release.** `380c42b`, deployment `dpl_Cgc6B7g9N6nFowm1oPkuEeZJsVQN`, READY and aliased to https://oauth-launch-guides.vercel.app/. Zero-cost checks: homepage, three reviewed guides and four earlier shares (Procore, Fortnox, Twitch, Dexcom) answered 200; no runtime errors in the first minutes. No paid generation. Rollback: `dpl_5oBu4PsBCLu3etppNAC62zchvp9t` (`6977cf6`).
+
+## 2026-12-12 11:45 IST — Blocked homepage and blocked documentation (Tesla, WHOOP)
+
+**Cause (code plus the two live runs' logs, from the owner's investigation).** Both homepages answered 403. `identity.ts` treated any non-200 homepage as unverifiable and read the model's developer URLs only after a homepage verified; recovery covered only 200 shells and frames and was closed to identity. Both runs ended `identity_unresolved` after 8-10 s.
+
+**Fix (no new call, search, service, limit or timeout).** Identity: for 401/403/429 only, developer pages on the homepage's own domain, then at most two rendered reads; otherwise unresolved as before. Recovery: official documentation answering 403 can use the existing llms.txt copy and reader, inside the shared per-run allowance; sign-in and wait signals are never worked around. Developer pages identity could not read (refused or shell) are handed to research's recovery. Guide evidence wording no longer says a rendered copy was needed because of a browser.
+
+**Reader provenance.** From the public `jina-ai/reader` source: `URL Source` echoes the address sent unless `x-base: final` is set, so a redirect was invisible. Renders of refused pages send it. Not exercised against the live reader. The existing shell recovery does not send it and is unchanged.
+
+**Verification.** Root 709/709 (19 new), Phase 1 125/125, three typechecks clean, production build; reviewed guides byte-identical; 16 snapshots open with identical hashes in both directions. Loopback site and loopback reader only; no paid run.
+
+**Reviews.** Plan: unlisted suffixes could accept a neighbour's page; shells could verify and give no evidence; block-page title and links would survive a render; rate limits could be worked around; identity could use every read. Diff (all fixed, failing test first): a render ending on a forum page verified identity; a rendered homepage re-read after the address lookup lost its refused status and its links vouched for outside hosts; link-heavy marketing homepages failed the reader's navigation rule; developer shells were never handed to research; a header "Sign In" link rejected documents while two real wall forms passed; a `Retry-After` page was requested again.
+
+**Open.** Whether the reader can read `whoop.com` or `tesla.com`, or honours `x-base: final`, is unmeasured. A site that blocks the reader and every developer host stays unresolved. Bot walls answering 503 or 200 are not covered. Website inputs on unlisted country suffixes get no fallback.
+
+**Release.** `d911b57`, deployment `dpl_26Zo7o2M2HwiHim1yaM8ckLkCdJS`, READY and aliased to https://oauth-launch-guides.vercel.app/. Zero-cost checks: homepage, three reviewed guides and four earlier shares answered 200; no runtime errors in the first minutes. No paid generation. Rollback: `dpl_5n9jJ2ezd9KNyYVZmPeVf6sQaZN5` (`781db27`).
